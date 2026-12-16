@@ -32,7 +32,7 @@ def numbered(*parts: tuple[str, int]) -> str:
     for function, count in parts:
         for _ in range(count):
             n += 1
-            lines.append(f"B{n} {function} X")
+            lines.append(f"B{n} {function} X" + (" ; T=1s" if function == "OFF_DELAY" else ""))  # a timer needs its time (LG007)
     return "\n".join(lines) + "\n"
 
 
@@ -95,16 +95,19 @@ class RetentiveField(unittest.TestCase):
         for spelling in ("ret =on", "ret= on", "RET = On", "ret=ON"):
             with self.subTest(spelling=spelling):
                 self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", spelling)), ["LG001@66"])
-        self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", "T= ; ret=on")), ["LG001@66"])  # an `=` ends with its own field
+        self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", "TH=5s ; ret=on")), ["LG001@66"])  # a field before ret does not hide it
+        found = codes(HEADER + RELAYS.replace("ret = on", "TH= ; ret=on"))  # an `=` ends with its own field: `ret=on` is read ...
+        self.assertIn("LG001@66", found)
+        self.assertEqual(sum(code.startswith("LG007") for code in found), 63)  # ... and the empty TH is a finding of its own
         self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", "ret = off")), [])  # control
         self.assertEqual(codes(HEADER + "".join(RELAYS.splitlines(True)[:62])), [])  # control: 62 fit
 
     def test_a_bare_ret_word_is_a_syntax_error(self):
-        self.assertEqual(codes(HEADER + "B1 AND I1 X ; ret on\n"), ["LG005@4"])
+        self.assertEqual(codes(HEADER + "B1 AND I1 X ; ret on\n"), ["LG005@4", "LG007@4"])  # and `on` is no key=value word
         for bare in ("RET", "Ret", "ret"):  # any case, alone in the field
             with self.subTest(bare=bare):
                 self.assertEqual(codes(HEADER + f"B1 AND I1 X ; {bare}\n"), ["LG005@4"])
-        self.assertEqual(codes(HEADER + "B1 AND I1 X ; T = 5s ; ret = on\n"), [])  # control
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T = 5s ; ret = on\n"), [])  # control
 
 
 class HeaderAndLines(unittest.TestCase):

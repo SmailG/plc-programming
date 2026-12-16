@@ -28,6 +28,7 @@ class Spec:
         self.ios: list[tuple[int, str, str | None]] = []  # line, terminal, name (all the text after the terminal)
         self.blocks: list[tuple[int, int, str, list[str], bool]] = []  # line, number, function, inputs, retentive
         self.numbers: dict[int, int] = {}  # block number -> line of its definition
+        self.params: dict[int, list[tuple[str, str | None]]] = {}  # block number -> (key lower-cased, value or None) per `;` word
         self.assigns: list[tuple[int, str, str]] = []  # line, target, source
         self.header: dict[str, int] = {}
         self.out: list[Finding] = []
@@ -109,7 +110,10 @@ def _block(spec: Spec, m: re.Match, no: int) -> None:
     number = int(m.group(1))
     fields = m.group(3).split(";")
     retentive = False
+    params: list[tuple[str, str | None]] = []
     for token in (t for field in fields[1:] for t in _field_tokens(field)):
+        name, equals, value = token.partition("=")
+        params.append((name.lower(), value if equals else None))
         if token.lower() == "ret":
             spec.out.append(error("LG005", "write the retentive setting as ret=on or ret=off", no))
         elif token.lower().startswith("ret="):
@@ -120,4 +124,5 @@ def _block(spec: Spec, m: re.Match, no: int) -> None:
         spec.out.append(error("LG005", f"block B{number} is defined twice (first on line {spec.numbers[number]})", no))
         return
     spec.numbers[number] = no
+    spec.params[number] = params
     spec.blocks.append((no, number, m.group(2).upper(), fields[0].split(), retentive))

@@ -5,6 +5,8 @@ Every number is from a Siemens document named beside it; see skills/siemens-logo
 
 from __future__ import annotations
 
+import re
+
 GENERATIONS = ("0BA6", "0BA7", "0BA8")
 # Sources: 0BA6 and 0BA7 Siemens LOGO! manual 04/2011 A5E03556174-01 section 3.9 (limits, memory
 # tables), 0BA8 LOGO! 8 system manual 06/2023 A5E33039675-AL section 3.10. The 0BA7 byte limit is
@@ -152,3 +154,29 @@ def _parse_functions() -> dict[str, dict[str, tuple[int | None, int]]]:
 
 
 FUNCTIONS = _parse_functions()
+
+
+# Block parameters (the `;` fields of a block line). `ret` is the one every function may carry. The names are the ones functions.md
+# lists per function in its "Inputs; parameters" column; test_logo_table.py checks each of them is in that cell. A function whose cell
+# says "see section", "and others" or names no key is left out of PARAM_KEYS and takes GLOBAL_PARAMS, the union of the documented
+# names (the list is open: a name the references do not give is a warning, not an error). Functions with no parameters take `ret` only.
+TIME_KEYS = ("T", "TH", "TL")
+PARAM_KEYS = {
+    **{name: () for name in ("AND", "AND_EDGE", "NAND", "NAND_EDGE", "OR", "NOR", "XOR", "NOT", "LATCHING_RELAY")},
+    **{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY")},
+    **{name: ("TH", "TL") for name in ("ONOFF_DELAY", "EDGE_WIPING_RELAY", "ASYNC_PULSE", "RANDOM_GENERATOR")},
+    "UPDOWN_COUNTER": ("On", "Off", "start"), "THRESHOLD_TRIGGER": ("On", "Off", "G_T"),
+    "AI_THRESHOLD": ("gain", "offset", "On", "Off"), "AI_COMPARATOR": ("gain", "offset", "On", "Off"),
+    "AI_DIFFERENCE": ("gain", "offset", "On", "difference"), "AI_WATCHDOG": ("gain", "offset", "band"),
+    "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset", "period"),
+}
+GLOBAL_PARAMS = ("T", "TH", "TL", "On", "Off", "G_T", "gain", "offset", "band", "difference", "start", "period", "rate",
+                 "longitude", "latitude", "timezone")
+PARAM_ALLOWED = {name: frozenset({key.lower() for key in keys} | {"ret"}) for name, keys in PARAM_KEYS.items()}
+GLOBAL_ALLOWED = frozenset({key.lower() for key in GLOBAL_PARAMS} | {"ret"})
+# The time a block cannot do without: the timers whose cell lists T (or TH and TL for the on-/off-delay) as its parameter.
+# STAIRWAY_SWITCH and MULTI_SWITCH list "T and pre-warning". The other TH/TL functions are read when given, not required.
+REQUIRED_TIMES = {**{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY", "STAIRWAY_SWITCH", "MULTI_SWITCH")},
+                  "ONOFF_DELAY": ("TH", "TL")}
+# A time as functions.md writes it (`T=5.00s`): number, then s, m or h; `ms` and `05:30m` are accepted too (unit set unverified).
+TIME_VALUE = re.compile(r"\d{1,5}(?:[.:]\d{1,4})?(?:ms|s|m|h)", re.I | re.A)

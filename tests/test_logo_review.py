@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from plccheck.logo import check_logo, logo_summary  # noqa: E402
+from plccheck.logo_data import PARAM_KEYS, TIME_KEYS  # noqa: E402
 
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
@@ -220,6 +221,93 @@ class TotalsLine(unittest.TestCase):
             path.write_text(self.SPEC, encoding="utf-8")
             r = subprocess.run([sys.executable, str(VALIDATE), "--json", str(path)], capture_output=True, text=True)
         self.assertEqual(sorted(json.loads(r.stdout)), ["checked", "errors", "files", "warnings"])
+
+
+class Parameters(unittest.TestCase):
+    """LG007: the `;` fields of a block. Unknown key: warning. Repeated key, missing or unreadable time: error."""
+
+    def test_an_unknown_key_is_a_warning_and_the_known_ones_are_clean(self):
+        self.assertEqual(kinds(HEADER + "B1 ON_DELAY I1 ; T=5s ; rem=on\nQ1 = B1\n"), [("warning", "LG007", 4)])
+        self.assertEqual(kinds(HEADER + "B1 UPDOWN_COUNTER I1 I2 ; rem=on\nQ1 = B1\n"), [("warning", "LG007", 4)])  # 11_rem_typo
+        found = check_logo(HEADER + "B1 ON_DELAY I1 ; T=5s ; rem=on\nQ1 = B1\n")
+        self.assertIn("rem", found[0].message)
+        for fields in ("T=1s ; ret=on", "T=1s ; RET=ON", "t=5s", "T = 5s ; ret = off"):  # control: any case, glued or spaced
+            with self.subTest(fields=fields):
+                self.assertEqual(codes(HEADER + f"B1 ON_DELAY I1 ; {fields}\nQ1 = B1\n"), [])
+
+    def test_every_documented_key_of_every_function_with_a_list_is_accepted(self):
+        for function, keys in PARAM_KEYS.items():
+            fields = " ; ".join(f"{key}={'5s' if key in TIME_KEYS else '1'}" for key in keys)
+            with self.subTest(function=function):
+                self.assertEqual(codes(f"LOGO 0BA8\nBASE 230RCE\nB1 {function} I1 X ; {fields}\nQ1 = B1\n"), [])
+                self.assertEqual(codes(f"LOGO 0BA8\nBASE 230RCE\nB1 {function} I1 X ; {fields} ; zzz=1\nQ1 = B1\n"), ["LG007@3"])
+
+    def test_a_function_whose_parameters_are_not_named_takes_the_documented_global_names(self):
+        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; On=3 ; gain=1\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; foo=3\nQ1 = B1\n"), ["LG007@4"])
+
+    def test_a_function_with_no_parameters_takes_only_ret(self):
+        self.assertEqual(codes(HEADER + "B1 AND I1 X ; T=5s\nQ1 = B1\n"), ["LG007@4"])
+        self.assertEqual(codes(HEADER + "B1 AND I1 X ; ret=off\nQ1 = B1\n"), [])
+
+    def test_a_timer_takes_its_own_time_names(self):
+        self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X ; T=5s\nQ1 = B1\n"), ["LG007@4"])  # TH and TL, not T
+        self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X ; TH=1s ; TL=2s\nQ1 = B1\n"), [])
+
+    def test_a_bare_word_is_not_a_key_and_a_bare_ret_stays_a_syntax_error(self):
+        self.assertEqual(kinds(HEADER + "B1 AND I1 X ; foo\nQ1 = B1\n"), [("warning", "LG007", 4)])
+        self.assertEqual(kinds(HEADER + "B1 UPDOWN_COUNTER I1 I2 ; On\nQ1 = B1\n"), [("warning", "LG007", 4)])  # a known key with no value
+        self.assertEqual(kinds(HEADER + "B1 AND I1 X ; ret\nQ1 = B1\n"), [("error", "LG005", 4)])  # not reported twice
+
+    def test_a_key_given_twice_on_one_block_is_an_error(self):
+        for fields in ("ret=on ret=off", "ret=on ; ret=off", "ret=on ; ret=on", "RET=on ; ret=off"):
+            with self.subTest(fields=fields):
+                self.assertEqual(kinds(HEADER + f"B1 UPDOWN_COUNTER I1 I2 ; {fields}\nQ1 = B1\n"), [("error", "LG007", 4)])
+        self.assertEqual(kinds(HEADER + "B1 ON_DELAY I1 ; T=1s ; T=2s\nQ1 = B1\n"), [("error", "LG007", 4)])
+        self.assertEqual(kinds(HEADER + "B1 ON_DELAY I1 ; T=1s ; T=banana\nQ1 = B1\n"), [("error", "LG007", 4)])  # the repeat is not read again
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T=1s ; ret=on\nB2 ON_DELAY I1 ; T=1s ; ret=off\nQ1 = B1\nQ2 = B2\n"), [])  # control
+
+    def test_a_timer_needs_a_readable_time(self):
+        for function, key in (("ON_DELAY", "T"), ("OFF_DELAY", "T"), ("RET_ON_DELAY", "T"), ("WIPING_RELAY", "T"),
+                              ("STAIRWAY_SWITCH", "T"), ("MULTI_SWITCH", "T")):
+            with self.subTest(function=function):
+                self.assertEqual(codes(HEADER + f"B1 {function} I1 X ; ret=off\nQ1 = B1\n"), ["LG007@4"])  # 01_no_timers
+                self.assertEqual(codes(HEADER + f"B1 {function} I1 X ; {key}=banana\nQ1 = B1\n"), ["LG007@4"])  # 03_T_banana
+                self.assertEqual(codes(HEADER + f"B1 {function} I1 X ; {key}=5.00s\nQ1 = B1\n"), [])  # control
+        found = check_logo(HEADER + "B1 ON_DELAY I1 ; ret=off\nQ1 = B1\n")
+        self.assertIn("B1", found[0].message)
+        self.assertIn("T", found[0].message)
+
+    def test_the_on_off_delay_needs_both_of_its_times(self):
+        self.assertEqual(codes(HEADER + "B1 ONOFF_DELAY I1 ; ret=off\nQ1 = B1\n"), ["LG007@4", "LG007@4"])  # TH and TL
+        self.assertEqual(codes(HEADER + "B1 ONOFF_DELAY I1 ; TH=1s\nQ1 = B1\n"), ["LG007@4"])
+        self.assertEqual(codes(HEADER + "B1 ONOFF_DELAY I1 ; TH=1s ; TL=2s\nQ1 = B1\n"), [])
+
+    def test_a_time_is_a_number_and_a_unit_or_another_blocks_value(self):
+        for value in ("5s", "0.50s", "5.00s", "10ms", "3m", "2h", "05:30m", "5S", "99.99s"):
+            with self.subTest(value=value):
+                self.assertEqual(codes(HEADER + f"B1 ON_DELAY I1 ; T={value}\nQ1 = B1\n"), [])
+        for value in ("banana", "", "5", "s", "5x", "-5s", "5.s", "1e3s", "\u0665s", "5s5s"):
+            with self.subTest(value=value):
+                self.assertEqual(codes(HEADER + f"B1 ON_DELAY I1 ; T={value}\nQ1 = B1\n"), ["LG007@4"])
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T\nQ1 = B1\n"), ["LG007@4"])  # no value at all
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T=5 s\nQ1 = B1\n"), ["LG007@4", "LG007@4"])  # the unit is a word of its own
+        # functions.md: T "may follow the actual value of another block"
+        self.assertEqual(codes(HEADER + "B2 UPDOWN_COUNTER I1 I2\nB1 ON_DELAY I1 ; T=B2\nQ1 = B1\nQ2 = B2\n"), [])
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T=B9\nQ1 = B1\n"), ["LG003@4"])
+
+    def test_the_times_of_a_timer_that_does_not_need_them_are_read_when_given(self):
+        self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X\nQ1 = B1\n"), [])  # TH and TL are not required here
+        self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X ; TH=banana ; TL=2s\nQ1 = B1\n"), ["LG007@4"])
+
+    def test_the_hook_blocks_a_missing_time(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "t.logospec"
+            path.write_text(HEADER + "B1 OFF_DELAY I1 X ; ret=off\nQ1 = B1\n", encoding="utf-8")
+            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
+            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2, r.stderr[-300:])
+        self.assertIn("LG007", r.stderr)
 
 
 if __name__ == "__main__":

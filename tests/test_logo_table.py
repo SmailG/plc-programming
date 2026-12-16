@@ -14,8 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM, MODULES, SHIFT_BITS,  # noqa: E402
-                                SHIFT_REGISTERS)
+from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, FUNCTIONS, GLOBAL_PARAMS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM, MODULES,  # noqa: E402
+                                PARAM_KEYS, REQUIRED_TIMES, SHIFT_BITS, SHIFT_REGISTERS)
 
 REFERENCES = HERE.parent / "skills" / "siemens-logo" / "references"
 FUNCTIONS_MD = REFERENCES / "functions.md"
@@ -53,6 +53,52 @@ class FunctionTable(unittest.TestCase):
     def test_the_always_retentive_functions_with_a_rem_cost_are_the_checkers(self):
         always = {name for name, cells in self.rows().items() if cells[3] == "always" and any("/" in c for c in cells[4:7])}
         self.assertEqual(always, ALWAYS_RETENTIVE)
+
+
+class ParameterTable(unittest.TestCase):
+    """The parameter names the checker accepts per function are the ones functions.md lists in its "Inputs; parameters" column."""
+
+    # Typed from the column (one entry per function whose cell names its parameters); "start value" is the key `start`.
+    DOCUMENTED = {
+        "ON_DELAY": {"T"}, "OFF_DELAY": {"T"}, "RET_ON_DELAY": {"T"}, "WIPING_RELAY": {"T"},
+        "ONOFF_DELAY": {"TH", "TL"}, "EDGE_WIPING_RELAY": {"TH", "TL"}, "ASYNC_PULSE": {"TH", "TL"}, "RANDOM_GENERATOR": {"TH", "TL"},
+        "UPDOWN_COUNTER": {"On", "Off", "start"}, "THRESHOLD_TRIGGER": {"On", "Off", "G_T"},
+        "AI_THRESHOLD": {"gain", "offset", "On", "Off"}, "AI_COMPARATOR": {"gain", "offset", "On", "Off"},
+        "AI_DIFFERENCE": {"gain", "offset", "On", "difference"}, "AI_WATCHDOG": {"gain", "offset", "band"},
+        "AI_AMPLIFIER": {"gain", "offset"}, "PWM": {"gain", "offset", "period"},
+    }
+
+    @staticmethod
+    def words(cell: str) -> set[str]:
+        return {w.lower() for w in re.findall(r"[A-Za-z_]+", cell)}
+
+    def test_each_listed_key_is_in_the_functions_cell_and_nothing_else_is_listed(self):
+        rows = FunctionTable.rows()
+        listed = {name: set(keys) for name, keys in PARAM_KEYS.items() if keys}
+        self.assertEqual(listed, self.DOCUMENTED)
+        for name, keys in listed.items():
+            for key in keys:
+                with self.subTest(function=name, key=key):
+                    self.assertIn(key.lower(), self.words(rows[name][2]))
+
+    def test_functions_with_no_parameters_have_none_in_the_table(self):
+        rows = FunctionTable.rows()
+        for name, keys in PARAM_KEYS.items():
+            if not keys:
+                with self.subTest(function=name):
+                    self.assertTrue(rows[name][2].startswith(("1 input", "2 inputs", "4 inputs", "S, R")), rows[name][2])
+
+    def test_the_required_times_are_the_ones_the_cell_gives(self):
+        rows = FunctionTable.rows()
+        self.assertEqual(sorted(REQUIRED_TIMES), sorted(["MULTI_SWITCH", "OFF_DELAY", "ON_DELAY", "ONOFF_DELAY", "RET_ON_DELAY",
+                                                         "STAIRWAY_SWITCH", "WIPING_RELAY"]))
+        for name, keys in REQUIRED_TIMES.items():
+            for key in keys:
+                with self.subTest(function=name, key=key):
+                    self.assertIn(key.lower(), self.words(rows[name][2]))
+
+    def test_the_global_names_cover_every_listed_key(self):
+        self.assertLessEqual({key.lower() for keys in self.DOCUMENTED.values() for key in keys}, {key.lower() for key in GLOBAL_PARAMS})
 
 
 def section_tables(heading: str) -> list[list[list[str]]]:
