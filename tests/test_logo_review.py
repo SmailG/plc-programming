@@ -42,5 +42,19 @@ class SemicolonGluedToTheFunction(unittest.TestCase):
         self.assertIn("unknown function FLIPFLOP; see", found[0].message)  # the `;` is the message's own, not the name's
 
 
+class ModulesWithoutAKnownBase(unittest.TestCase):
+    def test_an_unknown_base_does_not_hide_a_bad_module(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM99\n"), ["LG005@2", "LG005@3"])
+        self.assertEqual(codes("LOGO 0BA6\nMODULE DM99\n"), ["LG005@None", "LG005@2"])  # no BASE line at all
+        self.assertEqual(codes("LOGO 0BA8\nBASE 777RC\nMODULE AM2 PT100\n"), ["LG005@2", "LG003@3"])  # not in the 0BA8 module list
+
+    def test_a_good_module_on_an_unknown_base_adds_nothing(self):
+        # The supply class of an unknown base is unknown, so the 230 V / low-voltage rule cannot apply.
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM8 230R\nMODULE DM8 24\n"), ["LG005@2"])
+
+    def test_the_generation_limits_still_apply_to_connections(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM99\nB1 AND I25 X\n"), ["LG005@2", "LG005@3", "LG003@4"])
+
+
 if __name__ == "__main__":
     unittest.main()

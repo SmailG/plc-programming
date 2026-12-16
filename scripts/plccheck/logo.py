@@ -35,17 +35,20 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
     if spec.gen is None:
         return None
     avail = dict(LIMITS[spec.gen])
-    if spec.base is None:
-        return avail
-    base = BASES.get(spec.base)
-    if base is None:
+    base = BASES.get(spec.base) if spec.base is not None else None
+    if spec.base is not None and base is None:
         spec.out.append(error("LG005", f"unknown base module {spec.base!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
-        return avail
-    gens, analog, supply = base
-    if spec.gen not in gens:
-        spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(gens)})",
+    supply = base[2] if base else None  # unknown: the 230 V / low-voltage rule cannot apply
+    if base and spec.gen not in base[0]:
+        spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})",
                               spec.header.get("BASE")))
-    totals = {"I": 8, "Q": 4, "AI": analog, "AQ": 0}
+    totals = {"I": 8, "Q": 4, "AI": base[1], "AQ": 0} if base else None
+    _module_rules(spec, supply, totals)
+    return avail if totals is None else {kind: min(n, totals.get(kind, n)) for kind, n in avail.items()}
+
+
+def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None) -> None:
+    """Each module against the generation and the base's supply; adds its connectors to `totals` (None: base unknown)."""
     for no, name in spec.modules:
         module = MODULES.get(name)
         if module is None:
@@ -54,12 +57,12 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
         di, do, ai, aq, voltage, module_gens = module
         if spec.gen not in module_gens:
             spec.out.append(error("LG003", f"module {name} is not in the LOGO! {spec.gen} module list (it is {' / '.join(module_gens)})", no))
-        if voltage != "any" and voltage != supply:
+        if supply is not None and voltage != "any" and voltage != supply:
             spec.out.append(error("LG003", f"module {name} cannot sit on base {spec.base}: 230 V and low-voltage digital "
                                            "modules are not interchangeable", no))
         for kind, n in (("I", di), ("Q", do), ("AI", ai), ("AQ", aq)):
-            totals[kind] += n
-    return {kind: min(n, totals.get(kind, n)) for kind, n in avail.items()}
+            if totals is not None:
+                totals[kind] += n
 
 
 def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
