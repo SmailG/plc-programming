@@ -42,13 +42,13 @@ every fact names its generation. If the user's device or Soft Comfort version is
 4. **Validate** (below), fix every finding, and report the result as structural only.
 5. **Hand over:** the spec, the Soft Comfort steps (enter in FBD, simulate, check Tools, Determine LOGO! (F2) for memory, download), and the test plan including power loss and power return.
 
-**The user already has a program (review or debug).** This skill does not read `.lsc` or the other Soft Comfort files (top of this file), so:
+**The user already has a program (review or debug).** This skill does not read `.lsc` or the other Soft Comfort files ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so:
 
 1. Ask for the program as a printout or PDF, or screenshots of the circuit, with the block numbers and each block's parameters visible. Also ask for the device order number and the expansion modules (step 1) and, for a fault, what it does and what it should do.
    A picture holds no logic ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so the spec is only as complete as the picture.
 2. Transcribe it into a `.logospec` and keep the program's own block numbers ([references/circuit-spec-format.md](references/circuit-spec-format.md): they are the numbers Soft Comfort shows above each block).
    Mark anything unreadable (a parameter, a connection, a function) as unknown in a `#` comment naming the block. Do not guess, and do not write a bare `X`, which means an open input.
-3. Validate (below). A clean result covers only what was transcribed.
+3. Validate (below). A clean result covers only what was transcribed, and a finding that follows from an unknown item (an undefined block, say) is reported as unknown, not as a fault in the program.
 4. Report findings against the block numbers the technician sees, and list every unknown item.
 
 ## Rules you must follow
