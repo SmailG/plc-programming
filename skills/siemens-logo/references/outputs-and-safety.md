@@ -25,7 +25,7 @@ below are equal in both columns.
 
 ### Service life of the relay contacts ([M] A.9, p. 337)
 
-[M] A.9 (p. 337) has a switching-cycle curve for each load type. Read the life from that curve in the manual. No figure from it is reproduced here: the text layer of the page is garbled, and a value read off the image is only approximate.
+[M] A.9 (p. 337) has a switching-cycle curve for each load type. Read the life from that curve in the manual. No life reading from the curves is reproduced here: the text layer of the page is garbled, and a value read off the image is only approximate. The table holds only the maximum switched currents printed in the legend.
 A.9 does not say which module the curves belong to; they sit under the relay-output heading, and applying them to the 5 A relays of the DM8 230R is **unverified**.
 
 | Load type | Maximum switched current (legend, by supply) |
