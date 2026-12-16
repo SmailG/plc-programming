@@ -4,7 +4,10 @@ test_logo_flags.py."""
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -13,6 +16,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from plccheck.logo import check_logo  # noqa: E402
 
+VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
 
 
@@ -85,6 +89,20 @@ class IoLines(unittest.TestCase):
 
     def test_a_meaningless_io_line_does_not_count_as_a_given_terminal(self):
         self.assertEqual(codes(HEADER + "IO !I1 A\nIO I1 B\n"), ["LG005@4"])
+
+
+class CliOutputEncoding(unittest.TestCase):
+    def test_a_non_ascii_name_in_a_finding_does_not_crash_a_legacy_console(self):
+        # A fullwidth digit is not ASCII, so the connection is unreadable and the message quotes it; cp1252 cannot encode it.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "wide.logospec"
+            path.write_text(HEADER + "B1 AND I\uff11\nQ1 = B1\n", encoding="utf-8")
+            env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+            r = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, env=env)
+        self.assertEqual(r.returncode, 1, r.stderr[-300:])
+        self.assertNotIn(b"Traceback", r.stderr)
+        self.assertIn(b"LG005", r.stdout)
+        self.assertIn(b"I\\uff11", r.stdout)  # escaped, not dropped
 
 
 if __name__ == "__main__":

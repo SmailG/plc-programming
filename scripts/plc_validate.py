@@ -235,6 +235,10 @@ def main(argv: list[str] | None = None) -> int:
             "files": [{"path": str(p), "format": fmt, "findings": [f.as_dict(str(p)) for f in fs]} for p, fmt, fs in results],
         }, indent=2))
     else:
+        # A message can quote a non-ASCII name (a fullwidth digit); a console encoding such as cp1252 cannot encode it, so escape it.
+        reconfigure = getattr(sys.stdout, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
         for path, fmt, findings in results:
             for f in findings:
                 print(f.format(str(path)))
