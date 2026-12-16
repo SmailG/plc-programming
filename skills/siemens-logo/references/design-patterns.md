@@ -36,7 +36,8 @@ Design recommendation (the usual rule that resetting a stop circuit must not res
 reads the safety contactor's auxiliary contact (I7 in the example) as status. Use that status for two things only: a lamp, and a gate that keeps the program from running while the contactor is open and from
 restarting on its own when the contactor closes again.
 
-- Gate every run command with the status (`AND` with I7), so no output is commanded while the contactor is open and a status output such as RUNNING cannot say "running" then.
+- Gate every run command with the status (`AND` with I7), so the commands drop once the input reads the contactor as open and a status output such as RUNNING follows. That takes the input's
+  1-to-0 delay (typ. 65 to 125 ms by voltage, [M] A.2, p. 322) plus one program cycle, not zero time.
 - Hold-to-run alone is not enough: a button still held when the contactor is reset would run the motor at once. Add an **armed** latching relay: set when both buttons are released and the contactor is closed,
   reset by the contactor opening (reset wins), non-retentive, and AND it into the command path. After a reset nothing runs until the button is released and pressed again. The worked example's B12 to B16 do this; the same holds after a power return, because the latch starts cleared.
 - The gate is a convenience and a status function. The safety function is the hardwired contactor chain.

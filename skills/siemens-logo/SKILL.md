@@ -50,7 +50,8 @@ every fact names its generation. If the user's device or Soft Comfort version is
 - **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device (a LOGO! 8 base also needs LOGO! 8 expansion modules, trap 12).
 - **Safety stays outside LOGO!** See [references/outputs-and-safety.md](references/outputs-and-safety.md): the e-stop is wired through safety-rated devices; LOGO! may read an auxiliary
   contact of the safety contactor as a status input, to light a lamp, report to another system, and as a no-restart gate ("a convenience of the program, not part of the stop chain"). It must not release or defeat the stop. No Siemens document in hand gives LOGO! a SIL or PL rating, and the manual's safety section ([M] pp. 30-31) is generic; treat LOGO! as a standard
-  controller and keep every safety function hardwired.
+  controller and keep every safety function hardwired. A limit switch the program reads is operational only; an over-travel limit switch is wired into the contactor circuit outside LOGO!, like the e-stop
+  ([references/design-patterns.md](references/design-patterns.md) § Limit switches and set-down).
 - **Retentivity is off unless asked for** and costs REM (250 bytes). Decide it per block and say why. Separately, the 0BA6/0BA7 manual counts every power-off, program download, program creation
   from the device and menu setting as one write cycle of the device memory, at most one million ([M] §3.9, p. 130); that is not tied to retentive blocks, and [S] has no such statement.
 - **Check every fact against the references** or mark it unverified. Do not quote byte costs, limits or terminals from memory.

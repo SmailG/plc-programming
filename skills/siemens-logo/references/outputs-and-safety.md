@@ -58,9 +58,10 @@ measures and system-specific regulations apply, and that complete functional and
 Rules for any spec, design recommendations unless cited:
 
 - **The emergency stop is wired, not programmed.** It opens the supply to the motor contactors through safety-rated devices (an e-stop contactor or safety relay of the required category),
-  independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output.
+  independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output. An over-travel limit switch of a hoist or similar is such a limit:
+  wire it into the contactor circuit, outside LOGO!, in addition to the operational limits the program reads.
 - LOGO! may read an **auxiliary contact of the safety contactor** as a status input, to light a lamp or report to another system. It must not release or defeat the stop.
-  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (nothing runs while the contactor is open, and nothing restarts after it is reset until a button is pressed afresh;
+  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
   [design-patterns.md](design-patterns.md)). That gate is a convenience of the program, not part of the stop chain.
 - A normal stop button in a LOGO! program is a process function. If a stop is also protective, say so and move it out of LOGO!.
 - A hold-to-run design stores no run state (see [design-patterns.md](design-patterns.md)); with the armed latch of the example a button still held when power or the safety contactor returns does not restart the motor.
