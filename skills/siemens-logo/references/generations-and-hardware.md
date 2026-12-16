@@ -16,12 +16,15 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 |---|---|---|---|---|
 | Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
 | Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5, and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 ([H] itself gives both) | 8500 [S] p. 128; [H] p. 451 | unverified |
+| Program bytes the validator uses | 3800 | 8000 (the lower of the two figures above) | 8500 | unverified |
 | Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
 | Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | unverified |
 | Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |
 | Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | unverified |
 | Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | unverified |
 | I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] ch. 1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 65 | unverified |
+| Cursor keys | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [S] §4.1, p. 136 | unverified |
+| TD / TDE function keys | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [S] §4.1, p. 136 | unverified |
 | Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
 | Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | unverified |
 | Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
@@ -29,9 +32,36 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | unverified |
 | Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | unverified |
 
-Function availability per generation is in [functions.md](functions.md). LOGO! 9 (reported released in 2026) is **unverified**
+A test (`tests/test_logo_table.py`) reads this table and the two below and compares every cell with the validator's data, so a change to one without the other fails. Function availability per generation is in [functions.md](functions.md). LOGO! 9 (reported released in 2026) is **unverified**
 in every respect here: no manual was available. Ask which LOGO! 9 documentation applies and read it; do not extend the
 0BA8 numbers to it.
+
+## Base and expansion modules the validator knows
+
+Spec names are case-insensitive and ignore blanks, `_` and `-`; a base name may have a leading `LOGO!`. Supply class: `low` is 12/24 V DC, 24 V DC or 24 V AC/DC, `230` is 115 to 240 V AC/DC, `any` is a module with no
+supply-class restriction. Onboard analog-capable inputs are I1, I2, I7, I8 of the base (see the paragraph under "Devices used in the first project").
+Sources: 0BA6 and 0BA7 [M] ch. 1 (versions table p. 24; modules p. 25), §2.1.3, pp. 36-37, App. E, p. 363; 0BA8 [S] §1.2, pp. 24-25 and §2.1.4, p. 37.
+
+| Base modules | Generations | Onboard analog-capable inputs | Supply class |
+|---|---|---|---|
+| 12/24RC, 24, 24C, 12/24RCo, 24o, 24Co | 0BA6 | 4 | low |
+| 24RC, 24RCo | 0BA6 | 0 | low |
+| 230RC, 230RCo | 0BA6 | 0 | 230 |
+| 12/24RCE | 0BA7, 0BA8 | 4 | low |
+| 230RCE | 0BA7, 0BA8 | 0 | 230 |
+| 24CE, 12/24RCEo, 24CEo | 0BA8 | 4 | low |
+| 24RCE, 24RCEo | 0BA8 | 0 | low |
+| 230RCEo | 0BA8 | 0 | 230 |
+
+| Expansion modules | DI | DO | AI | AQ | Supply class | Generations |
+|---|---|---|---|---|---|---|
+| DM8 12/24R, DM8 24, DM8 24R | 4 | 4 | 0 | 0 | low | 0BA6, 0BA7, 0BA8 |
+| DM8 230R | 4 | 4 | 0 | 0 | 230 | 0BA6, 0BA7, 0BA8 |
+| DM16 24, DM16 24R | 8 | 8 | 0 | 0 | low | 0BA6, 0BA7, 0BA8 |
+| DM16 230R | 8 | 8 | 0 | 0 | 230 | 0BA6, 0BA7, 0BA8 |
+| AM2, AM2 RTD | 0 | 0 | 2 | 0 | any | 0BA6, 0BA7, 0BA8 |
+| AM2 PT100 | 0 | 0 | 2 | 0 | any | 0BA6, 0BA7 |
+| AM2 AQ | 0 | 0 | 0 | 2 | any | 0BA6, 0BA7, 0BA8 |
 
 ## Devices used in the first project
 
@@ -40,7 +70,7 @@ in every respect here: no manual was available. Ask which LOGO! 9 documentation 
 | LOGO! 230RC (115 to 240 V AC/DC, 8 digital inputs, 4 relay outputs 10 A) | 6ED1052-1FB00-0BA6 | [M] App. E, p. 363; versions table ch. 1, p. 24 |
 | LOGO! 230RCo (same, no display) | 6ED1052-2FB00-0BA6 | [M] App. E, p. 363 |
 | LOGO! 230RCE (0BA7, Ethernet) | 6ED1052-1FB00-0BA7 | [M] App. E, p. 363 |
-| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-**0BA1** for a 0BA6; **the current 6ED1055-1FB00-0BA2 is LOGO! 8 only** | [M] App. E, p. 363; ch. 1, p. 25; [H] p. 443; [S] §2.1.4, p. 37 |
+| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-**0BA1** for a 0BA6; **the 6ED1055-1FB00-0BA2 listed in the 2023 help is LOGO! 8 only** | [M] App. E, p. 363; ch. 1, p. 25; [H] p. 443; [S] §2.1.4, p. 37 |
 | LOGO! DM16 230R (8 inputs in two groups of 4, 8 relays 5 A) | 6ED1055-1FB10-0BA0 | [M] App. E, p. 363 |
 | LOGO! PC cable; USB PC cable | 6ED1057-1AA00-0BA0; 6ED1057-1AA01-0BA0 | [M] App. E, p. 364 |
 
@@ -58,7 +88,7 @@ configure two or four, and modules added later continue the numbering after them
 - Which 0BA8 base accepts which module: [S] §2.1 tables. The AM2 PT100 is in the 0BA6/0BA7 manual; the LOGO! 8 module lists show AM2, AM2 RTD
   and AM2 AQ only ([S] §1.2, p. 25, and §2.1.4, p. 37). Treat the AM2 PT100 as **unsupported** on LOGO! 8; the validator refuses it.
 - **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 base modules ([S] §2.1.4, p. 37), and "LOGO! 8 device series are incompatible with
-  any previous device series" ([S] preface, p. 8). **A DM8 230R bought today may be the -0BA2 version, which does not fit a 0BA6** (the owner's is the -0BA1, [M] App. E, p. 363; the current catalogue number is -0BA2,
+  any previous device series" ([S] preface, p. 8). **A DM8 230R bought today may be the -0BA2 version, which does not fit a 0BA6** (the owner's is the -0BA1, [M] App. E, p. 363; the -0BA2 is the one listed in the 2023 Soft Comfort help,
   [H] p. 443): read the suffix before ordering a spare for a 0BA6. Moving to LOGO! 8 means replacing the expansion modules as well.
 
 ## Program transfer and software
