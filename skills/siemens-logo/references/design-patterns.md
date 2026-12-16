@@ -1,0 +1,72 @@
+# Design patterns for LOGO! FBD
+
+Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01 (0BA6 and 0BA7); **[S]** LOGO! 8 System Manual 06/2023, A5E33039675-AL; **[H]** LOGO!Soft Comfort V8.4
+Online Help 06/2023. Statements with a citation are facts from those documents. **Everything marked "design recommendation" is engineering practice of this
+plugin, not Siemens guidance;** state that when you propose it. The worked example is [../assets/two-speed-motor.logospec](../assets/two-speed-motor.logospec).
+
+## How a LOGO! program runs (facts that shape every pattern)
+
+- A program cycle reads the inputs, processes the whole circuit program and then writes the outputs ([M] App. B, p. 349). The cycle time depends on the program;
+  App. B gives a test program that measures it, and the manual lists < 0.1 ms per function ([M] A.1, p. 320).
+- A flag's output carries the value of the **previous** cycle and does not change within a cycle ([M] §4.1, p. 140). Feedback through a flag or through a block that is
+  evaluated later costs one cycle.
+- Retentivity is off by default. Hours counter, weekly timer, yearly timer and PI controller are always retentive ([M] §4.3.4, p. 153).
+- The retentive memory (REM) is limited to 250 bytes. LOGO! counts every power-off, program download and menu setting as one write; one million writes is the
+  maximum ([M] §3.9, p. 130). A function you make retentive therefore wears the memory each time power drops.
+- A power failure can create an extra edge at special functions; the stored data is from the last uninterrupted cycle ([M] §2.3.1, p. 46).
+- Startup: M8 is set for the first cycle only ([M] §4.1, p. 139). The device needs typ. 9 s to start up after power is applied ([M] A.1, p. 320).
+  Plan for no output response in that time (inference from the start-up time; the manual does not say what the outputs do during it).
+- Basic blocks (AND, NAND, OR, NOR) have four inputs, XOR two, NOT one ([M] §4.2, pp. 143-149); chain blocks for more.
+
+## Start, stop and latching
+
+- A latching relay has inputs S and R and **reset wins** when both are 1 ([M] §4.4.23, p. 228). Put every condition that must stop the machine on R.
+  For the stop-dominant seal-in principle and normally-closed stop wiring, see [../../iec-61131-3/references/ladder-and-fbd.md](../../iec-61131-3/references/ladder-and-fbd.md).
+- Design recommendation: wire every stop, limit and set-down contact normally closed and read `1 = healthy`, so a broken wire stops the machine. Invert the input
+  with `!` where the logic wants "reached", as the example does for limits.
+- Design recommendation: for manual motion prefer **hold-to-run** (the output follows the button) over a latch. Nothing is stored, so nothing can restart after a power
+  loss or a reset. If a latch is needed, keep it non-retentive and make the first-cycle behaviour explicit with M8.
+- Design recommendation: a latch that sets from a level (not an edge) restarts if the button is still held when power returns. Use `AND_EDGE` for set conditions
+  that must be fresh, and confirm the exact behaviour in the Soft Comfort simulation.
+
+## Two-speed contactors and direction
+
+Design recommendation, used in the example:
+
+- Fast and slow contactors must never be energised together, and neither pair of direction contactors either. Build the interlock into the program **and** keep a
+  mechanical or wired interlock in the contactor circuit; the program alone is not a protection against a welded contact.
+- Add a changeover **dead time**: an off-delay on each command (the output stays on for `T` after the command drops, [M] §4.4.2, p. 164) and a block that blocks
+  the opposite command while that hold-off runs. `T` must exceed the contactor drop-out time; read it from the contactor's data sheet (not in the LOGO! manuals).
+- Block a second simultaneous direction request with an `XOR` of the two buttons, so pressing both does nothing.
+- Relay outputs switch at most 0.5 Hz with inductive loads ([M] A.2, p. 323); size the dead time so a reversing command cannot exceed that.
+
+## Limit switches and set-down
+
+- Limit and set-down contacts open the **allowed** condition for that direction only; they must not block the opposite direction.
+- Design recommendation: an end-of-travel limit switch is a process stop, not a safety device; an over-travel switch wired into the contactor circuit is separate
+  (see [outputs-and-safety.md](outputs-and-safety.md)).
+- Which contact is normally closed, and what "set down" means for the mechanism, is a site fact. Ask the user rather than assume.
+
+## Dry-contact handshake with another controller
+
+- The 230 V inputs of a 230RC are slow: delay 30 to 50 ms on 0 to 1 and 65 to 125 ms on 1 to 0 depending on voltage, maximum input frequency 4 Hz ([M] A.2, p. 322). Do not
+  use them to count or to time fast pulses.
+- Design recommendation: let the sender hold the request until the receiver acknowledges, rather than relying on a short pulse. Use `AND_EDGE` or a `PULSE_RELAY` for
+  "one action per request", a latching relay for "request seen", and let the acknowledge reset it. Debounce in the slower side's input filter, not in LOGO!.
+- A LOGO! relay output is an isolated contact (230RC: isolated, one output per group, [M] A.2, p. 322), so it can be a dry contact into another controller's digital
+  input. Whether the load current of a low-level input is within the relay's minimum switching current is **unverified** (not in the manuals): ask the user.
+- LOGO! 0BA6 has no Ethernet; see [communication.md](communication.md).
+
+## Retentive or not after power loss
+
+- Default is not retentive. Decide per block: a counter or hours counter that must survive power loss is retentive, motion state is not.
+- Budget: REM bytes per block are in [functions.md](functions.md); 250 in total. Remember the write-cycle limit above.
+- Design recommendation: write the choice and its reason in the spec comment next to `ret=`.
+
+## Block economy
+
+- A block costs bytes and counts toward the 200-block limit on 0BA6. Costs are in [functions.md](functions.md); the validator sums them. A NOT block costs 4 bytes on 0BA6
+  and 8 on 0BA7 and 0BA8, but `!` on an input costs nothing: invert inputs instead of adding NOT blocks.
+- One XOR, one AND with several inputs and shared hold-offs usually beat repeating logic per output. Share a block's output between consumers.
+- Soft Comfort can convert FBD to LAD, which can raise the block count ([H] §2.7.3.6, pp. 45-46). Keep the master program in FBD.
+- Compare the real figure with Soft Comfort's Tools, Determine LOGO! (F2); it is the authority ([H] §5.6.2.2, pp. 451-452).

@@ -1,0 +1,101 @@
+# Generations and hardware
+
+Sources, cited in square brackets with section and printed page:
+
+- **[M]** Siemens, *LOGO!* manual, 04/2011, A5E03556174-01. Covers 0BA6 **and** 0BA7; every fact below names its generation.
+- **[S]** Siemens, *LOGO! 8 System Manual*, 06/2023, A5E33039675-AL (0BA8 and the LOGO! 8.FS4 to 8.4 revisions).
+- **[H]** *LOGO!Soft Comfort V8.4 Online Help*, Operating Instructions, 06/2023 (covers 0BA0 to 0BA8).
+
+Where the table says "unverified" no document in hand states it: **ask the user** (or the current Siemens documentation)
+rather than assume. The device generation is the last four characters of the order number, for example
+6ED1052-1FB00-**0BA6**.
+
+## Generation table
+
+| | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
+|---|---|---|---|---|
+| Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
+| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5; **8000** [H] §5.6.2.2, p. 451 (the two documents disagree) | 8500 [S] p. 128; [H] p. 451 | unverified |
+| Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
+| Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 64 | unverified |
+| Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |
+| Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | unverified |
+| Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | unverified |
+| I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] §1.1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 64 | unverified |
+| Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] §4.1, p. 141 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
+| Ethernet | none | base modules with E in the name only [M] preface, p. 4 | every base module [S] preface, p. 6 | unverified |
+| Programming | PC cable or USB PC cable [M] §9, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
+| Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | unverified |
+| UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | unverified |
+| Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | unverified |
+
+Function availability per generation is in [functions.md](functions.md). LOGO! 9 (reported released in 2026) is **unverified**
+in every respect here: no manual was available. Ask which LOGO! 9 documentation applies and read it; do not extend the
+0BA8 numbers to it.
+
+## Devices used in the first project
+
+| Device | Order number | Source |
+|---|---|---|
+| LOGO! 230RC (115 to 240 V AC/DC, 8 digital inputs, 4 relay outputs 10 A) | 6ED1052-1FB00-0BA6 | [M] App. E, p. 363; versions table §1.2, p. 24 |
+| LOGO! 230RCo (same, no display) | 6ED1052-2FB00-0BA6 | [M] App. E, p. 363 |
+| LOGO! 230RCE (0BA7, Ethernet) | 6ED1052-1FB00-0BA7 | [M] App. E, p. 363 |
+| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-0BA1 | [M] App. E, p. 363; §1.2, p. 25 |
+| LOGO! DM16 230R (8 inputs in two groups of 4, 8 relays 5 A) | 6ED1055-1FB10-0BA0 | [M] App. E, p. 363 |
+| LOGO! PC cable; USB PC cable | 6ED1057-1AA00-0BA0; 6ED1057-1AA01-0BA0 | [M] App. E, p. 364 |
+
+A 230RC has no analog inputs; its I1 to I8 are digital only. An analog expansion module (AM2, AM2 PT100, AM2 RTD) adds
+two analog inputs each, AM2 AQ two analog outputs [M] §1.2, p. 25; §4.1, p. 138. 12/24 V and 24 V DC base modules can use I1, I2, I7, I8 as AI3, AI4, AI1, AI2:
+configure two or four, and modules added later continue the numbering after them [M] §2.1.2 and §4.1, p. 138.
+
+## Modules that fit together
+
+- A 230 V base takes only DM8 230R and DM16 230R as digital expansion; a 12/24 V or 24 V base takes only the DM8 12/24R,
+  DM8 24, DM8 24R, DM16 24 and DM16 24R. Analog modules and communication modules attach to either [M] §2.1.3, pp. 36-37.
+- The mechanical coding pins prevent the wrong voltage class [M] §1.1, p. 16.
+- DM8 230R and DM16 230R must run from the same supply type (DC or AC) and the **same phase** as the 230 V base [M] §2.3.1, p. 46.
+- LOGO! TD works with 0BA6 and 0BA7 only; an ES7 TD can be used on 0BA6 without the 0BA7 functions [M] §2.1.4, p. 38.
+- Which 0BA8 base accepts which module: [S] §2.1 tables. The PT100-only AM2 PT100 is in the 0BA6/0BA7 manual; the 0BA8 module list shows AM2, AM2 RTD
+  and AM2 AQ [S] §1.2, p. 25. Whether an AM2 PT100 works on a 0BA8 is **unverified**.
+
+## Program transfer and software
+
+- LOGO!Soft Comfort V8.4 can create circuit programs for older hardware series, and lists which devices a program fits under
+  Tools, Select Hardware / Determine LOGO! (F2); programs that use the new function blocks or parameters of 8.FS4 cannot be downloaded to devices
+  before 8.FS4 [H] §1.8, p. 27.
+- Soft Comfort V8.4's function matrix lists 0BA6 as a supported series [H] §5.6.1, pp. 444-445. Whether a current PC and Soft Comfort version
+  still installs and drives the PC cable driver for a 0BA6 is **unverified**; try it before the site visit.
+- A circuit program can be written from the device's front keys or in Soft Comfort; the program on a 0BA6 can be stored on its memory card and copied to another
+  0BA6 [M] ch. 8, p. 303. The 0BA7 does not take the 0BA6 cards (table above).
+- Device numbers for 0BA8 revisions: 6ED1052-xxxxx-0BA8 FS01 to FS03 is LOGO! 8 (0BA8 Standard); FS04 to FS06 and 6ED1052-xxx08-0BA0 are 8.FS4; -0BA1 is 8.3; -0BA2 is 8.4 [H] §1.8, p. 27.
+
+## Moving a program between generations
+
+- **0BA6 to 0BA7 or 0BA8:** more room (blocks, bytes, flags) and extra functions. Several functions cost more bytes on the newer generation (for example
+  NOT 4 to 8 bytes, on-delay 8 to 12), so a spec near the 0BA6 limit grows [M] §3.9, pp. 131-133; [S] §3.10, pp. 128-130. Run the check with `LOGO 0BA8`.
+  Whether a given 0BA6 program behaves identically on a 0BA8 is **unverified**; simulate and test on the device.
+- **0BA8 to 0BA6:** fails for any function 0BA6 lacks (astronomical clock, stopwatch, analog filter, max/min, average value, float/integer converters, UDF),
+  for more than 200 blocks or 3800 bytes, and for flags above M27 or AM6. LG003 and LG004 flag these.
+- Converting between FBD and LAD can raise the block count [H] §2.7.3.6, pp. 45-46 (UDF blocks cannot be converted). The spec is FBD only.
+
+## File types
+
+Soft Comfort ([H] §2.8.1.2 File -> Open, pp. 53-54; §2.8.1.5 and §2.8.1.6 File -> Save, Save As, pp. 56-57) reads and writes:
+
+| Extension | What the help says it is |
+|---|---|
+| `.lsc` | LOGO!Soft Comfort file, FBD circuit program (the default for FBD) |
+| `.lld` | LOGO!Soft Comfort file, LAD circuit program |
+| `.lma` | LOGO! UDF file (UDF blocks exist from 0BA7, see the table above) |
+| `.lgo` | LOGO!Soft Standard file, the older program format; Soft Comfort can import it and export to it, and reports an error if the program uses functions Soft Standard lacks. Block positions are not saved in it |
+| `.bin` | "Binary dump", for FBD programs to be saved on an SD card (help, p. 57). Anything beyond that sentence about its layout is **unverified** |
+| `.lnp`, `.mnp`, `.snp` | network project files: `.lnp` when the project has LOGO! Soft Comfort V8.0 or earlier devices, `.mnp` with V8.2 or Modbus devices, `.snp` with V8.3 or later devices ([H] p. 54). Circuit diagrams saved by V8.3 or later and `.snp` projects are **encrypted** ([H] §2.8.1.5, p. 57; §1.5, p. 17) |
+| `.pdf`, `.jpg`, `.bmp` | pictures of the circuit program; they hold no logic and cannot be reopened ([H] p. 58) |
+
+None of these formats is documented for third-party writing in the sources used here (and the newer ones are encrypted), so this skill does not read or write them. It delivers
+a text circuit spec for the user to enter in Soft Comfort ([circuit-spec-format.md](circuit-spec-format.md)).
+
+## Status and replacement
+
+Discontinuation and replacement of 0BA6 devices: **unverified** (no document in hand states it). Ask the user, or check the current Siemens
+product lifecycle page, before recommending a 0BA6 for a new design.
