@@ -1,10 +1,9 @@
 """LOGO! circuit spec checker, part two (test_logo.py has the first rules): syntax edge cases, LG006 recursion, flags nobody writes,
-the memory limits at their exact byte, and the function table against functions.md. Each rule has a catch and a valid control."""
+the memory limits at their exact byte. Each rule has a catch and a valid control (the function table is pinned in test_logo_table.py)."""
 
 from __future__ import annotations
 
 import json
-import re
 import subprocess
 import sys
 import tempfile
@@ -15,11 +14,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from plccheck.logo import check_logo  # noqa: E402
-from plccheck.logo_data import ALWAYS_RETENTIVE, FUNCTIONS  # noqa: E402
+from plccheck.logo_data import FUNCTIONS  # noqa: E402
 
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
-SKILL = HERE.parent / "skills" / "siemens-logo"
-EXAMPLE = SKILL / "assets" / "two-speed-motor.logospec"
+EXAMPLE = HERE.parent / "skills" / "siemens-logo" / "assets" / "two-speed-motor.logospec"
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 RELAYS = "".join(f"B{n} EDGE_WIPING_RELAY X X ; ret = on\n" for n in range(1, 64))  # 4 REM bytes each: 63 are over 250
 
@@ -64,12 +62,35 @@ class Numbers(unittest.TestCase):
         self.assertIn("LG005", r.stderr)
 
 
+class NeverRaises(unittest.TestCase):
+    """The hook turns an exception into exit 1, which does not block: any text must come back as findings."""
+
+    LINES = ("B1 AND BB3 X", "B1 AND BTN1 X", "B1 AND M1.2 X", "B1 AND !!B1 X", "B1 AND ; ; ;", "B1", "B1 =", "B AND I1", "B0 AND I1 X",
+             "B1 AND I1 ; ret=", "IO X1 A", "IO =", "Q1 = X", "Q1 =", "= B1", "Q1 = B1 B2", "Q99999 = B1", "X0 = B1", "S.1 = B1",
+             "LOGO", "BASE", "MODULE", "IO", "=", ";", "#", "\x00", "\u2028")
+
+    def test_no_line_raises_with_or_without_a_header(self):
+        for head in ("", "LOGO 0BA6\n", HEADER, "BASE 230RC\n"):
+            for line in self.LINES:
+                with self.subTest(head=head[:9], line=line):
+                    self.assertIsInstance(check_logo(head + line + "\n"), list)
+
+    def test_a_connector_that_only_starts_like_a_block_or_a_flag_is_unknown(self):
+        for token in ("BB3", "BTN1", "BX7", "MM1", "NQX1"):
+            with self.subTest(token=token):
+                self.assertEqual(codes(HEADER + f"B1 AND {token} X\n"), ["LG003@4"])
+        for token in ("M1.2", "AM1.2", "NQ1.2"):  # a dotted number is no flag, so no "never written" and no crash
+            with self.subTest(token=token):
+                self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nB1 AND " + token + " X\n"), ["LG003@3"])
+
+
 class RetentiveField(unittest.TestCase):
     def test_spaces_around_the_equals_sign_are_read(self):
         self.assertEqual(codes(HEADER + RELAYS), ["LG001@66"])
         for spelling in ("ret =on", "ret= on", "RET = On", "ret=ON"):
             with self.subTest(spelling=spelling):
                 self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", spelling)), ["LG001@66"])
+        self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", "T= ; ret=on")), ["LG001@66"])  # an `=` ends with its own field
         self.assertEqual(codes(HEADER + RELAYS.replace("ret = on", "ret = off")), [])  # control
         self.assertEqual(codes(HEADER + "".join(RELAYS.splitlines(True)[:62])), [])  # control: 62 fit
 
@@ -86,6 +107,9 @@ class HeaderAndLines(unittest.TestCase):
                      HEADER + "B1 AND I1 X\nQ1=B1\n"):
             with self.subTest(text=text[:20]):
                 self.assertEqual(codes(text), [])
+
+    def test_lowercase_connectors_take_part_in_the_graph_rules(self):
+        self.assertEqual(codes("logo 0ba6\nbase 230rc\nb1 and b2 x\nb2 and b1 x\nb3 and m1 x\n"), ["LG006@3", "LG003@5"])
 
     def test_line_numbers_follow_cr_crlf_lf_only(self):
         for newline in ("\n", "\r\n", "\r"):
@@ -258,39 +282,6 @@ class MemoryLimitsAtTheByte(unittest.TestCase):
         head = "LOGO 0BA8\nBASE 230RCE\n"
         self.assertEqual(codes(head + numbered(("PI_CONTROLLER", 125)).replace(" X\n", " X ; ret=off\n")), [])  # 125 * 2 = 250
         self.assertEqual(codes(head + numbered(("PI_CONTROLLER", 126)).replace(" X\n", " X ; ret=off\n")), ["LG001@128"])
-
-
-class FunctionTable(unittest.TestCase):
-    """The table in functions.md is what Claude reads, FUNCTIONS is what the checker uses: they must be the same table."""
-
-    ROW = re.compile(r"^\| `(\w+)` \|")
-
-    @classmethod
-    def rows(cls) -> dict[str, list[str]]:
-        found = {}
-        for line in (SKILL / "references" / "functions.md").read_text(encoding="utf-8").splitlines():
-            if cls.ROW.match(line):
-                cells = [c.strip() for c in line.strip().strip("|").split("|")]
-                found[cells[0].strip("`")] = cells
-        return found
-
-    def test_every_cost_and_availability_cell_matches(self):
-        rows = self.rows()
-        self.assertEqual(sorted(rows), sorted(FUNCTIONS))
-        for name, cells in rows.items():
-            for gen, cell in zip(("0BA6", "0BA7", "0BA8"), cells[4:7]):
-                with self.subTest(function=name, gen=gen):
-                    if cell == "none":
-                        self.assertNotIn(gen, FUNCTIONS[name])
-                    elif cell == "?":
-                        self.assertEqual(FUNCTIONS[name][gen], (None, 0))
-                    else:
-                        prog, _, rem = cell.partition("/")
-                        self.assertEqual(FUNCTIONS[name][gen], (int(prog), int(rem or 0)))
-
-    def test_the_always_retentive_functions_with_a_rem_cost_are_the_checkers(self):
-        always = {name for name, cells in self.rows().items() if cells[3] == "always" and any("/" in c for c in cells[4:7])}
-        self.assertEqual(always, ALWAYS_RETENTIVE)
 
 
 if __name__ == "__main__":

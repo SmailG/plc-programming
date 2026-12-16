@@ -25,7 +25,7 @@ from .findings import Finding, error, warning
 from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
                         MAX_REM, MODULES, NEEDS_WRITER, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS, WRITABLE)
 from .logo_graph import feedback_groups, unwritten_reads
-from .logo_parse import REF, Spec, key as _key, parse as _parse
+from .logo_parse import PLAIN_KEY, REF, Spec, key as _key, parse as _parse
 
 
 def _hardware(spec: Spec) -> dict[str, int] | None:
@@ -146,11 +146,10 @@ def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str])
     top = LIMITS[spec.gen] if spec.gen else {}
     keys = []
     for no, token in reads:
-        key = _key(token)
-        kind = re.match(r"[A-Z]+", key).group(0) if key else ""
-        # out of range is already an LG003 of its own, and a dotted number is not a flag
-        if kind in NEEDS_WRITER and "." not in key and 1 <= int(key[len(kind):]) <= top.get(kind, 10**4):
-            keys.append((no, key))
+        m = PLAIN_KEY.fullmatch(_key(token) or "")  # a dotted number such as M1.2 is no flag (LG003 of its own)
+        # out of range is also an LG003 of its own
+        if m and m.group(1) in NEEDS_WRITER and 1 <= int(m.group(2)) <= top.get(m.group(1), 10**4):
+            keys.append((no, m.group(0)))
     for no, key in unwritten_reads(sorted(keys, key=lambda read: read[0]), written, SYSTEM_FLAGS):
         spec.out.append(error("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it would read constant 0", no))
 
@@ -158,7 +157,8 @@ def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str])
 def _recursion_rule(spec: Spec) -> None:
     edges: dict[int, list[int]] = {}
     for _, number, _, inputs, _ in spec.blocks:
-        edges[number] = [int(key[1:]) for key in (_key(t) for t in inputs) if key and key[0] == "B" and "." not in key]
+        plain = (PLAIN_KEY.fullmatch(_key(token) or "") for token in inputs)
+        edges[number] = [int(m.group(2)) for m in plain if m and m.group(1) == "B"]
     for group in feedback_groups(edges):
         names = ", ".join(f"B{n}" for n in group)
         who = f"{names} feeds itself" if len(group) == 1 else f"{names} feed each other"

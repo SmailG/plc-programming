@@ -21,7 +21,8 @@ MAX_BYTES = {"0BA6": 3800, "0BA7": 8000, "0BA8": 8500}
 MAX_REM = 250
 # Connector counts per generation: manual 04/2011 sections 2.1 and 4.1, system manual 06/2023
 # sections 3.1 (p. 64) and 3.2 (p. 65), help section 5.1.1.7 (p. 272: open connectors X, 16 on 0BA6 and 64 on 0BA7 and 0BA8).
-# F1 to F4 are the TD function keys ([M] section 4.1, p. 140). The hardware (base + modules) can narrow I, AI, Q and AQ further.
+# F1 to F4 are the TD (TDE on 0BA8) function keys ([M] section 4.1, p. 140; [S] p. 81).
+# The hardware (base + modules) can narrow I, AI, Q and AQ further.
 LIMITS = {
     "0BA6": {"I": 24, "AI": 8, "Q": 16, "AQ": 2, "M": 27, "AM": 6, "C": 4, "F": 4, "X": 16,
              "NI": 0, "NAI": 0, "NQ": 0, "NAQ": 0},

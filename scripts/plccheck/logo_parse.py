@@ -16,6 +16,7 @@ _COMMENT = re.compile(r"#.*$")
 _BLOCK = re.compile(r"^B(\d{1,4})\s+(\S+)(.*)$", re.I | re.A)
 _ASSIGN = re.compile(r"^([A-Za-z]+)(\d{1,4})\s*=\s*(\S+)$", re.A)
 REF = re.compile(r"^(!?)([A-Za-z]+)(\d{1,4}(?:\.\d{1,4})?)?$", re.A)
+PLAIN_KEY = re.compile(r"([A-Z]+)(\d+)", re.A)  # a normalised key without a dot: M3, B7, NQ2
 _LINES = re.compile(r"\r\n|\r|\n")  # not str.splitlines(), which also breaks at \x0b, \x0c, \x1c and U+2028
 
 
@@ -105,7 +106,7 @@ def _block(spec: Spec, m: re.Match, no: int) -> None:
     number = int(m.group(1))
     fields = m.group(3).split(";")
     retentive = False
-    for token in _field_tokens(" ".join(fields[1:])):
+    for token in (t for field in fields[1:] for t in _field_tokens(field)):
         if token.lower() == "ret":
             spec.out.append(error("LG005", "write the retentive setting as ret=on or ret=off", no))
         elif token.lower().startswith("ret="):
