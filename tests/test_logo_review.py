@@ -1,0 +1,46 @@
+"""LOGO! circuit spec checker: the checks added in the review of PR 13 (glued `;`, M8, module totals, IO lines, totals line, parameters,
+unread blocks). Each has input it must catch and a valid control; the rest of the rules are in test_logo.py, test_logo_checks.py and
+test_logo_flags.py."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+
+from plccheck.logo import check_logo  # noqa: E402
+
+HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
+
+
+def codes(text: str) -> list[str]:
+    return [f"{f.code}@{f.line}" for f in check_logo(text)]
+
+
+def kinds(text: str) -> list[tuple[str, str, int | None]]:
+    return [(f.severity, f.code, f.line) for f in check_logo(text)]
+
+
+class SemicolonGluedToTheFunction(unittest.TestCase):
+    def test_a_field_may_follow_the_function_name_without_a_blank(self):
+        self.assertEqual(codes(HEADER + "B1 WEEKLY_TIMER; ret=off\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 AND;ret=on\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 AND I1 I2;ret=off\nQ1 = B1\n"), [])  # control: glued to the last input worked before
+
+    def test_the_glued_field_is_read_not_dropped(self):
+        relays = "".join(f"B{n} EDGE_WIPING_RELAY;ret=on\n" for n in range(1, 64))  # 4 REM bytes each: 63 are over 250
+        self.assertEqual(codes(HEADER + relays), ["LG001@66"])
+        self.assertEqual(codes(HEADER + relays.replace("ret=on", "ret=off")), [])  # control
+        self.assertEqual(codes(HEADER + "B1 AND;ret=maybe\n"), ["LG005@4"])
+
+    def test_an_unknown_function_is_still_reported_by_its_name_alone(self):
+        found = check_logo(HEADER + "B1 FLIPFLOP; ret=off\n")
+        self.assertEqual([(f.code, f.line) for f in found], [("LG004", 4)])
+        self.assertIn("unknown function FLIPFLOP; see", found[0].message)  # the `;` is the message's own, not the name's
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -13,7 +13,7 @@ from .logo_data import GENERATIONS
 # Every pattern is anchored and bounded (four digits, ASCII only): no rescan of a whitespace run, and int() never sees a
 # 5000-digit or non-ASCII number. A comment pattern with a leading `\s*` retries from every blank of a long run.
 _COMMENT = re.compile(r"#.*$")
-_BLOCK = re.compile(r"^B(\d{1,4})\s+(\S+)(.*)$", re.I | re.A)
+_BLOCK = re.compile(r"^B(\d{1,4})\s+([^\s;]+)(.*)$", re.I | re.A)  # `AND;ret=on`: a `;` ends the function name
 _ASSIGN = re.compile(r"^([A-Za-z]+)(\d{1,4})\s*=\s*(\S+)$", re.A)
 REF = re.compile(r"^(!?)([A-Za-z]+)(\d{1,4}(?:\.\d{1,4})?)?$", re.A)
 PLAIN_KEY = re.compile(r"([A-Z]+)(\d+)", re.A)  # a normalised key without a dot: M3, B7, NQ2
