@@ -105,5 +105,29 @@ class CliOutputEncoding(unittest.TestCase):
         self.assertIn(b"I\\uff11", r.stdout)  # escaped, not dropped
 
 
+class StartupFlagWrite(unittest.TestCase):
+    BODY = "B1 AND I1 X\n{target} = B1\nB2 AND M8 X\nQ1 = B2\n"
+
+    def test_a_line_that_writes_m8_is_a_warning_on_every_generation(self):
+        # [M] section 4.1, p. 139 and functions.md: the device sets M8 in the first cycle, then it is "usable like any flag", so a
+        # warning, not an error.
+        for gen, base in (("0BA6", "230RC"), ("0BA7", "230RCE"), ("0BA8", "230RCE")):
+            for target in ("M8", "m8", "M08"):
+                with self.subTest(gen=gen, target=target):
+                    found = check_logo(f"LOGO {gen}\nBASE {base}\n" + self.BODY.format(target=target))
+                    self.assertEqual([(f.severity, f.code, f.line) for f in found], [("warning", "LG002", 4)])
+                    self.assertIn("first cycle", found[0].message)
+
+    def test_other_flags_and_a_plain_read_of_m8_are_clean(self):
+        for target in ("M9", "M25", "M7"):  # M25 to M27 are written by the program, so they are ordinary flags here
+            with self.subTest(target=target):
+                self.assertEqual(codes(HEADER + self.BODY.format(target=target).replace("B2 AND M8 X", f"B2 AND {target} X")), [])
+        self.assertEqual(codes(HEADER + "B1 AND M8 X\nQ1 = B1\n"), [])  # control: reading the start-up flag needs no writer
+
+    def test_a_second_writer_of_m8_is_both_a_double_write_and_the_startup_warning(self):
+        text = HEADER + "B1 AND I1 X\nM8 = B1\nM8 = B1\n"
+        self.assertEqual(kinds(text), [("warning", "LG002", 5), ("error", "LG002", 6), ("warning", "LG002", 6)])
+
+
 if __name__ == "__main__":
     unittest.main()

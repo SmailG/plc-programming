@@ -147,6 +147,9 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         key = _key(target)
         if key in written:
             spec.out.append(error("LG002", f"{target} is written by line {written[key]} and again here; one source per output or flag", no))
+        if key in SYSTEM_FLAGS:  # functions.md: after the first cycle M8 is "usable like any flag", so a warning
+            spec.out.append(warning("LG002", f"{target} is the start-up flag the device sets in the first cycle; a line that writes it "
+                                             "competes with the device in that cycle", no))
         written.setdefault(key, no)
     _unwritten_rule(spec, reads, set(written))
     _recursion_rule(spec)
