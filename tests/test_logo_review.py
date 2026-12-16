@@ -13,8 +13,10 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
+from linear_support import LinearTime  # noqa: E402
 from plccheck.logo import check_logo as raw_check_logo, logo_summary  # noqa: E402
 from plccheck.logo_data import PARAM_KEYS, TIME_KEYS  # noqa: E402
 
@@ -365,6 +367,22 @@ class UnreadBlocks(unittest.TestCase):
             r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[-300:])
         self.assertIn("LG008", r.stdout)  # as warning context for Claude
+
+
+class NewChecksAreLinear(LinearTime):
+    """The parameter, module-total and unread-block checks are set lookups: no rescan per word, module or block."""
+
+    HEAD = "LOGO 0BA8\nBASE 230RCE\n"
+
+    def test_parameter_words_modules_and_unread_blocks_scale_linearly(self):
+        for name, build in (("distinct unknown keys", lambda n: "B1 AND I1 X ; " + " ".join(f"k{i}=1" for i in range(n)) + "\n"),
+                            ("one key repeated", lambda n: "B1 ON_DELAY I1 ; " + "T=1s " * n + "\n"),
+                            ("modules over the maximum", lambda n: "MODULE DM16 24\n" * n),
+                            ("unread blocks", lambda n: "".join(f"B{i} AND I1 X\n" for i in range(1, n + 1))),
+                            ("block-valued parameters", lambda n: "".join(f"B{i} ON_DELAY I1 ; T=B{i % n + 1}\n" for i in range(1, n + 1)))):
+            with self.subTest(name):
+                self.assert_linear(lambda n, build=build: (lambda text=self.HEAD + build(n): raw_check_logo(text)), 2_000, 8_000)
+        self.assertEqual(sum(f.code == "LG007" for f in raw_check_logo(self.HEAD + "B1 ON_DELAY I1 ; " + "T=1s " * 50 + "\n")), 49)
 
 
 if __name__ == "__main__":
