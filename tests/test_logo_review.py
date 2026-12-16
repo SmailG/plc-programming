@@ -67,5 +67,25 @@ class DuplicateIoName(unittest.TestCase):
         self.assertEqual(kinds(HEADER + "IO I1 A\nIO I2 B\n"), [])  # control
 
 
+class IoLines(unittest.TestCase):
+    def test_naming_an_open_connector_is_not_reading_it_as_an_input(self):
+        self.assertEqual(codes(HEADER + "IO X1 UNUSED\nB1 AND I1 X\nX1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "IO X17 TOO_FAR\n"), ["LG003@4"])  # control: the number is still checked (0BA6 has X1 to X16)
+        self.assertEqual(codes(HEADER + "B1 AND X1 X\n"), ["LG003@4"])  # control: as a block input X1 is still wrong
+
+    def test_naming_a_flag_is_not_reading_it(self):
+        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nIO M5 LATCH_FLAG\nIO NQ1 NET_OUT\n"), [])
+        self.assertEqual(codes(HEADER + "IO M5 LATCH_FLAG\nB1 AND M5 X\n"), ["LG003@5"])  # control: a real read still needs a writer
+
+    def test_an_io_line_for_something_that_is_no_terminal_is_unreadable(self):
+        for terminal in ("!I1", "Hi", "Lo", "X", "hi"):
+            with self.subTest(terminal=terminal):
+                self.assertEqual(codes(HEADER + f"IO {terminal} NAME\n"), ["LG005@4"])
+        self.assertEqual(codes(HEADER + "IO I1 NAME\nIO Q1 NAME2\nIO B1 TEXT\nB1 AND I1 X\n"), [])  # control: terminals and a block
+
+    def test_a_meaningless_io_line_does_not_count_as_a_given_terminal(self):
+        self.assertEqual(codes(HEADER + "IO !I1 A\nIO I1 B\n"), ["LG005@4"])
+
+
 if __name__ == "__main__":
     unittest.main()

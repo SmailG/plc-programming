@@ -110,7 +110,11 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     terminals: dict[str, int] = {}
     names: dict[str, int] = {}
     for no, terminal, name in spec.ios:
-        _check_ref(terminal, spec, avail, no)
+        m = REF.match(terminal)
+        if m and (m.group(1) or (m.group(3) is None and m.group(2).upper() in CONSTANTS)):
+            spec.out.append(error("LG005", f"IO {terminal!r} is not a terminal: name one such as I1, Q1 or M5 (not an inverted input or a constant)", no))
+            continue
+        _check_ref(terminal, spec, avail, no, sink=True)  # naming X1 is not reading it
         for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
                                   ("name", names, name.upper() if name else None)):
             if value is not None and value in seen:
