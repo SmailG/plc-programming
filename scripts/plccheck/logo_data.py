@@ -8,25 +8,45 @@ from __future__ import annotations
 GENERATIONS = ("0BA6", "0BA7", "0BA8")
 # Sources: 0BA6 and 0BA7 Siemens LOGO! manual 04/2011 A5E03556174-01 section 3.9 (limits, memory
 # tables), 0BA8 LOGO! 8 system manual 06/2023 A5E33039675-AL section 3.10. The 0BA7 byte limit is
-# 8400 in the manual and 8000 in LOGO!Soft Comfort V8.4 online help 06/2023 section 5.6.2.2: the
-# lower figure is used so that a spec that passes here fits under either.
-# Where the help's combined 0BA7/0BA8 memory table (section 5.6.2.2, p. 447) is larger than the 0BA7 cost in the 2011
-# manual, or lists REM bytes the manuals do not (analog watchdog: 3, all generations), the larger figure is used:
+# 8400 in the manual (p. 130, preface p. 5) and in the LOGO!Soft Comfort V8.4 online help 06/2023
+# section 1.5 (p. 23), but 8000 in the same help's section 5.6.2.2 (p. 451): the help itself gives both.
+# The lower figure is used so that a spec that passes here fits under either.
+# Where the help's combined 0BA7/0BA8 memory table (section 5.6.2.1, "0BA7 and 0BA8", pp. 447-448) is larger than the
+# 0BA7 cost in the 2011 manual, or lists REM bytes the manuals do not (analog watchdog: 3, all generations,
+# 0BA6 table pp. 448-449), the larger figure is used:
 # the check must not pass a spec the larger figure would reject. Rows: weekly timer, astronomical clock,
 # stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, max/min, average value.
 MAX_BLOCKS = {"0BA6": 200, "0BA7": 400, "0BA8": 400}
 MAX_BYTES = {"0BA6": 3800, "0BA7": 8000, "0BA8": 8500}
 MAX_REM = 250
 # Connector counts per generation: manual 04/2011 sections 2.1 and 4.1, system manual 06/2023
-# sections 3.2 and 3.4. The hardware (base + modules) can narrow I, AI, Q and AQ further.
+# sections 3.1 (p. 64) and 3.2 (p. 65), help section 5.1.1.7 (p. 272: open connectors X, 16 on 0BA6 and 64 on 0BA7 and 0BA8).
+# F1 to F4 are the TD function keys ([M] section 4.1, p. 140). The hardware (base + modules) can narrow I, AI, Q and AQ further.
 LIMITS = {
-    "0BA6": {"I": 24, "AI": 8, "Q": 16, "AQ": 2, "M": 27, "AM": 6, "C": 4, "NI": 0, "NAI": 0, "NQ": 0, "NAQ": 0},
-    "0BA7": {"I": 24, "AI": 8, "Q": 16, "AQ": 2, "M": 27, "AM": 16, "C": 4, "NI": 64, "NAI": 32, "NQ": 64, "NAQ": 16},
-    "0BA8": {"I": 24, "AI": 8, "Q": 20, "AQ": 8, "M": 64, "AM": 64, "C": 4, "NI": 64, "NAI": 32, "NQ": 64, "NAQ": 16},
+    "0BA6": {"I": 24, "AI": 8, "Q": 16, "AQ": 2, "M": 27, "AM": 6, "C": 4, "F": 4, "X": 16,
+             "NI": 0, "NAI": 0, "NQ": 0, "NAQ": 0},
+    "0BA7": {"I": 24, "AI": 8, "Q": 16, "AQ": 2, "M": 27, "AM": 16, "C": 4, "F": 4, "X": 64,
+             "NI": 64, "NAI": 32, "NQ": 64, "NAQ": 16},
+    "0BA8": {"I": 24, "AI": 8, "Q": 20, "AQ": 8, "M": 64, "AM": 64, "C": 4, "F": 4, "X": 64,
+             "NI": 64, "NAI": 32, "NQ": 64, "NAQ": 16},
 }
-UNCHECKED = {"S", "F"}  # shift register bits and TD function keys: recognised, not range-checked
-WRITABLE = {"Q", "AQ", "M", "AM", "NQ", "NAQ"}
+# Shift register bits: S1 to S8 on 0BA6 ([H] section 5.3.6.10, p. 414); S1.1 to S4.8 on 0BA7 and 0BA8 ([M] section 4.1, [S] section 3.2,
+# [H] section 5.1.1.6, p. 272, which also names S1 to S8 for 0BA8). Registers per circuit program: one on 0BA6, four on 0BA7 and 0BA8
+# ([H] section 5.3.6.9, p. 412).
+SHIFT_BITS = 8
+SHIFT_REGISTERS = {"0BA6": 1, "0BA7": 4, "0BA8": 4}
+# Flags that the device itself drives or that control the display, so reading one needs no `=` line: M8 start-up (initialization) flag,
+# M25 and M26 backlight, M27 message character set ([M] section 4.1, pp. 139-140, and [S] section 1.2, p. 18), M28 to M31 the
+# further 0BA8 backlight colours ([S] section 1.2, p. 18). One set for all generations: M28 to M31 do not exist on 0BA6 and 0BA7,
+# where reading one is an LG003 of its own.
+SYSTEM_FLAGS = {"M8", "M25", "M26", "M27", "M28", "M29", "M30", "M31"}
+# Connectors that only a `=` line can write; reading one that no line writes reads constant 0.
+NEEDS_WRITER = {"M", "AM", "NQ", "NAQ"}
+WRITABLE = {"Q", "AQ", "M", "AM", "NQ", "NAQ", "X"}  # X: an open connector takes the output of an otherwise unused block ([H] p. 272)
 CONSTANTS = {"HI", "LO", "X"}
+# Functions of LOGO! 8.FS4 and later only ([H] function matrix, section 5.6.1, p. 445, and sections 5.3.6.12 and 5.3.6.13): a program
+# that uses them cannot go to an older LOGO! 8 device. The generation `0BA8` does not tell the FS number.
+FS4_FUNCTIONS = {"FLOAT_TO_INT", "INT_TO_FLOAT"}
 
 # Base modules: name -> (generations, onboard analog-capable inputs, supply class). Manual 04/2011
 # section 1.2 (0BA6, 0BA7) and system manual 06/2023 section 1.2 (0BA8); all have 8 DI and 4 outputs.
@@ -37,14 +57,16 @@ _BASES = (
     ("0BA8", "24CE 12/24RCEO 24CEO", 4, "low"), ("0BA8", "24RCE 24RCEO", 0, "low"), ("0BA8", "230RCEO", 0, "230"),
 )
 BASES = {name: (tuple(gens.split()), ai, cls) for gens, names, ai, cls in _BASES for name in names.split()}
-# Expansion modules: name -> (digital inputs, digital outputs, analog inputs, analog outputs, class).
+# Expansion modules: name -> (digital inputs, digital outputs, analog inputs, analog outputs, class, generations).
 # Compatibility between a base and a module: manual 04/2011 section 2.1.3 (230 V modules only on 230 V bases).
+# AM2 PT100 is in the 0BA6/0BA7 manual but not in the LOGO! 8 module lists ([S] section 1.2, p. 25, and section 2.1.4, p. 37).
+_ALL = "0BA6 0BA7 0BA8"
 _MODULES = (
-    ("DM812/24R DM824 DM824R", 4, 4, 0, 0, "low"), ("DM8230R", 4, 4, 0, 0, "230"),
-    ("DM1624 DM1624R", 8, 8, 0, 0, "low"), ("DM16230R", 8, 8, 0, 0, "230"),
-    ("AM2 AM2PT100 AM2RTD", 0, 0, 2, 0, "any"), ("AM2AQ", 0, 0, 0, 2, "any"),
+    ("DM812/24R DM824 DM824R", 4, 4, 0, 0, "low", _ALL), ("DM8230R", 4, 4, 0, 0, "230", _ALL),
+    ("DM1624 DM1624R", 8, 8, 0, 0, "low", _ALL), ("DM16230R", 8, 8, 0, 0, "230", _ALL),
+    ("AM2 AM2RTD", 0, 0, 2, 0, "any", _ALL), ("AM2PT100", 0, 0, 2, 0, "any", "0BA6 0BA7"), ("AM2AQ", 0, 0, 0, 2, "any", _ALL),
 )
-MODULES = {name: row[1:] for row in _MODULES for name in row[0].split()}
+MODULES = {name: row[1:-1] + (tuple(row[-1].split()),) for row in _MODULES for name in row[0].split()}
 
 _FUNCTION_ROWS = """
 # function            0BA6 prog/rem   0BA7 prog/rem   0BA8 prog/rem   ("-" = no such function on that generation)
@@ -97,7 +119,7 @@ INT_TO_FLOAT           -     -    24/0
 UDF                    -    ?     ?
 """
 # Manual 04/2011 section 4.3.4 (p. 153) and system manual 06/2023 section 4.3.4 (p. 146): always retentive, so their REM bytes
-# count whether or not `ret=on` is written.
+# count whether or not `ret=on` is written. (Weekly and yearly timers are always retentive too but have no REM cost in these tables.)
 ALWAYS_RETENTIVE = {"HOURS_COUNTER", "PI_CONTROLLER"}
 
 

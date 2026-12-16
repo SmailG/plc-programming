@@ -146,14 +146,17 @@ class Lg003Connections(unittest.TestCase):
         self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE AM2 AQ\nB1 AI_AMPLIFIER AI1\nAQ2 = B1\n"), [])
 
     def test_flag_and_network_counts_follow_the_generation(self):
-        cases = (("M27", "M28", "0BA6", "230RC"), ("AM6", "AM7", "0BA6", "230RC"), ("AM16", "AM17", "0BA7", "230RCE"),
-                 ("M64", "M65", "0BA8", "230RCE"), ("AM64", "AM65", "0BA8", "230RCE"), ("NI64", "NI65", "0BA7", "230RCE"),
-                 ("NAI32", "NAI33", "0BA8", "230RCE"), ("C4", "C5", "0BA6", "230RC"))
+        cases = (("M27", "M28", "0BA6", "230RC"), ("M27", "M28", "0BA7", "230RCE"), ("AM6", "AM7", "0BA6", "230RC"),
+                 ("AM16", "AM17", "0BA7", "230RCE"), ("M64", "M65", "0BA8", "230RCE"), ("AM64", "AM65", "0BA8", "230RCE"),
+                 ("NI64", "NI65", "0BA7", "230RCE"), ("NAI32", "NAI33", "0BA8", "230RCE"), ("C4", "C5", "0BA6", "230RC"))
         for ok, bad, gen, base in cases:
             with self.subTest(bad=bad, gen=gen):
                 head = f"LOGO {gen}\nBASE {base}\n"
-                self.assertEqual(codes(head + f"B1 AND {ok} X\n"), [])
-                self.assertEqual(codes(head + f"B1 AND {bad} X\n"), ["LG003@3"])
+                flag = ok[0] in "MA"  # a flag that is read needs a writer (LG003), and is checked at its writer as well
+                self.assertEqual(codes(head + f"B1 AND {ok} X\n" + (f"B2 AND I1 X\n{ok} = B2\n" if flag else "")), [])
+                self.assertEqual(codes(head + f"B1 AND {bad} X\n" + (f"B2 AND I1 X\n{bad} = B2\n" if flag else "")),
+                                 ["LG003@3", "LG003@5"] if flag else ["LG003@3"])
+                self.assertEqual(codes(head + f"B1 AND {bad} X\n"), ["LG003@3"])  # out of range and unwritten: reported once
         self.assertEqual(codes("LOGO 0BA6\nBASE 230RC\nB1 AND NI1 X\n"), ["LG003@3"])  # network I/O is 0BA7 and later
 
     def test_output_count_is_capped_by_the_generation_not_only_by_the_modules(self):
@@ -195,7 +198,8 @@ class Lg004Functions(unittest.TestCase):
             base = {"0BA6": "230RC", "0BA7": "230RCE", "0BA8": "230RCE"}
             with self.subTest(function=function):
                 self.assertEqual(only(f"LOGO {absent}\nBASE {base[absent]}\nB1 {function} X\n"), {"LG004"})
-                self.assertNotIn("LG004", only(f"LOGO {present}\nBASE {base[present]}\nB1 {function} X\n"))
+                errors = [f for f in check_logo(f"LOGO {present}\nBASE {base[present]}\nB1 {function} X\n") if f.severity == "error"]
+                self.assertEqual(errors, [])
 
     def test_0ba6_has_pwm_and_math_which_older_series_lack(self):
         self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nB1 PWM AI1 X\nB2 MATH AI1 AI2\n"), [])
@@ -263,11 +267,10 @@ class Registration(unittest.TestCase):
             r = self.hook(bad)
             self.assertEqual(r.returncode, 2)
             self.assertIn("LG003", r.stderr)
-            for name in ("notes.txt", "lift.logo.txt"):
-                other = Path(d) / name
-                other.write_text(self.BAD, encoding="utf-8")
-                r = self.hook(other)
-                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), name)
+            other = Path(d) / "notes.txt"  # `.logo.txt` is also a .txt: test_only_the_logospec_suffix_selects_the_checker
+            other.write_text(self.BAD, encoding="utf-8")
+            r = self.hook(other)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
             good = Path(d) / "ok.logospec"
             good.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
             self.assertEqual(self.hook(good).returncode, 0)

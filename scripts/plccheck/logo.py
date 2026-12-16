@@ -10,10 +10,11 @@ and an example in skills/siemens-logo/references/circuit-spec-format.md):
     B1 AND I1 !I2 B4 ; ret=off ; T=5s  # block: function, inputs, then ; fields; # starts a comment
     Q1 = B5                         an output or flag is written by exactly one source
 
-Rules: LG001 resource limit (blocks, program bytes, retentive bytes), LG002 an output or flag written
-twice, LG003 a connection to a block or terminal that is not defined or not on this hardware (or a
-module that cannot sit on this base), LG004 a function the generation lacks, LG005 syntax.
-Soft Comfort's Tools -> Determine LOGO! stays the authority on memory.
+Rules: LG001 resource limit (blocks, program bytes, retentive bytes, shift registers), LG002 an output or
+flag written twice, LG003 a connection to a block or terminal that is not defined or not on this hardware
+(or a module that cannot sit on this base), a flag that is read and never written, LG004 a function the
+generation lacks (a warning for the LOGO! 8.FS4 functions), LG005 syntax, LG006 blocks that feed each
+other (recursion). Soft Comfort's Tools -> Determine LOGO! stays the authority on memory.
 """
 
 from __future__ import annotations
@@ -21,90 +22,13 @@ from __future__ import annotations
 import re
 
 from .findings import Finding, error, warning
-from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FUNCTIONS, GENERATIONS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM,
-                        MODULES, UNCHECKED, WRITABLE)
-
-_COMMENT = re.compile(r"\s*#.*$")
-_BLOCK = re.compile(r"^B(\d+)\s+(\S+)(.*)$", re.I)
-_ASSIGN = re.compile(r"^([A-Za-z]+)(\d+)\s*=\s*(\S+)$")
-_REF = re.compile(r"^(!?)([A-Za-z]+)(\d+(?:\.\d+)?)?$")
+from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
+                        MAX_REM, MODULES, NEEDS_WRITER, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS, WRITABLE)
+from .logo_graph import feedback_groups, unwritten_reads
+from .logo_parse import REF, Spec, key as _key, parse as _parse
 
 
-class _Spec:
-    def __init__(self) -> None:
-        self.gen: str | None = None
-        self.base: str | None = None
-        self.modules: list[tuple[int, str]] = []
-        self.ios: list[tuple[int, str]] = []
-        self.blocks: list[tuple[int, int, str, list[str], bool]] = []  # line, number, function, inputs, retentive
-        self.numbers: dict[int, int] = {}  # block number -> line of its definition
-        self.assigns: list[tuple[int, str, str]] = []  # line, target, source
-        self.header: dict[str, int] = {}
-        self.out: list[Finding] = []
-
-
-def _norm(name: str) -> str:
-    return re.sub(r"[\s_-]", "", re.sub(r"^LOGO!?\s*", "", name.strip(), flags=re.I)).upper()
-
-
-def _parse(text: str) -> _Spec:
-    spec = _Spec()
-    for no, raw in enumerate(text.splitlines(), start=1):
-        line = _COMMENT.sub("", raw).strip()
-        if not line:
-            continue
-        key, _, rest = line.partition(" ")
-        upper = key.upper()
-        if upper in ("LOGO", "BASE"):
-            _header(spec, upper, rest.strip(), no)
-        elif upper == "MODULE":
-            spec.modules.append((no, _norm(rest)))
-        elif upper == "IO":
-            if rest.split():
-                spec.ios.append((no, rest.split()[0]))
-            else:
-                spec.out.append(error("LG005", "IO line needs a terminal, for example 'IO I1 S_FAST'", no))
-        elif _BLOCK.match(line):
-            _block(spec, _BLOCK.match(line), no)
-        elif _ASSIGN.match(line):
-            m = _ASSIGN.match(line)
-            spec.assigns.append((no, m.group(1).upper() + m.group(2), m.group(3)))
-        else:
-            spec.out.append(error("LG005", f"cannot read line: {line[:60]!r}", no))
-    return spec
-
-
-def _header(spec: _Spec, key: str, value: str, no: int) -> None:
-    if key in spec.header:
-        spec.out.append(error("LG005", f"{key} given twice (first on line {spec.header[key]})", no))
-        return
-    spec.header[key] = no
-    if key == "BASE":
-        spec.base = _norm(value)
-    elif value.upper() in GENERATIONS:
-        spec.gen = value.upper()
-    else:
-        spec.out.append(error("LG005", f"generation {value!r} is not covered; use one of {', '.join(GENERATIONS)} "
-                                       "(LOGO! 9 has no source in this plugin: ask the user)", no))
-
-
-def _block(spec: _Spec, m: re.Match, no: int) -> None:
-    number = int(m.group(1))
-    fields = m.group(3).split(";")
-    retentive = False
-    for token in " ".join(fields[1:]).split():
-        if token.lower().startswith("ret="):
-            if token[4:].lower() not in ("on", "off"):
-                spec.out.append(error("LG005", f"ret must be on or off, not {token[4:]!r}", no))
-            retentive = token[4:].lower() == "on"
-    if number in spec.numbers:
-        spec.out.append(error("LG005", f"block B{number} is defined twice (first on line {spec.numbers[number]})", no))
-        return
-    spec.numbers[number] = no
-    spec.blocks.append((no, number, m.group(2).upper(), fields[0].split(), retentive))
-
-
-def _hardware(spec: _Spec) -> dict[str, int] | None:
+def _hardware(spec: Spec) -> dict[str, int] | None:
     """Connector counts of this base plus modules, or None when the header cannot be trusted."""
     if spec.gen is None:
         return None
@@ -125,7 +49,9 @@ def _hardware(spec: _Spec) -> dict[str, int] | None:
         if module is None:
             spec.out.append(error("LG005", f"unknown module {name!r}; known: {', '.join(sorted(MODULES))}", no))
             continue
-        di, do, ai, aq, voltage = module
+        di, do, ai, aq, voltage, module_gens = module
+        if spec.gen not in module_gens:
+            spec.out.append(error("LG003", f"module {name} is not in the LOGO! {spec.gen} module list (it is {' / '.join(module_gens)})", no))
         if voltage != "any" and voltage != supply:
             spec.out.append(error("LG003", f"module {name} cannot sit on base {spec.base}: 230 V and low-voltage digital "
                                            "modules are not interchangeable", no))
@@ -134,52 +60,115 @@ def _hardware(spec: _Spec) -> dict[str, int] | None:
     return {kind: min(n, totals.get(kind, n)) for kind, n in avail.items()}
 
 
-def _check_ref(token: str, spec: _Spec, avail: dict[str, int] | None, no: int) -> None:
-    m = _REF.match(token)
+def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
+    """S1 to S8 on every generation; S1.1 to S4.8 on 0BA7 and 0BA8 only."""
+    register, _, bit = digits.partition(".")
+    dotted = bool(bit)
+    ok = 1 <= int(bit or register) <= SHIFT_BITS and (not dotted or 1 <= int(register) <= SHIFT_REGISTERS[spec.gen])
+    if not ok or (dotted and spec.gen == "0BA6"):
+        want = "S1 to S8" if spec.gen == "0BA6" else "S1 to S8 or S1.1 to S4.8"
+        spec.out.append(error("LG003", f"{token.lstrip('!')} is not a shift register bit of LOGO! {spec.gen} ({want})", no))
+
+
+def _check_ref(token: str, spec: Spec, avail: dict[str, int] | None, no: int, sink: bool = False) -> None:
+    m = REF.match(token)
     if m is None:
         spec.out.append(error("LG005", f"cannot read connection {token!r}", no))
         return
-    kind, digits = m.group(2).upper(), m.group(3)
+    name, kind, digits = token.lstrip("!"), m.group(2).upper(), m.group(3)
     if kind in CONSTANTS and digits is None:
         return
     if kind == "B" and digits is not None:
-        if int(digits) not in spec.numbers:
-            spec.out.append(error("LG003", f"{token.lstrip('!')} refers to a block that is not defined", no))
+        if "." in digits:
+            spec.out.append(error("LG003", f"{name} is not a block number: only shift register bits (S1.1 to S4.8) have a dot", no))
+        elif int(digits) not in spec.numbers:
+            spec.out.append(error("LG003", f"{name} refers to a block that is not defined", no))
         return
-    if kind in UNCHECKED and digits is not None:
+    if kind == "X" and not sink:
+        spec.out.append(error("LG003", f"{name} is an open connector that takes the output of an unused block ({name} = B7), "
+                                       "not an input; leave an input open with a bare X", no))
         return
     if avail is None:
         return
-    if kind not in avail or digits is None or "." in digits:
-        spec.out.append(error("LG003", f"{token.lstrip('!')} is not a connector this checker knows "
+    unknown = digits is None or (kind != "S" and (kind not in avail or "." in digits))
+    if unknown:
+        spec.out.append(error("LG003", f"{name} is not a connector this checker knows "
                                        f"(I, AI, Q, AQ, M, AM, C, NI, NAI, NQ, NAQ, B, S, F, Hi, Lo, X)", no))
+    elif kind == "S":
+        _shift_bit(token, digits, spec, no)
     elif not 1 <= int(digits) <= avail[kind]:
         have = f"{kind}1 to {kind}{avail[kind]}" if avail[kind] else f"no {kind}"
         spec.out.append(error("LG003", f"{kind}{digits} is not on this hardware ({spec.gen}, {spec.base}): it has {have}", no))
 
 
-def _connection_rules(spec: _Spec, avail: dict[str, int] | None) -> None:
-    for no, terminal in spec.ios:
+def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
+    terminals: dict[str, int] = {}
+    names: dict[str, int] = {}
+    for no, terminal, name in spec.ios:
         _check_ref(terminal, spec, avail, no)
+        for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
+                                  ("name", names, name.upper() if name else None)):
+            if value is not None and value in seen:
+                spec.out.append(error("LG005", f"IO {what} {value} is given again (first on line {seen[value]})", no))
+            elif value is not None:
+                seen[value] = no
+
+
+def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
+    _io_rules(spec, avail)
+    written: dict[str, int] = {}
+    reads: list[tuple[int, str]] = []
     for no, _, _, inputs, _ in spec.blocks:
         for token in inputs:
             _check_ref(token, spec, avail, no)
-    written: dict[str, int] = {}
+            reads.append((no, token))
     for no, target, source in spec.assigns:
-        kind = re.match(r"[A-Z]+", target).group(0)
+        kind = re.match(r"[A-Za-z]+", target).group(0)
         if kind not in WRITABLE:
             spec.out.append(error("LG005", f"{target} cannot be written; only {', '.join(sorted(WRITABLE))} take a source", no))
             continue
-        _check_ref(target, spec, avail, no)
-        _check_ref(source, spec, avail, no)
-        if target in written:
-            spec.out.append(error("LG002", f"{target} is written by line {written[target]} and again here; one source per output or flag", no))
-        written.setdefault(target, no)
+        _check_ref(target, spec, avail, no, sink=True)
+        if source.startswith("!"):
+            spec.out.append(error("LG005", f"{target} = {source}: only function inputs can be inverted; put a NOT block in between", no))
+        else:
+            _check_ref(source, spec, avail, no)
+            reads.append((no, source))
+        key = _key(target)
+        if key in written:
+            spec.out.append(error("LG002", f"{target} is written by line {written[key]} and again here; one source per output or flag", no))
+        written.setdefault(key, no)
+    _unwritten_rule(spec, reads, set(written))
+    _recursion_rule(spec)
 
 
-def _resource_rules(spec: _Spec) -> None:
+def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str]) -> None:
+    """A flag or network output that is read and written by no `=` line reads constant 0."""
+    top = LIMITS[spec.gen] if spec.gen else {}
+    keys = []
+    for no, token in reads:
+        key = _key(token)
+        kind = re.match(r"[A-Z]+", key).group(0) if key else ""
+        # out of range is already an LG003 of its own, and a dotted number is not a flag
+        if kind in NEEDS_WRITER and "." not in key and 1 <= int(key[len(kind):]) <= top.get(kind, 10**4):
+            keys.append((no, key))
+    for no, key in unwritten_reads(sorted(keys, key=lambda read: read[0]), written, SYSTEM_FLAGS):
+        spec.out.append(error("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it would read constant 0", no))
+
+
+def _recursion_rule(spec: Spec) -> None:
+    edges: dict[int, list[int]] = {}
+    for _, number, _, inputs, _ in spec.blocks:
+        edges[number] = [int(key[1:]) for key in (_key(t) for t in inputs) if key and key[0] == "B" and "." not in key]
+    for group in feedback_groups(edges):
+        names = ", ".join(f"B{n}" for n in group)
+        who = f"{names} feeds itself" if len(group) == 1 else f"{names} feed each other"
+        spec.out.append(error("LG006", f"{who} through block outputs (no recursion): route one connection "
+                                       "through a flag or an output, as the worked example does", spec.numbers[group[0]]))
+
+
+def _resource_rules(spec: Spec) -> None:
     gen = spec.gen
-    prog = rem = 0
+    prog = rem = shifts = 0
     reported: set[str] = set()
     for count, (no, number, func, _, retentive) in enumerate(spec.blocks, start=1):
         costs = FUNCTIONS.get(func)
@@ -194,13 +183,19 @@ def _resource_rules(spec: _Spec) -> None:
             else:
                 prog += cost
             rem += rem_cost if retentive or func in ALWAYS_RETENTIVE else 0
+            shifts += func == "SHIFT_REGISTER"
+            if func in FS4_FUNCTIONS:
+                spec.out.append(warning("LG004", f"B{number}: {func} needs LOGO! 8.FS4 or later; the order number does not show the FS "
+                                                 "number, so ask for it (an older LOGO! 8 cannot take the program)", no))
         if gen is None:
             continue
         for what, value, limit, unit in (("blocks", count, MAX_BLOCKS[gen], "blocks"), ("program memory", prog, MAX_BYTES[gen], "bytes"),
-                                         ("retentive memory", rem, MAX_REM, "bytes")):
+                                         ("retentive memory", rem, MAX_REM, "bytes"),
+                                         ("shift registers", shifts, SHIFT_REGISTERS[gen], "registers")):
             if value > limit and what not in reported:
                 reported.add(what)
-                note = " (manual 04/2011 says 8400, Soft Comfort help 06/2023 says 8000)" if gen == "0BA7" and what == "program memory" else ""
+                note = (" (manual 04/2011 and help section 1.5 say 8400, help section 5.6.2.2 says 8000)"
+                        if gen == "0BA7" and what == "program memory" else "")
                 spec.out.append(error("LG001", f"{what} reach {value} {unit} at B{number}, over the {limit} of LOGO! {gen}{note}", no))
 
 

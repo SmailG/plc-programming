@@ -302,6 +302,31 @@ class LogoSpecCheck(LinearTime):
     def test_check_time_grows_linearly_with_the_findings(self):
         self.assert_linear(lambda n: (lambda text=self.spec(n, lambda i: f"B{n + i}"): check_logo(text)), 2_000, 8_000)
 
+    HEAD = "LOGO 0BA8\nBASE 230RCE\n"
+
+    def test_a_long_run_of_blanks_is_scanned_once(self):
+        # The comment pattern once began with `\s*`, so every blank of a run started its own scan to the end of the run.
+        for name, line in (("spaces", lambda n: " " * n), ("blank and tab", lambda n: " \t" * n),
+                           ("before a comment", lambda n: " " * n + "# x"), ("in a field", lambda n: "B1 AND I1 X ; ret" + " \t" * n + "= on"),
+                           ("after a target", lambda n: "Q1" + " " * n + "x")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + line(n) + "\n": check_logo(text)), 10_000, 40_000)
+
+    def test_check_time_grows_linearly_with_assign_module_and_io_lines(self):
+        # One writer map, one IO map and one module list: a repeated target, terminal or module is a lookup, not a rescan.
+        for name, line in (("assign", lambda i: "M1 = B1"), ("module", lambda i: "MODULE DM8 230R"), ("io", lambda i: f"IO I{i} NAME{i}"),
+                           ("io repeated", lambda i: "IO I1 NAME")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + "B1 AND I1 X\n" + "".join(line(i) + "\n" for i in range(1, n + 1)):
+                                                           check_logo(text)), 2_000, 8_000)
+
+    def test_a_ring_of_blocks_is_one_finding_and_linear(self):
+        def ring(n: int) -> str:
+            return self.HEAD + "".join(f"B{i} AND B{i % n + 1} X\n" for i in range(1, n + 1))
+
+        self.assert_linear(lambda n: (lambda text=ring(n): check_logo(text)), 2_000, 8_000)
+        self.assertEqual(sorted(f.code for f in check_logo(ring(300))), ["LG006"])
+
     def test_one_finding_per_bad_reference_and_one_per_limit(self):
         found = check_logo(self.spec(500, lambda i: f"B{500 + i}"))
         self.assertEqual(sorted({f.code for f in found}), ["LG001", "LG003"])
