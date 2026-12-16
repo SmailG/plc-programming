@@ -75,6 +75,8 @@ _MODULES = (
     ("DM1624 DM1624R", 8, 8, 0, 0, "low", _ALL), ("DM16230R", 8, 8, 0, 0, "230", _ALL),
     ("AM2 AM2RTD", 0, 0, 2, 0, "any", _ALL), ("AM2PT100", 0, 0, 2, 0, "any", "0BA6 0BA7"), ("AM2AQ", 0, 0, 0, 2, "any", _ALL),
 )
+# The connector kinds a module adds, in the column order of MODULES, with the words a finding uses.
+MODULE_KINDS = (("I", "digital inputs"), ("Q", "digital outputs"), ("AI", "analog inputs"), ("AQ", "analog outputs"))
 MODULES = {name: row[1:-1] + (tuple(row[-1].split()),) for row in _MODULES for name in row[0].split()}
 
 _FUNCTION_ROWS = """

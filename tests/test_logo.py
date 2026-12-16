@@ -162,7 +162,8 @@ class Lg003Connections(unittest.TestCase):
     def test_output_count_is_capped_by_the_generation_not_only_by_the_modules(self):
         modules = "MODULE DM16 230R\nMODULE DM16 230R\n"  # 4 + 8 + 8 = 20 relay outputs
         self.assertEqual(codes("LOGO 0BA8\nBASE 230RCE\n" + modules + "B1 AND I1 X\nQ20 = B1\n"), [])
-        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\n" + modules + "B1 AND I1 X\nQ16 = B1\nQ17 = B1\n"), ["LG003@7"])
+        # Two DM16 230R on a 0BA7 declare 20 outputs where it addresses 16: reported at the second module, and Q17 is still not there.
+        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\n" + modules + "B1 AND I1 X\nQ16 = B1\nQ17 = B1\n"), ["LG003@4", "LG003@7"])
 
     def test_connectors_this_checker_does_not_range_check(self):
         self.assertEqual(codes(HEADER + "B1 AND S1 F4\nB2 AND Hi Lo\n"), [])

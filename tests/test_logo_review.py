@@ -129,5 +129,46 @@ class StartupFlagWrite(unittest.TestCase):
         self.assertEqual(kinds(text), [("warning", "LG002", 5), ("error", "LG002", 6), ("warning", "LG002", 6)])
 
 
+class ModuleTotals(unittest.TestCase):
+    """A base and its modules cannot give more connectors than the generation addresses (24 I, 8 AI, 16 Q, 2 AQ on 0BA6)."""
+
+    def test_modules_over_the_generation_maximum_are_reported_once_per_kind_at_the_module_that_crosses(self):
+        text = "LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 5 + "MODULE AM2 AQ\n" * 3 + "MODULE AM2\n" * 5
+        found = [(f.code, f.line, f.message) for f in check_logo(text)]
+        self.assertEqual([(c, n) for c, n, _ in found], [("LG003", 4), ("LG003", 5), ("LG003", 9), ("LG003", 15)])
+        self.assertIn("digital outputs", found[0][2])  # 4 + 8 + 8 = 20 over 16, at the second DM16
+        self.assertIn("digital inputs", found[1][2])  # 8 + 8 + 8 + 8 = 32 over 24, at the third
+        self.assertIn("analog outputs", found[2][2])  # 4 over 2, at the second AM2 AQ
+        self.assertIn("analog inputs", found[3][2])  # 10 over 8, at the fifth AM2
+
+    def test_the_last_module_that_fits_is_clean(self):
+        # 12/24RC (8 I, 4 Q) + DM16 + DM8: 20 I, 16 Q. One AM2 AQ: 2 AQ. Four AM2: 8 AI from the modules alone.
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE DM16 24\nMODULE DM8 24\nMODULE AM2 AQ\n"), [])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM8 24\n" * 3), [])  # 4 + 12 = 16 Q
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM8 24\n" * 4), ["LG003@6"])  # 20 Q
+        self.assertEqual(codes("LOGO 0BA6\nBASE 230RC\n" + "MODULE AM2\n" * 4), [])
+
+    def test_the_onboard_analog_inputs_are_optional_so_they_do_not_make_modules_impossible(self):
+        # generations-and-hardware.md: "configure two or four, and modules added later continue the numbering after them".
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE AM2\n" * 4), [])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE AM2\n" * 5), ["LG003@7"])
+
+    def test_the_limits_are_the_generations(self):
+        # 0BA8 has 20 Q and 8 AQ: two DM16 fit, a third does not; four AM2 AQ fit.
+        base = "LOGO 0BA8\nBASE 24RCE\n"
+        self.assertEqual(codes(base + "MODULE DM16 24\n" * 2 + "MODULE AM2 AQ\n" * 4), [])
+        self.assertEqual(codes(base + "MODULE DM16 24\n" * 3), ["LG003@5", "LG003@5"])  # 28 Q and 32 I at once
+        self.assertEqual(codes(base + "MODULE AM2 AQ\n" * 5), ["LG003@7"])
+
+    def test_an_unknown_base_gives_no_totals_and_an_unknown_module_adds_none(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\n" + "MODULE DM16 24\n" * 5), ["LG005@2"])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE DM16 24\nMODULE DM99\n"), ["LG005@4"])
+
+    def test_the_connectors_past_the_maximum_stay_unavailable(self):
+        text = "LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 3 + "B1 AND I25 X\nQ1 = B1\nQ17 = B1\n"
+        self.assertEqual(codes(text), ["LG003@4", "LG003@5", "LG003@6", "LG003@8"])  # I25 and Q17 are still not on the hardware
+        self.assertEqual(codes(text.replace("I25", "I24").replace("Q17", "Q16")), ["LG003@4", "LG003@5"])  # control: the limit itself is
+
+
 if __name__ == "__main__":
     unittest.main()

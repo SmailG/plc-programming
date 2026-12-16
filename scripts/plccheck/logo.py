@@ -24,7 +24,7 @@ import re
 
 from .findings import Finding, error, warning
 from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
-                        MAX_REM, MODULES, NEEDS_WRITER, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
+                        MAX_REM, MODULE_KINDS, MODULES, NEEDS_WRITER, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
                         WRITABLE)
 from .logo_graph import feedback_groups, unwritten_reads
 from .logo_parse import PLAIN_KEY, REF, Spec, key as _key, parse as _parse
@@ -43,12 +43,17 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
         spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})",
                               spec.header.get("BASE")))
     totals = {"I": 8, "Q": 4, "AI": base[1], "AQ": 0} if base else None
-    _module_rules(spec, supply, totals)
+    _module_rules(spec, supply, totals, avail, base[1] if base else 0)
     return avail if totals is None else {kind: min(n, totals.get(kind, n)) for kind, n in avail.items()}
 
 
-def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None) -> None:
-    """Each module against the generation and the base's supply; adds its connectors to `totals` (None: base unknown)."""
+def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None, avail: dict[str, int], optional_ai: int) -> None:
+    """Each module against the generation and the base's supply; adds its connectors to `totals` (None: base unknown).
+
+    A kind is reported once, at the module that takes it over the generation's maximum. The base's onboard analog inputs are
+    optional ("configure two or four", generations-and-hardware.md), so only the modules' own analog inputs are held to the maximum.
+    """
+    over: set[str] = set()
     for no, name in spec.modules:
         module = MODULES.get(name)
         if module is None:
@@ -60,9 +65,14 @@ def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None)
         if supply is not None and voltage != "any" and voltage != supply:
             spec.out.append(error("LG003", f"module {name} cannot sit on base {spec.base}: 230 V and low-voltage digital "
                                            "modules are not interchangeable", no))
-        for kind, n in (("I", di), ("Q", do), ("AI", ai), ("AQ", aq)):
-            if totals is not None:
-                totals[kind] += n
+        if totals is None:
+            continue
+        for (kind, label), n in zip(MODULE_KINDS, (di, do, ai, aq)):
+            totals[kind] += n
+            have = totals[kind] - (optional_ai if kind == "AI" else 0)
+            if have > avail[kind] and kind not in over:
+                over.add(kind)
+                spec.out.append(error("LG003", f"module {name} takes the {label} to {have}, over the {avail[kind]} of LOGO! {spec.gen}", no))
 
 
 def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
