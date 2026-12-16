@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Run the plugin's structural validator on PLC files or directories (ST/SCL, PLCopen XML, IEC 61131-10, SimaticML, SIMATIC SD, TwinCAT, L5X/L5K, Control Expert XEF, IEC 61499, AutomationML, DEXPI, CSV) and explain the findings.
+description: Run the plugin's structural validator on PLC files or directories (ST/SCL, PLCopen XML, IEC 61131-10, SimaticML, SIMATIC SD, TwinCAT, L5X/L5K, Control Expert XEF, IEC 61499, AutomationML, DEXPI, CSV, LOGO! .logospec circuit specs) and explain the findings.
 argument-hint: "[paths...] [--xsd schema.xsd] [--strict]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 *plc_validate.py*)
@@ -30,6 +30,7 @@ Then:
    - `AM` AutomationML
    - `DX` DEXPI
    - `CS` CSV
+   - `LG` LOGO! circuit spec (`.logospec`): `LG001` resource limit, `LG002` double writer, `LG003` undefined or missing connection or a flag nobody writes, `LG004` function the generation lacks, `LG005` syntax, `LG006` blocks that feed each other (recursion)
    - `XS` XSD
 2. **Say plainly that this is a structural check, not a compile.** Types, library symbols
    and cross-file references are not resolved.

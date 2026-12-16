@@ -49,7 +49,8 @@ CONSTANTS = {"HI", "LO", "X"}
 FS4_FUNCTIONS = {"FLOAT_TO_INT", "INT_TO_FLOAT"}
 
 # Base modules: name -> (generations, onboard analog-capable inputs, supply class). Manual 04/2011
-# section 1.2 (0BA6, 0BA7) and system manual 06/2023 section 1.2 (0BA8); all have 8 DI and 4 outputs.
+# chapter 1 (an unnumbered chapter; versions table p. 24, App. E p. 363: 0BA7 has only the 12/24RCE and 230RCE) for 0BA6 and 0BA7, and
+# system manual 06/2023 section 1.2 for 0BA8; all have 8 DI and 4 outputs.
 _BASES = (
     ("0BA6", "12/24RC 24 24C 12/24RCO 24O 24CO", 4, "low"), ("0BA6", "24RC 24RCO", 0, "low"),
     ("0BA6", "230RC 230RCO", 0, "230"),

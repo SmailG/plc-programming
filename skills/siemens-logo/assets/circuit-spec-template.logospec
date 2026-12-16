@@ -1,6 +1,6 @@
 # LOGO! circuit spec. A technician enters this in LOGO!Soft Comfort (FBD); it is not a .lsc file.
 # Replace the header with the order number's generation and the real modules, then add IO, blocks, outputs.
-LOGO 0BA6               # 0BA6, 0BA7 or 0BA8: read the last four characters of the order number
+LOGO 0BA6               # 0BA6, 0BA7 or 0BA8; every LOGO! 8 (order numbers ending 0BA8, 0BA0, 0BA1, 0BA2) is 0BA8
 BASE 230RC              # the base module, as printed on it
 # MODULE DM8 230R       # one line per expansion module, in installation order
 

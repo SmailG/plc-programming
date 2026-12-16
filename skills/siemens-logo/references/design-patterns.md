@@ -10,12 +10,12 @@ plugin, not Siemens guidance;** state that when you propose it. The worked examp
   App. B gives a test program that measures it, and the manual lists < 0.1 ms per function ([M] A.1, p. 320).
 - A flag's output carries the value of the **previous** cycle and does not change within a cycle ([M] §4.1, p. 140). Feedback through a flag costs one cycle.
 - **No recursion:** within one program path an output may not be connected to an upstream input; interconnect a flag or an output instead ([M] §3.5 Rule 2, p. 79; [S] §3.4, p. 71;
-  [H] §3.2.1.5, p. 194). A flag at the end of a path is also how a large program is split ([H] §5.6.2.2, p. 452). The validator does not detect a recursion.
+  [H] §3.2.1.5, p. 194). A flag at the end of a path is also how a large program is split ([H] §5.6.2.2, p. 452). The validator reports blocks that feed each other as LG006.
 - Retentivity is off by default. Hours counter, weekly timer, yearly timer and PI controller are always retentive ([M] §4.3.4, p. 153).
-- The retentive memory (REM) is limited to 250 bytes. LOGO! counts every power-off, program download and menu setting as one write; one million writes is the
-  maximum ([M] §3.9, p. 130). A function you make retentive therefore wears the memory each time power drops.
+- The retentive memory (REM) is limited to 250 bytes. Separately, the 0BA6/0BA7 manual says LOGO! supports at most one million write cycles and counts every power-off, program download, program creation from the device
+  and menu setting as one ([M] §3.9, p. 130). That count is not tied to retentive blocks, and [S] has no such statement, so do not argue for or against `ret=on` from wear alone.
 - A power failure can create an extra edge at special functions; the stored data is from the last uninterrupted cycle ([M] §2.3.1, p. 46).
-- Startup: M8 is set for the first cycle only ([M] §4.1, p. 139). The device needs typ. 9 s to start up after power is applied ([M] A.1, p. 320).
+- Startup: M8 is set for the first cycle only ([M] §4.1, p. 139). The device needs typ. 9 s to start up after power is applied on 0BA6 and 0BA7 ([M] A.1, p. 320); typ. 1.6 s on 0BA8 ([S] A.1).
   Plan for no output response in that time (inference from the start-up time; the manual does not say what the outputs do during it).
 - Basic blocks (AND, NAND, OR, NOR) have four inputs, XOR two, NOT one ([M] §4.2, pp. 143-149); chain blocks for more.
 
@@ -23,12 +23,23 @@ plugin, not Siemens guidance;** state that when you propose it. The worked examp
 
 - A latching relay has inputs S and R and **reset wins** when both are 1 ([M] §4.4.23, p. 228). Put every condition that must stop the machine on R.
   For the stop-dominant seal-in principle and normally-closed stop wiring, see [../../iec-61131-3/references/ladder-and-fbd.md](../../iec-61131-3/references/ladder-and-fbd.md).
-- Design recommendation: wire every stop, limit and set-down contact normally closed and read `1 = healthy`, so a broken wire stops the machine. Invert the input
-  with `!` where the logic wants "reached", as the example does for limits.
-- Design recommendation: for manual motion prefer **hold-to-run** (the output follows the button) over a latch. Nothing is stored, so nothing can restart after a power
-  loss or a reset. If a latch is needed, keep it non-retentive and make the first-cycle behaviour explicit with M8.
+- Design recommendation: wire every stop, limit and set-down contact normally closed and read `1 = healthy`, so a broken wire stops the machine. The input is then the
+  *allowed* condition and is used as it is, as the example does for the limit switches I4 and I5 and the set-down switch I9; invert with `!` only where the logic wants the opposite (the example's `!B6` and `!I3`).
+- Design recommendation: for manual motion prefer **hold-to-run** (the output follows the button) over a latch. Nothing is stored, so nothing restarts by itself after a power
+  loss, but a button still held when power or the safety contactor returns runs the motor at once: see the armed latch below. If a latch is needed, keep it non-retentive and make the first-cycle behaviour explicit with M8.
 - Design recommendation: a latch that sets from a level (not an edge) restarts if the button is still held when power returns. Use `AND_EDGE` for set conditions
   that must be fresh, and confirm the exact behaviour in the Soft Comfort simulation.
+
+## Safety contactor feedback and no restart
+
+Design recommendation (the usual rule that resetting a stop circuit must not restart the machine is in IEC 60204-1, which is not among the sources here: unverified). LOGO! is not in the emergency-stop chain; it
+reads the safety contactor's auxiliary contact (I7 in the example) as status. Use that status for two things only: a lamp, and a gate that keeps the program from running while the contactor is open and from
+restarting on its own when the contactor closes again.
+
+- Gate every run command with the status (`AND` with I7), so no output is commanded while the contactor is open and a status output such as RUNNING cannot say "running" then.
+- Hold-to-run alone is not enough: a button still held when the contactor is reset would run the motor at once. Add an **armed** latching relay: set when both buttons are released and the contactor is closed,
+  reset by the contactor opening (reset wins), non-retentive, and AND it into the command path. After a reset nothing runs until the button is released and pressed again. The worked example's B12 to B16 do this; the same holds after a power return, because the latch starts cleared.
+- The gate is a convenience and a status function. The safety function is the hardwired contactor chain.
 
 ## Two-speed contactors and direction
 
@@ -39,7 +50,14 @@ Design recommendation, used in the example:
 - Add a changeover **dead time**: an off-delay, fed from a flag copy of the command (no direct recursion, above), on each command (the output stays on for `T` after the command drops, [M] §4.4.2, p. 164) and a block that blocks
   the opposite command while that hold-off runs. `T` must exceed the contactor drop-out time; read it from the contactor's data sheet (not in the LOGO! manuals).
 - Block a second simultaneous direction request with an `XOR` of the two buttons, so pressing both does nothing.
-- Relay outputs switch at most 0.5 Hz with inductive loads ([M] A.2, p. 323); size the dead time so a reversing command cannot exceed that.
+- What the dead time guarantees: after one contactor drops, its opposite cannot pull in for `T` (0.5 s in the example). It does **not** cap how often one contactor switches: taps in the same direction are
+  unlimited, and an up, down, up reversal separates two pull-ins of the same contactor by 2 x `T` (1 s) plus the time the other direction was on, against the 2 s period of 0.5 Hz. A relay output switches at most 0.5 Hz
+  with an inductive load ([M] A.2, p. 323): that is a rating of the output, which the program does not enforce.
+  If hold-to-run taps can exceed it, add a minimum off-time on the command (design recommendation) or size the contactor duty for it, and ask how often the machine is actually tapped.
+- **Brake during a speed change.** With the hold-offs of the example the direction contactor stays held while neither speed contactor is closed for the dead time (0.5 s), so the motor has no torque for that
+  time. If the brake coil is released by the direction contactor alone, the load can run during the gap. Design recommendation: ask how the brake is controlled, and either release the brake only through a contact of the
+  speed contactors (fast or slow closed) so it closes in the gap, or make a speed change a stop and restart (drop the direction command, let the brake close, then restart). Test it on the machine with the load
+  at a safe height.
 
 ## Limit switches and set-down
 
@@ -50,12 +68,12 @@ Design recommendation, used in the example:
 
 ## Dry-contact handshake with another controller
 
-- The 230 V inputs of a 230RC are slow: delay 30 to 50 ms on 0 to 1 and 65 to 125 ms on 1 to 0 depending on voltage, maximum input frequency 4 Hz ([M] A.2, p. 322). Do not
+- The 230 V inputs of a 230RC are slow: delay 15 to 50 ms on 0 to 1 (AC 30 to 50, DC 15 to 25) and 65 to 125 ms on 1 to 0 (AC 65 to 105, DC 95 to 125) depending on voltage, maximum input frequency 4 Hz ([M] A.2, pp. 321-322). Do not
   use them to count or to time fast pulses.
 - Design recommendation: let the sender hold the request until the receiver acknowledges, rather than relying on a short pulse. Use `AND_EDGE` or a `PULSE_RELAY` for
   "one action per request", a latching relay for "request seen", and let the acknowledge reset it. Debounce in the slower side's input filter, not in LOGO!.
 - A LOGO! relay output is an isolated contact (230RC: isolated, one output per group, [M] A.2, p. 322), so it can be a dry contact into another controller's digital
-  input. Whether the load current of a low-level input is within the relay's minimum switching current is **unverified** (not in the manuals): ask the user.
+  input. The 0BA6/0BA7 manual gives no minimum switching current. The nearest Siemens statement is for 0BA8: "recommended range of application at least 100 mA at 12 V AC/DC" ([S] A.2, p. 347, and the other relay tables of appendix A). For a 0BA6 that is **unverified**, so whether a low-level input of the other controller is within it is a question for the user.
 - LOGO! 0BA6 has no Ethernet; see [communication.md](communication.md).
 
 ## Retentive or not after power loss

@@ -7,23 +7,23 @@ Sources, cited in square brackets with section and printed page:
 - **[H]** *LOGO!Soft Comfort V8.4 Online Help*, Operating Instructions, 06/2023 (covers 0BA0 to 0BA8).
 
 Where the table says "unverified" no document in hand states it: **ask the user** (or the current Siemens documentation)
-rather than assume. The device generation is the last four characters of the order number, for example
-6ED1052-1FB00-**0BA6**.
+rather than assume. For 0BA6 and 0BA7 the generation is the last four characters of the order number, for example
+6ED1052-1FB00-**0BA6**. **That does not hold for LOGO! 8**: its order numbers end in 0BA8, 0BA0, 0BA1 or 0BA2 (table below), all of which are `LOGO 0BA8` in a spec.
 
 ## Generation table
 
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
 | Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
-| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5; **8000** [H] §5.6.2.2, p. 451 (the two documents disagree) | 8500 [S] p. 128; [H] p. 451 | unverified |
+| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5, and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 ([H] itself gives both) | 8500 [S] p. 128; [H] p. 451 | unverified |
 | Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
 | Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | unverified |
 | Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |
 | Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | unverified |
 | Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | unverified |
 | I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] ch. 1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 65 | unverified |
-| Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] §4.1, p. 141 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
-| Ethernet | none | base modules with E in the name only [M] preface, p. 4 | every base module [S] preface, p. 6 | unverified |
+| Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
+| Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | unverified |
 | Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
 | Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | unverified |
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | unverified |
@@ -40,7 +40,7 @@ in every respect here: no manual was available. Ask which LOGO! 9 documentation 
 | LOGO! 230RC (115 to 240 V AC/DC, 8 digital inputs, 4 relay outputs 10 A) | 6ED1052-1FB00-0BA6 | [M] App. E, p. 363; versions table ch. 1, p. 24 |
 | LOGO! 230RCo (same, no display) | 6ED1052-2FB00-0BA6 | [M] App. E, p. 363 |
 | LOGO! 230RCE (0BA7, Ethernet) | 6ED1052-1FB00-0BA7 | [M] App. E, p. 363 |
-| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-0BA1 | [M] App. E, p. 363; ch. 1, p. 25 |
+| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-**0BA1** for a 0BA6; **the current 6ED1055-1FB00-0BA2 is LOGO! 8 only** | [M] App. E, p. 363; ch. 1, p. 25; [H] p. 443; [S] §2.1.4, p. 37 |
 | LOGO! DM16 230R (8 inputs in two groups of 4, 8 relays 5 A) | 6ED1055-1FB10-0BA0 | [M] App. E, p. 363 |
 | LOGO! PC cable; USB PC cable | 6ED1057-1AA00-0BA0; 6ED1057-1AA01-0BA0 | [M] App. E, p. 364 |
 
@@ -55,8 +55,11 @@ configure two or four, and modules added later continue the numbering after them
 - The mechanical coding pins prevent the wrong voltage class [M] ch. 1, p. 16.
 - DM8 230R and DM16 230R must run from the same supply type (DC or AC) and the **same phase** as the 230 V base [M] §2.3.1, p. 46.
 - LOGO! TD works with 0BA6 and 0BA7 only; an ES7 TD can be used on 0BA6 without the 0BA7 functions [M] §2.1.4, p. 38.
-- Which 0BA8 base accepts which module: [S] §2.1 tables. The PT100-only AM2 PT100 is in the 0BA6/0BA7 manual; the 0BA8 module list shows AM2, AM2 RTD
-  and AM2 AQ [S] §1.2, p. 25. Whether an AM2 PT100 works on a 0BA8 is **unverified**.
+- Which 0BA8 base accepts which module: [S] §2.1 tables. The AM2 PT100 is in the 0BA6/0BA7 manual; the LOGO! 8 module lists show AM2, AM2 RTD
+  and AM2 AQ only ([S] §1.2, p. 25, and §2.1.4, p. 37). Treat the AM2 PT100 as **unsupported** on LOGO! 8; the validator refuses it.
+- **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 base modules ([S] §2.1.4, p. 37), and "LOGO! 8 device series are incompatible with
+  any previous device series" ([S] preface, p. 8). **A DM8 230R bought today may be the -0BA2 version, which does not fit a 0BA6** (the owner's is the -0BA1, [M] App. E, p. 363; the current catalogue number is -0BA2,
+  [H] p. 443): read the suffix before ordering a spare for a 0BA6. Moving to LOGO! 8 means replacing the expansion modules as well.
 
 ## Program transfer and software
 
@@ -67,12 +70,15 @@ configure two or four, and modules added later continue the numbering after them
   still installs and drives the PC cable driver for a 0BA6 is **unverified**; try it before the site visit.
 - A circuit program can be written from the device's front keys or in Soft Comfort; the program on a 0BA6 can be stored on its memory card and copied to another
   0BA6 [M] ch. 8, p. 303. The 0BA7 does not take the 0BA6 cards (table above).
-- Device numbers for 0BA8 revisions: 6ED1052-xxxxx-0BA8 FS01 to FS03 is LOGO! 8 (0BA8 Standard); FS04 to FS06 and 6ED1052-xxx08-0BA0 are 8.FS4; -0BA1 is 8.3; -0BA2 is 8.4 [H] §1.8, p. 27.
+- **LOGO! 8 order numbers** ([S] preface, p. 3; [H] §1.8, p. 27; all are `LOGO 0BA8` in a spec): `6ED1052-xxx00-0BA8` FS01 to FS03 is LOGO! 8 (0BA8 Standard); `6ED1052-xxx00-0BA8` FS04 to FS06 and
+  `6ED1052-xxx08-0BA0` are LOGO! 8.FS4; `6ED1052-xxx08-0BA1` is 8.3; `6ED1052-xxx08-0BA2` is 8.4. Modbus and the float/integer converters need 8.FS4 or later ([H] §5.6.1, p. 445), so the suffix is not enough:
+  ask for the FS number printed on the device when either matters.
 
 ## Moving a program between generations
 
 - **0BA6 to 0BA7 or 0BA8:** more room (blocks, bytes, flags) and extra functions. Several functions cost more bytes on the newer generation (for example
   NOT 4 to 8 bytes, on-delay 8 to 12), so a spec near the 0BA6 limit grows [M] §3.9, pp. 131-133; [S] §3.10, pp. 128-130. Run the check with `LOGO 0BA8`.
+  Moving to a 0BA8 also means new expansion modules (see above).
   Whether a given 0BA6 program behaves identically on a 0BA8 is **unverified**; simulate and test on the device.
 - **0BA8 to 0BA6:** fails for any function 0BA6 lacks (astronomical clock, stopwatch, analog filter, max/min, average value, float/integer converters, UDF),
   for more than 200 blocks or 3800 bytes, and for flags above M27 or AM6. LG003 and LG004 flag these.

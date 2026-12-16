@@ -9,12 +9,14 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Ma
 - The 0BA6/0BA7 manual does not mention Modbus at all and lists S7 communication as new in 0BA7 ([M] preface, p. 4), so 0BA6 has neither.
 - To hand a signal to an S7-1200 or any other controller: a LOGO! relay output as a dry contact into the other controller's digital input (see
   [design-patterns.md](design-patterns.md), [outputs-and-safety.md](outputs-and-safety.md)), or replace the base with a 0BA7/0BA8 Ethernet device. Say which, and ask whether Ethernet is wanted.
+  A LOGO! 8 base also needs LOGO! 8 expansion modules: "LOGO! 8 device series are incompatible with any previous device series" ([S] preface, p. 8), and the current DM8 230R `6ED1055-1FB00-0BA2` works only with LOGO! 8
+  ([S] §2.1.4, p. 37; [H] p. 443; the 0BA6 version is -0BA1, [M] App. E, p. 363). A replacement DM8 230R bought today may be the -0BA2: check the suffix.
 
 ## LOGO! 0BA7
 
-- Base modules with E in the name have Ethernet and an SD card slot. S7 communication over 10/100 Mbit/s TCP/IP, up to eight S7 connections to other SIMATIC devices; one connection to a PC
-  with Soft Comfort V7.0; PC link is Ethernet only ([M] preface, p. 4).
-- Network connectors NI1-NI64, NAI1-NAI32, NQ1-NQ64, NAQ1-NAQ16 are available only when configured in Soft Comfort V7.0 and downloaded ([M] §4.1, p. 141).
+- Both 0BA7 base modules (12/24RCE and 230RCE; no other 0BA7 base is listed in [M] preface, p. 4, versions table, ch. 1, p. 24, or App. E, p. 363) have Ethernet and an SD card slot. S7 communication over 10/100 Mbit/s TCP/IP,
+  up to eight S7 connections to other SIMATIC devices; one connection to a PC with Soft Comfort V7.0; PC link is Ethernet only ([M] preface, p. 4).
+- Network connectors NI1-NI64, NAI1-NAI32, NQ1-NQ64, NAQ1-NAQ16 are available only when configured in Soft Comfort V7.0 and downloaded ([M] preface, p. 5; table note, p. 72).
 - Chapters 5 (UDF) and 6 (data log) are 0BA7 only ([M] contents).
 
 ## LOGO! 0BA8 (LOGO! 8)
@@ -23,7 +25,9 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Ma
   Siemens recommends the S7 connection where a device supports both ([S] §2.1.1, p. 33).
 - **Modbus TCP, server and client, is new in LOGO! 8.FS4** and not in the original 0BA8 revisions ([S] preface, p. 6). Which of the 0BA8 order numbers is FS4 or later:
   [generations-and-hardware.md](generations-and-hardware.md). Check the device's FS number before promising Modbus.
-- Web server: [S] chapter 5; which revisions have it is **unverified**: read [S] chapter 5 first.
+- **Web server** is built into every 0BA8 base module ([S] preface, p. 7, and chapter 5, p. 258).
+- **LOGO! 8.3 and later add cloud IoT connections** (AWS through MQTT; from 8.4 also Azure, Alibaba and a general MQTT broker connection) ([S] preface, p. 5, and chapter 6). The revision-by-revision detail is in [S] chapter 6: read it
+  before promising a cloud link, and ask for the device's FS number.
 - Soft Comfort connection: Ethernet, IP address ([H] §2.8, p. 82).
 
 ### Modbus address space (0BA8, as shown in Soft Comfort)

@@ -11,18 +11,21 @@ description: >-
 
 # Siemens LOGO!
 
-LOGO! programs live in `.lsc` files (and `.lld`, `.lma`, `.lgo`, project files) that only LOGO!Soft Comfort writes; no format description for third-party writing is
-in the sources behind this skill, and Soft Comfort V8.3 and later encrypts what it saves. **You cannot produce an importable file.** Deliver a **circuit spec**: an I/O list and a numbered block list
+LOGO! programs live in `.lsc` files (and `.lld`, `.lma`, project files) that only LOGO!Soft Comfort writes; no format description for third-party writing is
+in the sources behind this skill. `.lgo` is the older LOGO!Soft Standard format that Soft Comfort imports and exports ([H] p. 57); Soft Comfort V8.3 and later encrypts the circuit diagrams
+and `.snp` projects it saves ([H] pp. 17, 57). **You cannot produce an importable file.** Deliver a **circuit spec**: an I/O list and a numbered block list
 ([references/circuit-spec-format.md](references/circuit-spec-format.md)) that the user enters in Soft Comfort (FBD) and simulates there.
 Say so plainly. Never call any file an `.lsc` and never call a spec "safe".
 
 ## First: ask for the device
 
-Ask for the exact order number (6ED1052-xxxxx-**0BAx**) and the expansion modules before writing anything. Limits, functions, connectors and byte costs depend on the last four characters.
+Ask for the exact order number (6ED1052-xxxxx-**0BAx**) and the expansion modules before writing anything. Limits, functions, connectors and byte costs depend on the generation.
+For 0BA6 and 0BA7 it is the last four characters. **LOGO! 8 is not**: `6ED1052-xxx00-0BA8` (FS01 to FS03 the original LOGO! 8, FS04 to FS06 is 8.FS4) and `6ED1052-xxx08-0BA0` (8.FS4), `-0BA1` (8.3) and `-0BA2` (8.4)
+are all `LOGO 0BA8` in a spec ([S] preface, p. 3; [H] §1.8, p. 27). When Modbus or an 8.FS4 function (float/integer converters) matters, ask for the **FS number** or the suffix; the generation alone does not say.
 
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
-| Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 (manual) or 8000 (help) / 250 | 400 / 8500 / 250 | unverified |
+| Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 ([M]; [H] §1.5) or 8000 ([H] §5.6.2.2) / 250 | 400 / 8500 / 250 | unverified |
 | Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | unverified |
 | Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | unverified: ask |
 
@@ -44,10 +47,12 @@ every fact names its generation. If the user's device or Soft Comfort version is
 - **One generation, named in the file.** Do not mix limits or functions across generations. A function missing on the user's generation (for example UDF, astronomical clock, stopwatch,
   analog filter, max/min, average value on 0BA6) is a finding, not a workaround.
 - **Each output or flag has one writer.** A spec line `Q1 = B5` takes one source; a second writer is almost always a logic error, and the validator rejects it (LG002).
-- **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device.
+- **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device (a LOGO! 8 base also needs LOGO! 8 expansion modules, trap 12).
 - **Safety stays outside LOGO!** See [references/outputs-and-safety.md](references/outputs-and-safety.md): the e-stop is wired through safety-rated devices; LOGO! may read the safety
-  contactor's feedback contact as status only. LOGO! is not a safety controller.
-- **Retentivity is off unless asked for**, costs REM (250 bytes) and wears the memory on every power-off (one million writes). Decide it per block and say why.
+  contactor's feedback contact as status only. No Siemens document in hand gives LOGO! a SIL or PL rating, and the manual's safety section ([M] pp. 30-31) is generic; treat LOGO! as a standard
+  controller and keep every safety function hardwired.
+- **Retentivity is off unless asked for** and costs REM (250 bytes). Decide it per block and say why. Separately, the 0BA6/0BA7 manual counts every power-off, program download, program creation
+  from the device and menu setting as one write cycle of the device memory, at most one million ([M] §3.9, p. 130); that is not tied to retentive blocks, and [S] has no such statement.
 - **Check every fact against the references** or mark it unverified. Do not quote byte costs, limits or terminals from memory.
 
 ## Traps that cost the most on site
@@ -58,11 +63,14 @@ every fact names its generation. If the user's device or Soft Comfort version is
 4. **Basic blocks have four inputs** (XOR two, NOT one). Chain blocks for more; an open AND input reads 1, an open OR input 0.
 5. **230 V inputs are slow** (tens of ms, 4 Hz) and are wired in groups of four on one phase; all four inputs of a DM8 230R on the same phase, and the module on the same phase as the base.
 6. **Relay outputs:** 0.5 Hz with inductive loads, 3 A AC-15 at 230 V (not the 10 A thermal rating), no parallel outputs, 5 A per relay on the DM8 230R.
-7. **After power return:** the device starts in typ. 9 s; a power failure can produce an extra edge at special functions; a held button can restart a level-triggered latch (design inference, test it in the simulation).
+7. **After power return:** the device starts in typ. 9 s on 0BA6 and 0BA7 ([M] A.1, p. 320), typ. 1.6 s on 0BA8 ([S] A.1); a power failure can produce an extra edge at special functions; a held button can restart a level-triggered latch (design inference, test it in the simulation).
 8. **12/24 V and 24 V DC bases** can use I1, I2, I7, I8 as AI3, AI4, AI1, AI2 (two or four configured); the 230RC has no analog inputs.
 9. **FBD to LAD conversion can raise the block count** past the limit. Keep the master in FBD.
-10. **Programs using 8.FS4 function blocks cannot go to older LOGO! 8 devices**; Modbus exists from 8.FS4.
-11. **The 0BA7 byte limit differs between documents** (8400 and 8000): the validator uses the lower figure. Soft Comfort's Determine LOGO! is the authority.
+10. **Programs using 8.FS4 function blocks cannot go to older LOGO! 8 devices**; Modbus and the float/integer converters exist from 8.FS4 ([H] §1.8, p. 27; §5.6.1, p. 445). The validator warns (LG004) on the converters.
+11. **The 0BA7 byte limit differs inside the help** (8400 in §1.5, p. 23, and in [M]; 8000 in §5.6.2.2, p. 451): the validator uses the lower figure. Soft Comfort's Determine LOGO! is the authority.
+12. **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 bases, and "LOGO! 8 device series are incompatible with any previous device series" ([S] §2.1.4, p. 37, preface, p. 8).
+    The 0BA6 owner's DM8 230R is `6ED1055-1FB00-0BA1` ([M] App. E, p. 363); the current DM8 230R is `6ED1055-1FB00-0BA2` ([H] p. 443), **LOGO! 8 only**. A replacement bought today may be the wrong series: check the suffix for a 0BA6.
+    Moving to LOGO! 8 means new modules too. The AM2 PT100 is not in the LOGO! 8 module lists ([S] p. 25, p. 37): treat it as unsupported there (the validator refuses it).
 
 ## References
 
@@ -79,10 +87,11 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 
 | Rule | Catches |
 |---|---|
-| LG001 | blocks, program bytes or REM bytes over the generation's limit |
+| LG001 | blocks, program bytes, REM bytes or shift registers over the generation's limit |
 | LG002 | an output or flag written by two sources |
-| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, or a module that does not fit the base |
-| LG004 | a function the generation does not have, or an unknown name |
-| LG005 | syntax: header, unknown base or module, unreadable lines |
+| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written, or a module that does not fit the base |
+| LG004 | a function the generation does not have, or an unknown name; a warning for the LOGO! 8.FS4 converters on 0BA8 |
+| LG005 | syntax: header, unknown base or module, unreadable lines, `ret` values, duplicate IO lines |
+| LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |
 
 A clean result means "structurally plausible". It does not simulate, check input counts or parameters, or replace Soft Comfort's memory check. Only the `.logospec` suffix is checked; a spec saved as `.txt` is not.

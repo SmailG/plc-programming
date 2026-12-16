@@ -6,7 +6,8 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01 (0BA6 and 0BA7); **[S]** L
 
 The names in the first column are what a `.logospec` block line uses. Program and REM bytes per generation are the
 "Memory requirements" tables: [M] §3.9, pp. 131-133 (0BA6, 0BA7) and [S] §3.10, pp. 128-130 (0BA8). "none" means the
-function does not exist on that generation: [H] §5.6.1, pp. 444-445 gives the same availability and the validator rule LG004 uses this table.
+function does not exist on that generation: [H] §5.6.1, pp. 444-445 gives the same availability, except that it marks the float/integer converters as LOGO! 8.FS4 and later only,
+and the validator rule LG004 uses this table.
 REM bytes are used only when the function is made retentive ([M] §3.9, p. 132: "Bytes in the Rem memory area if retentivity is enabled").
 The validator counts them for a block with `ret=on`, and always for the functions marked **always** that have a REM cost (hours counter, PI controller).
 
@@ -40,7 +41,7 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `MULTI_SWITCH` | Multiple function switch | Trg, R; T and pre-warning | option | 16 / 3 | 20 / 3 | 20 / 3 | M 4.4.10, p. 182 |
 | `WEEKLY_TIMER` | Weekly timer | none (cams) | always | 20 | 24 | 24 | M 4.4.11, p. 185 |
 | `YEARLY_TIMER` | Yearly timer | none (cam) | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
-| `ASTRO_CLOCK` | Astronomical clock | none; longitude, altitude, time zone | no | none | 40 | 40 | M 4.4.13, p. 195 |
+| `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 40 | 40 | M 4.4.13, p. 195 |
 | `STOPWATCH` | Stopwatch | En, Lap, R; see section | option | none | 28 / 19 | 28 / 19 | M 4.4.14, p. 198 |
 | `UPDOWN_COUNTER` | Up/down counter | R, Cnt, Dir; On, Off thresholds, start value | option | 28 / 5 | 32 / 5 | 32 / 5 | M 4.4.15, p. 201 |
 | `HOURS_COUNTER` | Hours counter | R, Ral and others; see section | always | 28 / 9 | 36 / 13 | 36 / 13 | M 4.4.16, p. 205 |
@@ -64,8 +65,8 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `AI_FILTER` | Analog filter | Ax; sample count | no | none | 20 | 20 | M 4.4.34, p. 271 |
 | `MAX_MIN` | Max/Min | En, Ax and others; see section | option | none | 20 / 7 | 20 / 7 | M 4.4.35, p. 273 |
 | `AVERAGE` | Average value | En, R, Ax; see section | option | none | 32 / 20 | 32 / 20 | M 4.4.36, p. 276 |
-| `FLOAT_TO_INT` | Float/Integer converter | see section | no | none | none | 20 | S 4.4.37 |
-| `INT_TO_FLOAT` | Integer/Float converter | see section | no | none | none | 24 | S 4.4.38 |
+| `FLOAT_TO_INT` | Float/Integer converter | see section | no | none | none | 20 | S 4.4.37; **8.FS4 and later only**, H §5.3.6.12, p. 417 |
+| `INT_TO_FLOAT` | Integer/Float converter | see section | no | none | none | 24 | S 4.4.38; **8.FS4 and later only**, H §5.3.6.13, p. 420 |
 | `UDF` | User-defined function | depends on the UDF | no | none | ? | ? | M ch. 5; S ch. 7 |
 
 Notes on the table, each from the source named:
@@ -74,16 +75,17 @@ Notes on the table, each from the source named:
 - Individual inputs of basic functions ([M] §4.2, p. 142) and of special functions ([M] §4.4, p. 156) can be inverted; in a spec write `!` before the connection.
 - Latching relay: reset input R wins over S ([M] §4.4.23, p. 228). Pulse relay: parameter chooses R-priority or S-priority ([M] §4.4.24, p. 229).
 - Off-delay: Q rises at once with Trg and falls T after Trg falls; R resets it ([M] §4.4.2, p. 164). Time ranges and accuracy per timebase are in [M] §4.4.1, p. 161 (seconds: 10 ms resolution, 99.99 max).
-- Time parameter T may follow the actual value of another block (analog, counter, or on 0BA7 another timer) ([M] §4.4.1, pp. 160-161).
+- Time parameter T may follow the actual value of another block (analog, counter, or on 0BA7 another timer) ([M] §4.4.1, pp. 161-162).
 - Shift register: on 0BA6 only one per circuit program, on 0BA7 and 0BA8 up to four of eight bits each ([H] §5.3.6.9, p. 412; §5.3.6.10, p. 414).
 - PWM, mathematic instruction and its error detection first appear in 0BA6 ([H] §5.6.1, p. 445).
-- The Soft Comfort function matrix ([H] §5.6.1, p. 445) shows a **symmetrical pulse generator** in every series column, while [H] §5.3.1.7 (p. 307) says it exists only on 0BA3 devices
-  and that newer series use the asynchronous pulse generator. The two statements disagree and neither memory table names it, so it is **unverified** for 0BA6; the validator does not know
-  it (LG004). Ask the user which block they mean.
-- **Where the sources disagree on memory cost the larger figure is used.** [H] §5.6.2.2, p. 447 gives one table for 0BA7 and 0BA8 together; its figures equal the 0BA8 column and exceed the 0BA7 figures
-  of [M] for ten functions (weekly timer, astronomical clock, stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, Max/Min, average value). It also lists 3 REM bytes for the
-  analog watchdog on every generation, which [M] and [S] do not. The 0BA7 column and the analog watchdog row therefore carry the [H] figures; every other cell is the manual's. Which is right for a
-  given device is **unverified**: Determine LOGO! decides. The matrix also marks math error detection with REM bytes but no "r": whether it can be made retentive is **unverified**.
+- **Symmetrical pulse generator: not on 0BA6.** The 0BA6/0BA7 manual's special functions list only the asynchronous pulse generator ([M] §4.4, pp. 156-159) and [H] §5.3.1.7 (p. 307) says the symmetrical one is for 0BA3 devices
+  only, with newer series using the asynchronous one. The function matrix ([H] §5.6.1, p. 444) still shows a symmetrical pulse generator in every series column; that row contradicts the other two statements and is not used. The validator does not know it (LG004); use `ASYNC_PULSE`.
+- **Where the sources disagree on memory cost the larger figure is used.** [H] §5.6.2.1, "0BA7 and 0BA8" (pp. 447-448) gives one table for 0BA7 and 0BA8 together; its figures equal the 0BA8 column and exceed the 0BA7 figures
+  of [M] for ten functions (weekly timer, astronomical clock, stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, Max/Min, average value). Its "For LOGO! 0BA6" table (pp. 448-449) lists 3 REM bytes for the
+  analog watchdog, and [M] and [S] give none in their memory tables although both have a retentivity parameter for it ([M] §4.4.21, p. 223; [S] §4.4.21). The 0BA7 column and the analog watchdog row therefore carry the [H] figures;
+  every other cell is the manual's. Which is right for a given device is **unverified**: Determine LOGO! decides.
+- **Math error detection** has a REM cost (1 byte) in the memory tables of [M] §3.9 and [S] §3.10, but no retentivity parameter in its function description ([M] §4.4.33, p. 268; [S] §4.4.33). The sources disagree; a spec
+  that writes `ret=on` on it is counted at 1 REM byte, and Determine LOGO! decides.
 - UDF blocks: size depends on the blocks inside the UDF ([M] §3.9, p. 133; [S] §3.10, p. 130). The checker leaves them out of the byte sums and warns.
 
 ## Constants, connectors and special flags
@@ -99,7 +101,7 @@ Notes on the table, each from the source named:
 | `C1` to `C4` | the four cursor keys, usable as inputs in RUN (also from the TD) | [M] §4.1, p. 140 |
 | `F1` to `F4` | LOGO! TD function keys | [M] §4.1, p. 140 |
 | shift register bits `S` | read-only in the circuit program; written only by the shift register function | [M] §4.1, p. 140 |
-| open connectors `X` | 16 (0BA6), 64 (0BA7, 0BA8) blank outputs, useful for message texts | [M] §4.1, p. 138; [H] p. 272 |
+| open connectors `X1` to `X16` (0BA6), `X1` to `X64` (0BA7, 0BA8) | take the output of an otherwise unused block, for example a message text (`X1 = B7` in a spec); a bare `x` marks an unused block connector | [M] §4.1, pp. 138-140; [H] §5.1.1.7, p. 272 |
 
 Connector counts per generation (inputs, outputs, flags, network I/O) are in [generations-and-hardware.md](generations-and-hardware.md).
 Analog values are scaled by gain and offset: actual value = internal value x gain + offset; analog inputs 0 to 10 V map to 0 to 1000 internally ([M] §4.3.6, p. 154).
