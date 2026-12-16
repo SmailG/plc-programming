@@ -42,8 +42,8 @@ class ValidSpecs(unittest.TestCase):
             with self.subTest(path.name):
                 self.assertEqual(codes(path.read_text(encoding="utf-8")), [])
 
-    def test_feedback_to_a_block_defined_later_is_fine(self):
-        self.assertEqual(codes(HEADER + "B1 AND I1 B2\nB2 NOT B1\nQ1 = B2\n"), [])
+    def test_a_block_may_name_a_block_defined_later(self):
+        self.assertEqual(codes(HEADER + "B1 AND I1 B2\nB2 NOT I2\nQ1 = B1\n"), [])
 
     def test_comment_only_and_blank_lines_are_ignored(self):
         self.assertEqual(codes("# only a comment\n\n" + HEADER + "   # indented comment\n"), [])
@@ -174,6 +174,20 @@ class Lg003Connections(unittest.TestCase):
         self.assertEqual(codes("LOGO 0BA8\nBASE 24CE\n"), [])
 
 
+class CostTable(unittest.TestCase):
+    def test_larger_help_figures_are_used_where_the_sources_disagree(self):
+        """Soft Comfort help 06/2023 p. 447 (0BA7 and 0BA8 together) exceeds the 2011 manual's 0BA7 cost for these ten."""
+        help_costs = {
+            "WEEKLY_TIMER": (24, 0), "ASTRO_CLOCK": (40, 0), "STOPWATCH": (28, 19), "HOURS_COUNTER": (36, 13),
+            "THRESHOLD_TRIGGER": (20, 0), "AI_WATCHDOG": (24, 3), "PWM": (32, 0), "AI_FILTER": (20, 0),
+            "MAX_MIN": (20, 7), "AVERAGE": (32, 20),
+        }
+        for name, cost in help_costs.items():
+            with self.subTest(name):
+                self.assertEqual(FUNCTIONS[name]["0BA7"], cost)
+        self.assertEqual(FUNCTIONS["AI_WATCHDOG"]["0BA6"], (20, 3))
+
+
 class Lg004Functions(unittest.TestCase):
     def test_function_missing_on_the_generation(self):
         for function, absent, present in (("UDF", "0BA6", "0BA7"), ("ASTRO_CLOCK", "0BA6", "0BA7"), ("AVERAGE", "0BA6", "0BA8"),
@@ -252,7 +266,8 @@ class Registration(unittest.TestCase):
             for name in ("notes.txt", "lift.logo.txt"):
                 other = Path(d) / name
                 other.write_text(self.BAD, encoding="utf-8")
-                self.assertEqual((self.hook(other).returncode, self.hook(other).stdout, self.hook(other).stderr), (0, "", ""), name)
+                r = self.hook(other)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""), name)
             good = Path(d) / "ok.logospec"
             good.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
             self.assertEqual(self.hook(good).returncode, 0)

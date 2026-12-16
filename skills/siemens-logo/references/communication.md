@@ -4,7 +4,7 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Ma
 
 ## LOGO! 0BA6
 
-- **No Ethernet.** Communication is by the communication modules **CM EIB/KNX** and **CM AS Interface** ([M] §1.2, p. 26; §3.2, p. 73, App. E, p. 363) and by modem for
+- **No Ethernet.** Communication is by the communication modules **CM EIB/KNX** and **CM AS Interface** ([M] ch. 1, p. 26; §3.2, p. 73, App. E, p. 363) and by modem for
   the PC link ([H] §1.5, p. 25). The 0BA6 PC link is the PC cable or the USB PC cable ([M] App. E, p. 364); the Soft Comfort transfer through the PC cable is "0BA6 and prior only" ([H] §2.8, p. 81).
 - The 0BA6/0BA7 manual does not mention Modbus at all and lists S7 communication as new in 0BA7 ([M] preface, p. 4), so 0BA6 has neither.
 - To hand a signal to an S7-1200 or any other controller: a LOGO! relay output as a dry contact into the other controller's digital input (see
@@ -49,7 +49,7 @@ Unverified: no manual in hand. Do not extend the 0BA8 table or connection counts
 
 Not Siemens documents and not checked here; read their licences and test on a spare device before relying on them.
 
-- `github.com/brickpool/logo`: an Arduino library, LGPL-3.0 according to its repository, that implements the reverse-engineered PG/PC-cable protocol for LOGO! 0BA4, 0BA5 and 0BA6
+- `github.com/brickpool/logo`: an Arduino library, LGPL-3.0 as relayed to this plugin (the repository was not read or checked), that implements the reverse-engineered PG/PC-cable protocol for LOGO! 0BA4, 0BA5 and 0BA6
   (read inputs, outputs and status, run and stop, clock), with the protocol documented in its wiki. It is a possible **read-only monitoring route for a 0BA6, which has no Ethernet**.
   Writing programs or run/stop control through it is an additional risk on a running machine; decide with the user.
 - `github.com/Sinclair81/Homebridge-Logo-Platform`: a Homebridge plugin that talks to LOGO! 0BA7 and 0BA8 over the network. It applies only to the networked generations, not to a 0BA6.

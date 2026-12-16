@@ -32,7 +32,9 @@ A connection is `I1`, `AI2`, `Q3`, `AQ1`, `M8`, `AM1`, `B7` (another block's out
 `Hi` and `Lo`, and `X` for an input left open. A leading `!` inverts that one input. `S` and `F` are
 accepted but not range-checked.
 
-- Two blocks may refer to each other (feedback); order in the file does not matter.
+- Order in the file does not matter, and a block may name a block defined later. **A block output may not feed an upstream input in the same path** (no recursion):
+  [M] §3.5 Rule 2, p. 79; [S] §3.4, p. 71; [H] §3.2.1.5, p. 194. For feedback, route the signal through a flag (`M1 = B3`, then read `M1`) or an output, as the worked example does.
+  The validator does **not** detect a recursion; check it in Soft Comfort.
 - A block output is used by writing its `B` number as an input elsewhere or as the source of an output line.
 - Fields after the inputs are free `key=value` words, except `ret=on` or `ret=off` (retentive, default `off`),
   which the memory check reads. Write times and thresholds as `T=5.00s`, `On=10`, and so on.
@@ -50,7 +52,8 @@ accepted but not range-checked.
 Limits it uses: blocks 200 (0BA6) and 400 (0BA7, 0BA8); program bytes 3800, 8000 and 8500; REM 250. The 0BA7
 byte limit is 8400 in the 04/2011 manual and 8000 in the 06/2023 Soft Comfort help ([generations-and-hardware.md](generations-and-hardware.md)); the lower figure is used
 so a passing spec fits under either. Always-retentive functions (`HOURS_COUNTER`, `PI_CONTROLLER`) count their REM bytes
-without `ret=on`.
+without `ret=on`. The REM sum can still read **low**: the manual's own sample counts the stairway switch's REM bytes (total 6) although only one block of the sample is marked retentive, so
+Rem cost is not always tied to the retentive setting in the way this rule assumes ([M] §3.9, p. 134; unverified). Check Determine LOGO!.
 
 What it cannot see: input counts of a function, parameter ranges, whether the logic is right, behaviour at power
 loss, wiring, or the cost of functions whose table row is missing. **LOGO!Soft Comfort's Tools, Determine LOGO!

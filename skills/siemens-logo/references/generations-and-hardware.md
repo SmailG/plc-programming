@@ -17,14 +17,14 @@ rather than assume. The device generation is the last four characters of the ord
 | Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
 | Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5; **8000** [H] §5.6.2.2, p. 451 (the two documents disagree) | 8500 [S] p. 128; [H] p. 451 | unverified |
 | Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
-| Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 64 | unverified |
+| Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | unverified |
 | Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |
 | Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | unverified |
 | Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | unverified |
-| I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] §1.1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 64 | unverified |
+| I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] ch. 1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 65 | unverified |
 | Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] §4.1, p. 141 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
 | Ethernet | none | base modules with E in the name only [M] preface, p. 4 | every base module [S] preface, p. 6 | unverified |
-| Programming | PC cable or USB PC cable [M] §9, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
+| Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
 | Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | unverified |
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | unverified |
 | Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | unverified |
@@ -37,22 +37,22 @@ in every respect here: no manual was available. Ask which LOGO! 9 documentation 
 
 | Device | Order number | Source |
 |---|---|---|
-| LOGO! 230RC (115 to 240 V AC/DC, 8 digital inputs, 4 relay outputs 10 A) | 6ED1052-1FB00-0BA6 | [M] App. E, p. 363; versions table §1.2, p. 24 |
+| LOGO! 230RC (115 to 240 V AC/DC, 8 digital inputs, 4 relay outputs 10 A) | 6ED1052-1FB00-0BA6 | [M] App. E, p. 363; versions table ch. 1, p. 24 |
 | LOGO! 230RCo (same, no display) | 6ED1052-2FB00-0BA6 | [M] App. E, p. 363 |
 | LOGO! 230RCE (0BA7, Ethernet) | 6ED1052-1FB00-0BA7 | [M] App. E, p. 363 |
-| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-0BA1 | [M] App. E, p. 363; §1.2, p. 25 |
+| LOGO! DM8 230R (4 digital inputs, 4 relay outputs 5 A) | 6ED1055-1FB00-0BA1 | [M] App. E, p. 363; ch. 1, p. 25 |
 | LOGO! DM16 230R (8 inputs in two groups of 4, 8 relays 5 A) | 6ED1055-1FB10-0BA0 | [M] App. E, p. 363 |
 | LOGO! PC cable; USB PC cable | 6ED1057-1AA00-0BA0; 6ED1057-1AA01-0BA0 | [M] App. E, p. 364 |
 
 A 230RC has no analog inputs; its I1 to I8 are digital only. An analog expansion module (AM2, AM2 PT100, AM2 RTD) adds
-two analog inputs each, AM2 AQ two analog outputs [M] §1.2, p. 25; §4.1, p. 138. 12/24 V and 24 V DC base modules can use I1, I2, I7, I8 as AI3, AI4, AI1, AI2:
-configure two or four, and modules added later continue the numbering after them [M] §2.1.2 and §4.1, p. 138.
+two analog inputs each, AM2 AQ two analog outputs [M] ch. 1, p. 25; §4.1, p. 138. 12/24 V and 24 V DC base modules can use I1, I2, I7, I8 as AI3, AI4, AI1, AI2:
+configure two or four, and modules added later continue the numbering after them [M] §4.1, p. 138.
 
 ## Modules that fit together
 
 - A 230 V base takes only DM8 230R and DM16 230R as digital expansion; a 12/24 V or 24 V base takes only the DM8 12/24R,
   DM8 24, DM8 24R, DM16 24 and DM16 24R. Analog modules and communication modules attach to either [M] §2.1.3, pp. 36-37.
-- The mechanical coding pins prevent the wrong voltage class [M] §1.1, p. 16.
+- The mechanical coding pins prevent the wrong voltage class [M] ch. 1, p. 16.
 - DM8 230R and DM16 230R must run from the same supply type (DC or AC) and the **same phase** as the 230 V base [M] §2.3.1, p. 46.
 - LOGO! TD works with 0BA6 and 0BA7 only; an ES7 TD can be used on 0BA6 without the 0BA7 functions [M] §2.1.4, p. 38.
 - Which 0BA8 base accepts which module: [S] §2.1 tables. The PT100-only AM2 PT100 is in the 0BA6/0BA7 manual; the 0BA8 module list shows AM2, AM2 RTD

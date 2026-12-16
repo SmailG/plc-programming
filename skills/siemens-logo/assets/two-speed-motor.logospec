@@ -5,6 +5,8 @@ LOGO 0BA6
 BASE 230RC
 MODULE DM8 230R
 
+# A block output may not feed an upstream input in the same path (no recursion): the four hold-offs read
+# a flag (M1..M4) that copies the command instead of the command block itself.
 # Inputs are 115/230 V AC. Wire every stop, limit and set-down contact normally closed (1 = healthy).
 IO I1 PB_UP         # push-button, normally open, held to run up
 IO I2 PB_DOWN       # push-button, normally open, held to run down
@@ -24,13 +26,13 @@ B1  XOR       I1 I2                  # exactly one direction button pressed
 B2  AND       I5 I9                  # down allowed: lower limit free and not set down
 B3  AND       B1 I1 I4 !B6           # up command; blocked while the down hold-off runs
 B4  AND       B1 I2 B2 !B5           # down command; blocked while the up hold-off runs
-B5  OFF_DELAY B3 X ; T=0.50s ; ret=off   # up hold-off: 0.5 s after K_UP drops before K_DOWN may pull in
-B6  OFF_DELAY B4 X ; T=0.50s ; ret=off   # down hold-off
+B5  OFF_DELAY M1 X ; T=0.50s ; ret=off   # up hold-off: 0.5 s after K_UP drops before K_DOWN may pull in
+B6  OFF_DELAY M2 X ; T=0.50s ; ret=off   # down hold-off
 B7  OR        B3 B4                  # motor running
 B8  AND       B7 I3 !B11             # fast command; blocked while the slow hold-off runs
 B9  AND       B7 !I3 !B10            # slow command; blocked while the fast hold-off runs
-B10 OFF_DELAY B8 X ; T=0.50s ; ret=off   # fast hold-off
-B11 OFF_DELAY B9 X ; T=0.50s ; ret=off   # slow hold-off
+B10 OFF_DELAY M3 X ; T=0.50s ; ret=off   # fast hold-off
+B11 OFF_DELAY M4 X ; T=0.50s ; ret=off   # slow hold-off
 B12 NOT       I7                     # stop circuit open (status lamp only)
 
 Q1 = B3
@@ -39,3 +41,7 @@ Q3 = B8
 Q4 = B9
 Q5 = B7
 Q6 = B12
+M1 = B3             # flag copies of the commands, one cycle old, for the hold-offs
+M2 = B4
+M3 = B8
+M4 = B9

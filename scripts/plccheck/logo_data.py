@@ -10,6 +10,10 @@ GENERATIONS = ("0BA6", "0BA7", "0BA8")
 # tables), 0BA8 LOGO! 8 system manual 06/2023 A5E33039675-AL section 3.10. The 0BA7 byte limit is
 # 8400 in the manual and 8000 in LOGO!Soft Comfort V8.4 online help 06/2023 section 5.6.2.2: the
 # lower figure is used so that a spec that passes here fits under either.
+# Where the help's combined 0BA7/0BA8 memory table (section 5.6.2.2, p. 447) is larger than the 0BA7 cost in the 2011
+# manual, or lists REM bytes the manuals do not (analog watchdog: 3, all generations), the larger figure is used:
+# the check must not pass a spec the larger figure would reject. Rows: weekly timer, astronomical clock,
+# stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, max/min, average value.
 MAX_BLOCKS = {"0BA6": 200, "0BA7": 400, "0BA8": 400}
 MAX_BYTES = {"0BA6": 3800, "0BA7": 8000, "0BA8": 8500}
 MAX_REM = 250
@@ -62,27 +66,27 @@ ASYNC_PULSE           12/3  16/3  16/3
 RANDOM_GENERATOR      12/0  16/0  16/0
 STAIRWAY_SWITCH       12/3  16/3  16/3
 MULTI_SWITCH          16/3  20/3  20/3
-WEEKLY_TIMER          20/0  22/0  24/0
+WEEKLY_TIMER          20/0  24/0  24/0
 YEARLY_TIMER          12/0  12/0  12/0
-ASTRO_CLOCK            -    20/0  40/0
-STOPWATCH              -    28/17 28/19
+ASTRO_CLOCK            -    40/0  40/0
+STOPWATCH              -    28/19 28/19
 UPDOWN_COUNTER        28/5  32/5  32/5
-HOURS_COUNTER         28/9  36/9  36/13
-THRESHOLD_TRIGGER     16/0  16/0  20/0
+HOURS_COUNTER         28/9  36/13 36/13
+THRESHOLD_TRIGGER     16/0  20/0  20/0
 AI_THRESHOLD          16/0  20/0  20/0
 AI_DIFFERENCE         16/0  20/0  20/0
 AI_COMPARATOR         24/0  24/0  24/0
-AI_WATCHDOG           20/0  24/0  24/0
+AI_WATCHDOG           20/3  24/3  24/3
 AI_AMPLIFIER          12/0  12/0  12/0
-PWM                   24/0  30/0  32/0
+PWM                   24/0  32/0  32/0
 MATH                  20/0  24/0  24/0
 MATH_ERROR            12/1  16/1  16/1
 AI_MUX                20/0  20/0  20/0
 AI_RAMP               36/0  40/0  40/0
 PI_CONTROLLER         40/2  44/2  44/2
-AI_FILTER              -    16/0  20/0
-MAX_MIN                -    20/6  20/7
-AVERAGE                -    32/16 32/20
+AI_FILTER              -    20/0  20/0
+MAX_MIN                -    20/7  20/7
+AVERAGE                -    32/20 32/20
 LATCHING_RELAY         8/1  12/1  12/1
 PULSE_RELAY           12/1  12/1  12/1
 MESSAGE               8/0   12/0  12/0
@@ -92,7 +96,7 @@ FLOAT_TO_INT           -     -    20/0
 INT_TO_FLOAT           -     -    24/0
 UDF                    -    ?     ?
 """
-# Manual 04/2011 section 4.3.4 and system manual 06/2023 section 3.8: always retentive, so their REM bytes
+# Manual 04/2011 section 4.3.4 (p. 153) and system manual 06/2023 section 4.3.4 (p. 146): always retentive, so their REM bytes
 # count whether or not `ret=on` is written.
 ALWAYS_RETENTIVE = {"HOURS_COUNTER", "PI_CONTROLLER"}
 

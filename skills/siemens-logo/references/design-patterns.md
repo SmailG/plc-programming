@@ -8,8 +8,9 @@ plugin, not Siemens guidance;** state that when you propose it. The worked examp
 
 - A program cycle reads the inputs, processes the whole circuit program and then writes the outputs ([M] App. B, p. 349). The cycle time depends on the program;
   App. B gives a test program that measures it, and the manual lists < 0.1 ms per function ([M] A.1, p. 320).
-- A flag's output carries the value of the **previous** cycle and does not change within a cycle ([M] §4.1, p. 140). Feedback through a flag or through a block that is
-  evaluated later costs one cycle.
+- A flag's output carries the value of the **previous** cycle and does not change within a cycle ([M] §4.1, p. 140). Feedback through a flag costs one cycle.
+- **No recursion:** within one program path an output may not be connected to an upstream input; interconnect a flag or an output instead ([M] §3.5 Rule 2, p. 79; [S] §3.4, p. 71;
+  [H] §3.2.1.5, p. 194). A flag at the end of a path is also how a large program is split ([H] §5.6.2.2, p. 452). The validator does not detect a recursion.
 - Retentivity is off by default. Hours counter, weekly timer, yearly timer and PI controller are always retentive ([M] §4.3.4, p. 153).
 - The retentive memory (REM) is limited to 250 bytes. LOGO! counts every power-off, program download and menu setting as one write; one million writes is the
   maximum ([M] §3.9, p. 130). A function you make retentive therefore wears the memory each time power drops.
@@ -35,7 +36,7 @@ Design recommendation, used in the example:
 
 - Fast and slow contactors must never be energised together, and neither pair of direction contactors either. Build the interlock into the program **and** keep a
   mechanical or wired interlock in the contactor circuit; the program alone is not a protection against a welded contact.
-- Add a changeover **dead time**: an off-delay on each command (the output stays on for `T` after the command drops, [M] §4.4.2, p. 164) and a block that blocks
+- Add a changeover **dead time**: an off-delay, fed from a flag copy of the command (no direct recursion, above), on each command (the output stays on for `T` after the command drops, [M] §4.4.2, p. 164) and a block that blocks
   the opposite command while that hold-off runs. `T` must exceed the contactor drop-out time; read it from the contactor's data sheet (not in the LOGO! manuals).
 - Block a second simultaneous direction request with an `XOR` of the two buttons, so pressing both does nothing.
 - Relay outputs switch at most 0.5 Hz with inductive loads ([M] A.2, p. 323); size the dead time so a reversing command cannot exceed that.
@@ -66,7 +67,8 @@ Design recommendation, used in the example:
 ## Block economy
 
 - A block costs bytes and counts toward the 200-block limit on 0BA6. Costs are in [functions.md](functions.md); the validator sums them. A NOT block costs 4 bytes on 0BA6
-  and 8 on 0BA7 and 0BA8, but `!` on an input costs nothing: invert inputs instead of adding NOT blocks.
+  and 8 on 0BA7 and 0BA8, but individual inputs of basic and special functions can be inverted ([M] §4.2, p. 142; §4.4, p. 156), and the memory table lists no byte cost for an inversion. That an inversion is
+  free is **unverified**: prefer `!` over a NOT block, and compare the totals with Determine LOGO!.
 - One XOR, one AND with several inputs and shared hold-offs usually beat repeating logic per output. Share a block's output between consumers.
 - Soft Comfort can convert FBD to LAD, which can raise the block count ([H] §2.7.3.6, pp. 45-46). Keep the master program in FBD.
 - Compare the real figure with Soft Comfort's Tools, Determine LOGO! (F2); it is the authority ([H] §5.6.2.2, pp. 451-452).
