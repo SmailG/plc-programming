@@ -53,9 +53,10 @@ Design recommendation, used in the example:
 - Block a second simultaneous direction request with an `XOR` of the two buttons, so pressing both does nothing.
 - Roll-over case (the example): hold UP, then press DOWN while still holding UP: both buttons give `XOR` 0 and the motor stops. Release UP and DOWN runs as soon as the up hold-off has run out (`T` after the up contactor dropped). That is hold-to-run following the button still held, not a restart: the armed latch was never reset, because the safety contactor stayed closed. If the machine must stay stopped until both buttons are released, the program has to change (design recommendation); ask.
 - What the dead time guarantees: after one contactor drops, its opposite cannot pull in for `T` (0.5 s in the example). It does **not** cap how often one contactor switches: taps in the same direction are
-  unlimited, and an up, down, up reversal separates two pull-ins of the same contactor by 2 x `T` (1 s) plus the time the other direction was on, against the 2 s period of 0.5 Hz. A relay output switches at most 0.5 Hz
-  with an inductive load ([M] A.2, p. 323): that is a rating of the output, which the program does not enforce.
-  If hold-to-run taps can exceed it, add a minimum off-time on the command (design recommendation) or size the contactor duty for it, and ask how often the machine is actually tapped.
+  unlimited, and an up, down, up reversal separates two pull-ins of the same contactor by 2 x `T` (1 s) plus the time the other direction was on.
+- The switching rate is a separate limit, of the relay output: at most 0.5 Hz with an inductive load, a 2 s period ([M] A.2, p. 323). That is a rating of the output, and the program does not enforce it.
+  If hold-to-run taps can exceed it, add a minimum off-time on the command (design recommendation) and ask how often the machine is actually tapped.
+- How many switching cycles per day the output relay lasts is read from its life curve, not from the switching rate: [outputs-and-safety.md](outputs-and-safety.md) § Service life of the relay contacts.
 - **Brake during a speed change.** With the hold-offs of the example the direction contactor stays held while neither speed contactor is closed for the dead time (0.5 s), so the motor has no torque for that
   time. If the brake coil is released by the direction contactor alone, the load can run during the gap. Design recommendation: ask how the brake is controlled, and either release the brake only through a contact of the
   speed contactors (fast or slow closed) so it closes in the gap, or make a speed change a stop and restart (drop the direction command, let the brake close, then restart). Test it on the machine with the load
