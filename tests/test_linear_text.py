@@ -319,7 +319,7 @@ class LogoSpecCheck(LinearTime):
             with self.subTest(name):
                 self.assert_linear(lambda n, unit=unit: (lambda text=self.HEAD + "B1 AND I1 X ; " + unit * n + "\n": check_logo(text)),
                                    50_000, 200_000)
-        self.assertEqual([f.code for f in check_logo(self.HEAD + "B1 AND I1 X ; ret= on ; a= b\n")], [])  # glued words still read
+        self.assertEqual([f.code for f in check_logo(self.HEAD + "B1 ON_DELAY I1 ; ret= on ; T= 5s\nQ1 = B1\n")], [])  # glued words still read
 
     def test_check_time_grows_linearly_with_assign_module_and_io_lines(self):
         # One writer map, one IO map and one module list: a repeated target, terminal or module is a lookup, not a rescan.
@@ -338,7 +338,7 @@ class LogoSpecCheck(LinearTime):
 
     def test_one_finding_per_bad_reference_and_one_per_limit(self):
         found = check_logo(self.spec(500, lambda i: f"B{500 + i}"))
-        self.assertEqual(sorted({f.code for f in found}), ["LG001", "LG003"])
+        self.assertEqual(sorted({f.code for f in found}), ["LG001", "LG003", "LG008"])  # and the 500 blocks nothing reads (LG008)
         self.assertEqual(sum(f.code == "LG003" for f in found), 500)
         self.assertEqual(sum(f.code == "LG001" for f in found), 1)
 
