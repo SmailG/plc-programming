@@ -308,13 +308,14 @@ class LogoSpecCheck(LinearTime):
         # The comment pattern once began with `\s*`, so every blank of a run started its own scan to the end of the run.
         for name, line in (("spaces", lambda n: " " * n), ("blank and tab", lambda n: " \t" * n),
                            ("before a comment", lambda n: " " * n + "# x"), ("in a field", lambda n: "B1 AND I1 X ; ret" + " \t" * n + "= on"),
+                           ("in a field, no equals", lambda n: "B1 AND I1 X ; T" + " \t" * n + "5s"),
                            ("after a target", lambda n: "Q1" + " " * n + "x")):
             with self.subTest(name):
                 self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + line(n) + "\n": check_logo(text)), 10_000, 40_000)
 
     def test_check_time_grows_linearly_with_assign_module_and_io_lines(self):
         # One writer map, one IO map and one module list: a repeated target, terminal or module is a lookup, not a rescan.
-        for name, line in (("assign", lambda i: "M1 = B1"), ("module", lambda i: "MODULE DM8 230R"), ("io", lambda i: f"IO I{i} NAME{i}"),
+        for name, line in (("assign", lambda i: f"Q{i} = B1"), ("module", lambda i: "MODULE DM8 230R"), ("io", lambda i: f"IO I{i} NAME{i}"),
                            ("io repeated", lambda i: "IO I1 NAME")):
             with self.subTest(name):
                 self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + "B1 AND I1 X\n" + "".join(line(i) + "\n" for i in range(1, n + 1)):
