@@ -36,7 +36,7 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
 
 - Order in the file does not matter, and a block may name a block defined later. **A block output may not feed an upstream input in the same path** (no recursion):
   [M] §3.5 Rule 2, p. 79; [S] §3.4, p. 71; [H] §3.2.1.5, p. 194. For feedback, route the signal through a flag (`M1 = B3`, then read `M1`) or an output, as the worked example does.
-  The validator reports blocks that feed each other or themselves as LG006 (a path through a flag, an output or a network connection is open).
+  The validator reports blocks that feed each other or themselves as LG006 (a path that goes through a flag or an output is open, as [M] §3.5 allows).
 - A flag is read through its previous-cycle value ([M] §4.1, p. 140), so every flag a block reads needs a writing `=` line (LG003 otherwise). The device drives `M8` (start-up
   flag) and the display flags `M25` to `M27` (`M28` to `M31` on 0BA8) itself; reading those needs no line.
 - A block output is used by writing its `B` number as an input elsewhere or as the source of an output line.
