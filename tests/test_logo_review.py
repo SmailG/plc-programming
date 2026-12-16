@@ -4,6 +4,7 @@ test_logo_flags.py."""
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -14,7 +15,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo import check_logo  # noqa: E402
+from plccheck.logo import check_logo, logo_summary  # noqa: E402
 
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
@@ -168,6 +169,57 @@ class ModuleTotals(unittest.TestCase):
         text = "LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 3 + "B1 AND I25 X\nQ1 = B1\nQ17 = B1\n"
         self.assertEqual(codes(text), ["LG003@4", "LG003@5", "LG003@6", "LG003@8"])  # I25 and Q17 are still not on the hardware
         self.assertEqual(codes(text.replace("I25", "I24").replace("Q17", "Q16")), ["LG003@4", "LG003@5"])  # control: the limit itself is
+
+
+class TotalsLine(unittest.TestCase):
+    SPEC = HEADER + "B1 AND I1 X\nB2 OFF_DELAY B1 X ; T=1s ; ret=on\nQ1 = B2\n"  # 12 + 12 bytes, 3 REM bytes (ret=on)
+
+    def test_the_summary_is_the_numbers_the_limit_rule_computes(self):
+        self.assertEqual(logo_summary(self.SPEC),
+                         "LOGO! 0BA6 totals: blocks 2/200, program memory 24/3800 bytes, REM 3/250 bytes "
+                         "(estimate; compare Tools -> Determine LOGO!)")
+        self.assertIn("REM 0/250", logo_summary(self.SPEC.replace("ret=on", "ret=off")))  # control: ret=off costs no REM
+        self.assertIn("blocks 0/200", logo_summary(HEADER))  # an empty program still has a line
+
+    def test_the_limits_follow_the_generation(self):
+        self.assertIn("LOGO! 0BA8 totals: blocks 2/400, program memory 28/8500 bytes", logo_summary(self.SPEC.replace("0BA6", "0BA8").replace("230RC", "230RCE")))
+
+    def test_a_udf_is_named_as_left_out_and_no_generation_gives_no_line(self):
+        line = logo_summary("LOGO 0BA7\nBASE 230RCE\nB1 UDF I1 X\nB2 AND I1 X\n")
+        self.assertIn("program memory 12/8000", line)
+        self.assertIn("1 UDF block not counted", line)
+        self.assertIsNone(logo_summary("BASE 230RC\nB1 AND I1 X\n"))  # no LOGO line: no limit to compare with
+
+    def test_the_cli_prints_it_for_a_clean_file_and_for_one_with_findings(self):
+        with tempfile.TemporaryDirectory() as d:
+            clean = Path(d) / "clean.logospec"
+            clean.write_text(self.SPEC, encoding="utf-8")
+            bad = Path(d) / "bad.logospec"
+            bad.write_text(self.SPEC + "B3 AND B9 X\n", encoding="utf-8")
+            text = Path(d) / "notes.st"
+            text.write_text("LOGO 0BA6\nPROGRAM P\nEND_PROGRAM\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), str(clean), str(bad), str(text)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stderr[-300:])
+        lines = r.stdout.splitlines()
+        self.assertEqual([ln.split(": ", 1)[0].rsplit("/", 1)[-1] for ln in lines if "totals:" in ln], ["clean.logospec", "bad.logospec"])
+        self.assertEqual(sum("totals:" in ln for ln in lines), 2)  # none for the .st file
+        self.assertTrue(any("bad.logospec:7: error LG003" in ln for ln in lines))
+        self.assertIn("checked", lines[-1])  # the closing summary line is still last
+
+    def test_the_hook_output_and_exit_code_are_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
+            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_json_output_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--json", str(path)], capture_output=True, text=True)
+        self.assertEqual(sorted(json.loads(r.stdout)), ["checked", "errors", "files", "warnings"])
 
 
 if __name__ == "__main__":

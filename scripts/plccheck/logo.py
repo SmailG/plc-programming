@@ -194,9 +194,10 @@ def _recursion_rule(spec: Spec) -> None:
                                        "through a flag or an output, as the worked example does", spec.numbers[group[0]]))
 
 
-def _resource_rules(spec: Spec) -> None:
+def _resource_rules(spec: Spec) -> tuple[int, int, int, int]:
+    """LG001 and LG004 per block; returns the totals the limits are held to: blocks, program bytes, REM bytes, UDF blocks left out."""
     gen = spec.gen
-    prog = rem = shifts = 0
+    prog = rem = shifts = udfs = 0
     reported: set[str] = set()
     for count, (no, number, func, _, retentive) in enumerate(spec.blocks, start=1):
         costs = FUNCTIONS.get(func)
@@ -207,6 +208,7 @@ def _resource_rules(spec: Spec) -> None:
         elif gen is not None:
             cost, rem_cost = costs[gen]
             if cost is None:
+                udfs += 1
                 spec.out.append(warning("LG001", f"B{number}: UDF size depends on its contents; the byte and REM totals leave it out", no))
             else:
                 prog += cost
@@ -225,6 +227,18 @@ def _resource_rules(spec: Spec) -> None:
                 note = (" (manual 04/2011 and help section 1.5 say 8400, help section 5.6.2.2 says 8000)"
                         if gen == "0BA7" and what == "program memory" else "")
                 spec.out.append(error("LG001", f"{what} reach {value} {unit} at B{number}, over the {limit} of LOGO! {gen}{note}", no))
+    return len(spec.blocks), prog, rem, udfs
+
+
+def logo_summary(text: str) -> str | None:
+    """One line with the totals LG001 holds to its limits, for the CLI to print; None when no generation says what the limits are."""
+    spec = _parse(text)
+    if spec.gen is None:
+        return None
+    blocks, prog, rem, udfs = _resource_rules(spec)
+    left_out = f"; {udfs} UDF block{'s' * (udfs != 1)} not counted" if udfs else ""
+    return (f"LOGO! {spec.gen} totals: blocks {blocks}/{MAX_BLOCKS[spec.gen]}, program memory {prog}/{MAX_BYTES[spec.gen]} bytes, "
+            f"REM {rem}/{MAX_REM} bytes{left_out} (estimate; compare Tools -> Determine LOGO!)")
 
 
 def check_logo(text: str) -> list[Finding]:

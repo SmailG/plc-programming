@@ -34,7 +34,7 @@ from plccheck.dexpi import check_dexpi  # noqa: E402
 from plccheck.findings import Finding, error, warning  # noqa: E402
 from plccheck.iec61499 import ROOTS as FB_ROOTS, check_iec61499  # noqa: E402
 from plccheck.logix import check_l5k, check_l5x  # noqa: E402
-from plccheck.logo import check_logo  # noqa: E402
+from plccheck.logo import check_logo, logo_summary  # noqa: E402
 from plccheck.plcopen import IEC_61131_10_NS, TC6_NAMESPACES, check_iec61131_10, check_plcopen  # noqa: E402
 from plccheck.schneider import ROOTS as CX_ROOTS, check_control_expert  # noqa: E402
 from plccheck.simaticml import check_simatic_sd, check_simaticml  # noqa: E402
@@ -242,6 +242,10 @@ def main(argv: list[str] | None = None) -> int:
         for path, fmt, findings in results:
             for f in findings:
                 print(f.format(str(path)))
+            if fmt == "logo":  # also with no findings: the totals to compare with Soft Comfort's Determine LOGO!
+                summary = logo_summary(decode(path.read_bytes())[0])
+                if summary:
+                    print(f"{path}: {summary}")
         print(f"{checked} file(s) checked: {n_err} error(s), {n_warn} warning(s). Structural checks only, not a compile.")
     if checked == 0:
         print("no recognised PLC files", file=sys.stderr)
