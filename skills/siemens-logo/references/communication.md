@@ -45,6 +45,8 @@ Table from [H] §2.8.1.20 "File -> Properties - Modbus address space", p. 65. Ad
 | AQ 1 to 8 | holding register 513 to 520 | R/W | word |
 | AM 1 to 64 | holding register 529 to 592 | R/W | word |
 
+On 0BA7 and later the digital and analog flags are also among the data a base module shares with S7/Modbus by VM address (27 digital and 16 analog flags on 0BA7, [H] §2.8.5.44, pp. 169-171). That text gives no read or write direction, so whether an S7 partner can write a flag is **unverified**; the validator treats an unwritten `M` or `AM` as a warning on 0BA7 and 0BA8 for that reason ([circuit-spec-format.md](circuit-spec-format.md)).
+
 ## LOGO! 9
 
 Unverified: no manual in hand. Do not extend the 0BA8 table or connection counts to it. Ask which LOGO! 9 documentation applies.

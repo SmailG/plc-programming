@@ -42,7 +42,7 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
   character-set flags that the **program** writes ([M] §4.1, pp. 139-140; [H] p. 273: use the outputs of function blocks "to activate the backlight flags"); with no line writing one,
   a read of it is constant 0 and the validator reports it like any other flag.
 - **On 0BA7 and 0BA8 an unwritten `M` or `AM` is a warning, not an error**: the 0BA8 Modbus address space lists M and AM as R/W ([H] §2.8.1.20, p. 65, [communication.md](communication.md)), so an HMI, a Modbus
-  or an S7 partner may write the flag from outside. The message says "unless an HMI/Modbus/S7 partner writes it"; whether a 0BA7 partner or an S7 partner can write flags is **unverified** (no document in hand states it).
+  or an S7 partner may write the flag from outside. For 0BA7 and for S7 the help only names the digital and analog flags among the data a base module shares with S7/Modbus by VM address ([H] §2.8.5.44, pp. 169-171); that a partner can **write** a flag there is **unverified**. The message says "unless an HMI/Modbus/S7 partner writes it".
   On 0BA6 (no Ethernet) it stays an error, and an unwritten `NQ` or `NAQ` is an error on every generation: only the program writes a network output.
 - A block output is used by writing its `B` number as an input elsewhere or as the source of an output line.
 - Fields after the inputs are free `key=value` words, except `ret=on` or `ret=off` (retentive, default `off`; `ret = on` and `ret=ON` are read too, a bare `ret` is LG005),

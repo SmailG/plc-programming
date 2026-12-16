@@ -44,8 +44,10 @@ SYSTEM_FLAGS = {"M8"}
 # Connectors that only a `=` line can write; reading one that no line writes reads constant 0.
 NEEDS_WRITER = {"M", "AM", "NQ", "NAQ"}
 # Except that on a networked generation a partner can write M and AM: the Modbus address space of 0BA8 lists both as R/W ([H] section
-# 2.8.1.20, p. 65). No document in hand says so for S7 access or for 0BA7, so those are unverified: the read is then a warning, not an
-# error. 0BA6 has no Ethernet, and NQ and NAQ are written by the circuit program only: those stay errors.
+# 2.8.1.20, p. 65), and the digital and analog flags are among the data a base module shares with S7/Modbus by VM address, 0BA7 and later
+# ([H] section 2.8.5.44, pp. 169-171). Only the 0BA8 Modbus table gives a direction: that a 0BA7 or an S7 partner can WRITE a flag is
+# unverified. The read is then a warning, not an error. 0BA6 has no Ethernet, and NQ and NAQ are written by the circuit program only:
+# those stay errors.
 PARTNER_WRITABLE = {"M", "AM"}
 NETWORKED = {"0BA7", "0BA8"}
 WRITABLE = {"Q", "AQ", "M", "AM", "NQ", "NAQ", "X"}  # X: an open connector takes the output of an otherwise unused block ([H] p. 272)
