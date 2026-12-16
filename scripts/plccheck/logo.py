@@ -114,7 +114,9 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
                                   ("name", names, name.upper() if name else None)):
             if value is not None and value in seen:
-                spec.out.append(error("LG005", f"IO {what} {value} is given again (first on line {seen[value]})", no))
+                # A repeated terminal is two lines for one connector; a repeated name is a naming slip that blocks nothing.
+                make = error if what == "terminal" else warning
+                spec.out.append(make("LG005", f"IO {what} {value} is given again (first on line {seen[value]})", no))
             elif value is not None:
                 seen[value] = no
 

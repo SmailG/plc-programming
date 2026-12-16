@@ -56,5 +56,16 @@ class ModulesWithoutAKnownBase(unittest.TestCase):
         self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM99\nB1 AND I25 X\n"), ["LG005@2", "LG005@3", "LG003@4"])
 
 
+class DuplicateIoName(unittest.TestCase):
+    def test_the_same_name_on_two_terminals_is_a_warning(self):
+        self.assertEqual(kinds(HEADER + "IO I1 start\nIO I2 START\n"), [("warning", "LG005", 5)])
+        self.assertEqual(kinds(HEADER + "IO I1 PB\nIO Q1 PB\n"), [("warning", "LG005", 5)])
+
+    def test_the_same_terminal_twice_and_distinct_names_are_unchanged(self):
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I01 B\n"), [("error", "LG005", 5)])  # one terminal, two lines: still an error
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I1 A\n"), [("error", "LG005", 5), ("warning", "LG005", 5)])  # both repeated
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I2 B\n"), [])  # control
+
+
 if __name__ == "__main__":
     unittest.main()
