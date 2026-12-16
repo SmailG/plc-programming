@@ -10,12 +10,12 @@ and an example in skills/siemens-logo/references/circuit-spec-format.md):
     B1 AND I1 !I2 B4 ; ret=off ; T=5s  # block: function, inputs, then ; fields; # starts a comment
     Q1 = B5                         an output or flag is written by exactly one source
 
-Rules: LG001 resource limit (blocks, program bytes, retentive bytes, shift registers), LG002 an output or
-flag written twice, LG003 a connection to a block or terminal that is not defined or not on this hardware
-(or a module that cannot sit on this base), a flag that is read and never written (only a warning for M and AM on 0BA7 and 0BA8, where
-a network partner may write them), LG004 a function the
-generation lacks (a warning for the LOGO! 8.FS4 functions), LG005 syntax, LG006 blocks that feed each
-other (recursion). Soft Comfort's Tools -> Determine LOGO! stays the authority on memory.
+Rules: LG001 resource limit (blocks, program bytes, retentive bytes, shift registers), LG002 an output or flag written twice (a warning
+for M8, the device's start-up flag), LG003 a connection to a block or terminal that is not defined or not on this hardware (or a module
+that cannot sit on this base, or modules over the generation's connector maximum), a flag that is read and never written (only a warning
+for M and AM on 0BA7 and 0BA8, where a network partner may write them), LG004 a function the generation lacks (a warning for the LOGO! 8.FS4
+functions), LG005 syntax, LG006 blocks that feed each other (recursion), LG007 block parameters (a key twice, a missing or unreadable
+time; an unknown key is a warning), LG008 a block whose output nothing reads (warning). Soft Comfort's Determine LOGO! stays the authority.
 """
 
 from __future__ import annotations
@@ -128,8 +128,7 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
                                   ("name", names, name.upper() if name else None)):
             if value is not None and value in seen:
-                # A repeated terminal is two lines for one connector; a repeated name is a naming slip that blocks nothing.
-                make = error if what == "terminal" else warning
+                make = error if what == "terminal" else warning  # a repeated name is a naming slip that blocks nothing
                 spec.out.append(make("LG005", f"IO {what} {value} is given again (first on line {seen[value]})", no))
             elif value is not None:
                 seen[value] = no

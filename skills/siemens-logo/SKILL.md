@@ -88,10 +88,12 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 | Rule | Catches |
 |---|---|
 | LG001 | blocks, program bytes, REM bytes or shift registers over the generation's limit |
-| LG002 | an output or flag written by two sources |
-| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written (only a warning for `M` and `AM` on 0BA7 and 0BA8, where a network partner may write them), or a module that does not fit the base |
+| LG002 | an output or flag written by two sources; a warning for a line that writes the start-up flag `M8` |
+| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written (only a warning for `M` and `AM` on 0BA7 and 0BA8, where a network partner may write them), a module that does not fit the base, or modules that give more inputs or outputs than the generation addresses |
 | LG004 | a function the generation does not have, or an unknown name; a warning for the LOGO! 8.FS4 converters on 0BA8 |
-| LG005 | syntax: header, unknown base or module, unreadable lines, `ret` values, duplicate IO lines |
+| LG005 | syntax: header, unknown base or module, unreadable lines, `ret` values, duplicate IO terminals or IO lines for no terminal (a duplicate IO name is a warning) |
 | LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |
+| LG007 | block parameters: a key twice, a missing or unreadable `T` on a timer (errors); a key the function does not take (warning) |
+| LG008 | a block whose output nothing reads (warning); `X1 = B7` marks one as intentionally open |
 
 A clean result means "structurally plausible". It does not simulate, check input counts or parameters, or replace Soft Comfort's memory check. Only the `.logospec` suffix is checked; a spec saved as `.txt` is not.
