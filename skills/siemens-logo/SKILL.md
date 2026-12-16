@@ -69,7 +69,7 @@ every fact names its generation. If the user's device or Soft Comfort version is
 10. **Programs using 8.FS4 function blocks cannot go to older LOGO! 8 devices**; Modbus and the float/integer converters exist from 8.FS4 ([H] §1.8, p. 27; §5.6.1, p. 445). The validator warns (LG004) on the converters.
 11. **The 0BA7 byte limit differs inside the help** (8400 in §1.5, p. 23, and in [M]; 8000 in §5.6.2.2, p. 451): the validator uses the lower figure. Soft Comfort's Determine LOGO! is the authority.
 12. **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 bases, and "LOGO! 8 device series are incompatible with any previous device series" ([S] §2.1.4, p. 37, preface, p. 8).
-    The 0BA6 owner's DM8 230R is `6ED1055-1FB00-0BA1` ([M] App. E, p. 363); the current DM8 230R is `6ED1055-1FB00-0BA2` ([H] p. 443), **LOGO! 8 only**. A replacement bought today may be the wrong series: check the suffix for a 0BA6.
+    The 0BA6 owner's DM8 230R is `6ED1055-1FB00-0BA1` ([M] App. E, p. 363); the DM8 230R `6ED1055-1FB00-0BA2` listed in the 2023 Soft Comfort help ([H] p. 443) is **LOGO! 8 only** ([S] §2.1.4, p. 37). A replacement bought today may be the wrong series: check the suffix for a 0BA6.
     Moving to LOGO! 8 means new modules too. The AM2 PT100 is not in the LOGO! 8 module lists ([S] p. 25, p. 37): treat it as unsupported there (the validator refuses it).
 
 ## References
@@ -89,7 +89,7 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 |---|---|
 | LG001 | blocks, program bytes, REM bytes or shift registers over the generation's limit |
 | LG002 | an output or flag written by two sources |
-| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written, or a module that does not fit the base |
+| LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written (only a warning for `M` and `AM` on 0BA7 and 0BA8, where a network partner may write them), or a module that does not fit the base |
 | LG004 | a function the generation does not have, or an unknown name; a warning for the LOGO! 8.FS4 converters on 0BA8 |
 | LG005 | syntax: header, unknown base or module, unreadable lines, `ret` values, duplicate IO lines |
 | LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |

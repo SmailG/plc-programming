@@ -30,7 +30,7 @@ Then:
    - `AM` AutomationML
    - `DX` DEXPI
    - `CS` CSV
-   - `LG` LOGO! circuit spec (`.logospec`): `LG001` resource limit, `LG002` double writer, `LG003` undefined or missing connection or a flag nobody writes, `LG004` function the generation lacks, `LG005` syntax, `LG006` blocks that feed each other (recursion)
+   - `LG` LOGO! circuit spec (`.logospec`): `LG001` resource limit, `LG002` double writer, `LG003` undefined or missing connection or a flag nobody writes (a warning for `M`/`AM` on 0BA7 and 0BA8), `LG004` function the generation lacks, `LG005` syntax, `LG006` blocks that feed each other (recursion)
    - `XS` XSD
 2. **Say plainly that this is a structural check, not a compile.** Types, library symbols
    and cross-file references are not resolved.

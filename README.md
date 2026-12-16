@@ -72,7 +72,7 @@ compiler: it resolves no types and no symbols across files.
 | `PX` | PLCopen XML v2.0/v2.01, IEC 61131-10 | required headers, duplicate `localId`, dangling `refLocalId`, SFC initial step, qualifier and duration rules, POUs hidden in vendor addData |
 | `SM` / `SD` | SimaticML / SIMATIC SD | namespace version against the TIA version, duplicate `ID`/`UId`, dangling wires, invalid interface sections |
 | `TC` | TwinCAT `.TcPOU/.TcDUT/.TcGVL/.TcIO` | declaration name against object name and file name, duplicate GUIDs, embedded ST |
-| `LG` | LOGO! circuit spec `.logospec` | blocks, program bytes, retentive bytes or shift registers over the generation's limit (LG001), an output or flag written twice (LG002), a connection to an undefined block, a terminal the hardware lacks or a flag nobody writes (LG003), a function the generation lacks (LG004), syntax (LG005), blocks that feed each other (LG006) |
+| `LG` | LOGO! circuit spec `.logospec` | blocks, program bytes, retentive bytes or shift registers over the generation's limit (LG001), an output or flag written twice (LG002), a connection to an undefined block, a terminal the hardware lacks or a flag nobody writes (LG003; only a warning for `M` and `AM` on 0BA7 and 0BA8), a function the generation lacks (LG004), syntax (LG005), blocks that feed each other (LG006) |
 | `LX` | Rockwell L5X / L5K | rung syntax, operand counts (old and v36 IEC mnemonics), duplicate tags, OTE on the same bit in several rungs |
 | `CX` | Control Expert XEF/XSY | duplicate variables, shared addresses, embedded ST |
 | `FB` | IEC 61499 `.fbt/.adp` | WITH targets, ECC states, algorithms, events, network connections |

@@ -21,7 +21,7 @@ below are equal in both columns.
 | Parallel outputs for more current | **not permitted** | **not permitted** | [M] A.2, p. 322; A.3, p. 325 |
 | Switching rate | mechanical 10 Hz; ohmic or lamp load 2 Hz; **inductive load 0.5 Hz** | same | [M] A.2, p. 323; A.3, p. 325 |
 | Startup | typ. 9 s at power-up on 0BA6 and 0BA7 (A.1 general data; the table does not separate them); typ. 1.6 s on 0BA8 | | [M] A.1, p. 320; [S] A.1 |
-| Minimum switching current | not stated in [M]. For 0BA8 [S] gives "recommended range of application at least 100 mA at 12 V AC/DC"; for a 0BA6 this is **unverified** | | [S] A.2, p. 347 |
+| Minimum switching current | not stated in [M]. For 0BA8 [S] gives "Recommended range of application ≥ 100 mA at 12 VAC/VDC"; for a 0BA6 this is **unverified** | | [S] A.2, p. 347 |
 
 ### Service life of the relay contacts ([M] A.9, p. 337)
 

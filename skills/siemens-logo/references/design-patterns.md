@@ -50,6 +50,7 @@ Design recommendation, used in the example:
 - Add a changeover **dead time**: an off-delay, fed from a flag copy of the command (no direct recursion, above), on each command (the output stays on for `T` after the command drops, [M] §4.4.2, p. 164) and a block that blocks
   the opposite command while that hold-off runs. `T` must exceed the contactor drop-out time; read it from the contactor's data sheet (not in the LOGO! manuals).
 - Block a second simultaneous direction request with an `XOR` of the two buttons, so pressing both does nothing.
+- Roll-over case (the example): hold UP, then press DOWN while still holding UP: both buttons give `XOR` 0 and the motor stops. Release UP and DOWN runs as soon as the up hold-off has run out (`T` after the up contactor dropped). That is hold-to-run following the button still held, not a restart: the armed latch was never reset, because the safety contactor stayed closed. If the machine must stay stopped until both buttons are released, the program has to change (design recommendation); ask.
 - What the dead time guarantees: after one contactor drops, its opposite cannot pull in for `T` (0.5 s in the example). It does **not** cap how often one contactor switches: taps in the same direction are
   unlimited, and an up, down, up reversal separates two pull-ins of the same contactor by 2 x `T` (1 s) plus the time the other direction was on, against the 2 s period of 0.5 Hz. A relay output switches at most 0.5 Hz
   with an inductive load ([M] A.2, p. 323): that is a rating of the output, which the program does not enforce.
@@ -73,7 +74,7 @@ Design recommendation, used in the example:
 - Design recommendation: let the sender hold the request until the receiver acknowledges, rather than relying on a short pulse. Use `AND_EDGE` or a `PULSE_RELAY` for
   "one action per request", a latching relay for "request seen", and let the acknowledge reset it. Debounce in the slower side's input filter, not in LOGO!.
 - A LOGO! relay output is an isolated contact (230RC: isolated, one output per group, [M] A.2, p. 322), so it can be a dry contact into another controller's digital
-  input. The 0BA6/0BA7 manual gives no minimum switching current. The nearest Siemens statement is for 0BA8: "recommended range of application at least 100 mA at 12 V AC/DC" ([S] A.2, p. 347, and the other relay tables of appendix A). For a 0BA6 that is **unverified**, so whether a low-level input of the other controller is within it is a question for the user.
+  input. The 0BA6/0BA7 manual gives no minimum switching current. The nearest Siemens statement is for 0BA8: "Recommended range of application ≥ 100 mA at 12 VAC/VDC" ([S] A.2, p. 347, and the other relay tables of appendix A). For a 0BA6 that is **unverified**, so whether a low-level input of the other controller is within it is a question for the user.
 - LOGO! 0BA6 has no Ethernet; see [communication.md](communication.md).
 
 ## Retentive or not after power loss

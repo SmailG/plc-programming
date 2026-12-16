@@ -18,9 +18,9 @@ One statement per line. `#` starts a comment that runs to the end of the line. B
 | `LOGO 0BA6` | Generation: `0BA6`, `0BA7` or `0BA8`. Required, once. LOGO! 9 is not accepted (no source in hand). |
 | `BASE 230RC` | Base module as printed on it (`12/24RC`, `24`, `24C`, `24RC`, `230RC`, `12/24RCE`, `230RCE`, `24CE`, `24RCE`, with `o` or `Eo` for the version without display). A leading `LOGO!` is ignored. Required, once. |
 | `MODULE DM8 230R` | An expansion module, one line each: `DM8 12/24R`, `DM8 24`, `DM8 24R`, `DM8 230R`, `DM16 24`, `DM16 24R`, `DM16 230R`, `AM2`, `AM2 PT100`, `AM2 RTD`, `AM2 AQ`. `AM2 PT100` is 0BA6 and 0BA7 only: the LOGO! 8 module lists do not have it ([S] §1.2, p. 25). The module's own order-number suffix is not part of the spec: a replacement bought today may be a LOGO! 8-only module, see [generations-and-hardware.md](generations-and-hardware.md). |
-| `IO I1 NAME` | Optional. Names a terminal and checks that it exists on this hardware. A terminal or a name given twice is LG005. Put the meaning in the comment. |
+| `IO I1 PB start` | Optional. Names a terminal and checks that it exists on this hardware. The name is all the text after the terminal (blanks collapsed, any case), so `IO I1 PB start` and `IO I2 PB stop` are two names. A terminal, or the same whole name, given twice is LG005. Put longer notes in the comment. |
 | `B7 ON_DELAY B3 ; T=5.00s ; ret=off` | A function block. Number, function, inputs in the function's own order (the on-delay has one, `Trg`), then `;`-separated fields. |
-| `Q1 = B7` | Drives an output, analog output, flag or open connector (`Q1`, `AQ1`, `M1`, `AM1`, `NQ1`, `NAQ1`, `X1`) from one source: a block, an input (`Q1 = I1`) or a constant (`Q1 = Hi`). Not inverted: `Q1 = !B7` is LG005, because [M] §4.2 (p. 142) and §4.4 (p. 156) allow inverting the inputs of functions only; put a `NOT` block between. |
+| `Q1 = B7` | Drives an output, analog output, flag or open connector (`Q1`, `AQ1`, `M1`, `AM1`, `NQ1`, `NAQ1`, `X1`) from one source: a block, an input (`Q1 = I1`) or a constant (`Q1 = Hi`). Not inverted: `Q1 = !B7` is LG005. The manual describes inverting function inputs ([M] §4.2, p. 142; §4.4, p. 156); this spec does not allow `Q1 = !B7`, so put a `NOT` block between. |
 
 Function names are in [functions.md](functions.md) (`AND`, `ON_DELAY`, `LATCHING_RELAY`, ...). Block
 numbers are the numbers Soft Comfort shows above each block; they need not be consecutive.
@@ -37,8 +37,13 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
 - Order in the file does not matter, and a block may name a block defined later. **A block output may not feed an upstream input in the same path** (no recursion):
   [M] §3.5 Rule 2, p. 79; [S] §3.4, p. 71; [H] §3.2.1.5, p. 194. For feedback, route the signal through a flag (`M1 = B3`, then read `M1`) or an output, as the worked example does.
   The validator reports blocks that feed each other or themselves as LG006 (a path that goes through a flag or an output is open, as [M] §3.5 allows).
-- A flag is read through its previous-cycle value ([M] §4.1, p. 140), so every flag a block reads needs a writing `=` line (LG003 otherwise). The device drives `M8` (start-up
-  flag) and the display flags `M25` to `M27` (`M28` to `M31` on 0BA8) itself; reading those needs no line.
+- A flag is read through its previous-cycle value ([M] §4.1, p. 140), so every flag a block reads needs a writing `=` line, or it reads constant 0 (LG003 otherwise). Only `M8` is driven by the
+  device: it is high in the first cycle and then low ([M] §4.1, p. 139; [H] p. 273), so reading it needs no line. `M25` to `M27` (`M28` to `M31` on 0BA8) are backlight and message
+  character-set flags that the **program** writes ([M] §4.1, pp. 139-140; [H] p. 273: use the outputs of function blocks "to activate the backlight flags"); with no line writing one,
+  a read of it is constant 0 and the validator reports it like any other flag.
+- **On 0BA7 and 0BA8 an unwritten `M` or `AM` is a warning, not an error**: the 0BA8 Modbus address space lists M and AM as R/W ([H] §2.8.1.20, p. 65, [communication.md](communication.md)), so an HMI, a Modbus
+  or an S7 partner may write the flag from outside. The message says "unless an HMI/Modbus/S7 partner writes it"; whether a 0BA7 partner or an S7 partner can write flags is **unverified** (no document in hand states it).
+  On 0BA6 (no Ethernet) it stays an error, and an unwritten `NQ` or `NAQ` is an error on every generation: only the program writes a network output.
 - A block output is used by writing its `B` number as an input elsewhere or as the source of an output line.
 - Fields after the inputs are free `key=value` words, except `ret=on` or `ret=off` (retentive, default `off`; `ret = on` and `ret=ON` are read too, a bare `ret` is LG005),
   which the memory check reads. Write times and thresholds as `T=5.00s`, `On=10`, and so on.
@@ -49,7 +54,7 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
 |---|---|---|
 | LG001 | error | More blocks, program bytes, retentive (REM) bytes or shift registers (one on 0BA6, four on 0BA7 and 0BA8, [H] §5.3.6.9, p. 412) than the generation allows, summed from the per-function costs in [functions.md](functions.md). One finding per resource, at the block that crosses it. A `UDF` block (size depends on its contents) is a warning and is left out of the sums. |
 | LG002 | error | An output or flag written by more than one `=` line (`Q1` and `Q01` are the same output). |
-| LG003 | error | A block that is not defined; a terminal or flag beyond what the generation or the configured base and modules provide; a flag (`M`, `AM`, `NQ`, `NAQ`) that is read and written by no `=` line; a module that cannot sit on that base (230 V and low-voltage digital modules are not interchangeable) or is not in that generation's module list; a base that is not a device of that generation; an open connector used as an input. |
+| LG003 | error, or warning | A block that is not defined; a terminal or flag beyond what the generation or the configured base and modules provide; a flag (`M`, `AM`, `NQ`, `NAQ`) that is read and written by no `=` line (a **warning** for `M` and `AM` on 0BA7 and 0BA8, see above); a module that cannot sit on that base (230 V and low-voltage digital modules are not interchangeable) or is not in that generation's module list; a base that is not a device of that generation; an open connector used as an input. |
 | LG004 | error, or warning | A function the generation does not have (for example `UDF` on 0BA6) or a name not in the table. A **warning** for `FLOAT_TO_INT` and `INT_TO_FLOAT` on 0BA8: they exist from LOGO! 8.FS4 only ([H] §5.6.1, p. 445), and the order number does not always show the FS number. |
 | LG005 | error | Syntax: missing or repeated header, unknown base or module, generation not covered, unreadable line or connection, bad `ret`, block number defined twice, writing to an input or a block, an inverted source on an output line, a duplicate `IO` terminal or name. |
 | LG006 | error | Blocks that feed each other or themselves through block outputs only (recursion, one finding per loop at its lowest block number). |

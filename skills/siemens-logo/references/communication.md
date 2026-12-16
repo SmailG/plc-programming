@@ -9,7 +9,7 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Ma
 - The 0BA6/0BA7 manual does not mention Modbus at all and lists S7 communication as new in 0BA7 ([M] preface, p. 4), so 0BA6 has neither.
 - To hand a signal to an S7-1200 or any other controller: a LOGO! relay output as a dry contact into the other controller's digital input (see
   [design-patterns.md](design-patterns.md), [outputs-and-safety.md](outputs-and-safety.md)), or replace the base with a 0BA7/0BA8 Ethernet device. Say which, and ask whether Ethernet is wanted.
-  A LOGO! 8 base also needs LOGO! 8 expansion modules: "LOGO! 8 device series are incompatible with any previous device series" ([S] preface, p. 8), and the current DM8 230R `6ED1055-1FB00-0BA2` works only with LOGO! 8
+  A LOGO! 8 base also needs LOGO! 8 expansion modules: "LOGO! 8 device series are incompatible with any previous device series" ([S] preface, p. 8), and the DM8 230R `6ED1055-1FB00-0BA2` listed in the 2023 Soft Comfort help works only with LOGO! 8
   ([S] §2.1.4, p. 37; [H] p. 443; the 0BA6 version is -0BA1, [M] App. E, p. 363). A replacement DM8 230R bought today may be the -0BA2: check the suffix.
 
 ## LOGO! 0BA7
@@ -26,7 +26,7 @@ Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Ma
 - **Modbus TCP, server and client, is new in LOGO! 8.FS4** and not in the original 0BA8 revisions ([S] preface, p. 6). Which of the 0BA8 order numbers is FS4 or later:
   [generations-and-hardware.md](generations-and-hardware.md). Check the device's FS number before promising Modbus.
 - **Web server** is built into every 0BA8 base module ([S] preface, p. 7, and chapter 5, p. 258).
-- **LOGO! 8.3 and later add cloud IoT connections** (AWS through MQTT; from 8.4 also Azure, Alibaba and a general MQTT broker connection) ([S] preface, p. 5, and chapter 6). The revision-by-revision detail is in [S] chapter 6: read it
+- **LOGO! 8.3 and later add cloud IoT connections** (AWS through MQTT, [S] preface, p. 5; from 8.4 also Azure, Alibaba and a general MQTT broker connection, [S] preface, p. 4; detail in chapter 6). The revision-by-revision detail is in [S] chapter 6: read it
   before promising a cloud link, and ask for the device's FS number.
 - Soft Comfort connection: Ethernet, IP address ([H] §2.8, p. 82).
 
