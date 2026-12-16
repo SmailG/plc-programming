@@ -46,7 +46,7 @@ class ValidSpecs(unittest.TestCase):
     def test_the_shipped_example_and_template_are_clean(self):
         for path in (EXAMPLE, EXAMPLE.with_name("circuit-spec-template.logospec")):
             with self.subTest(path.name):
-                self.assertEqual(codes(path.read_text(encoding="utf-8")), [])
+                self.assertEqual([f.code for f in _check_logo(path.read_text(encoding="utf-8"))], [])  # unfiltered: LG008 counts here
 
     def test_a_block_may_name_a_block_defined_later(self):
         self.assertEqual(codes(HEADER + "B1 AND I1 B2\nB2 NOT I2\nQ1 = B1\n"), [])

@@ -40,8 +40,7 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
         spec.out.append(error("LG005", f"unknown base module {spec.base!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
     supply = base[2] if base else None  # unknown: the 230 V / low-voltage rule cannot apply
     if base and spec.gen not in base[0]:
-        spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})",
-                              spec.header.get("BASE")))
+        spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})", spec.header.get("BASE")))
     totals = {"I": 8, "Q": 4, "AI": base[1], "AQ": 0} if base else None
     _module_rules(spec, supply, totals, avail, base[1] if base else 0)
     return avail if totals is None else {kind: min(n, totals.get(kind, n)) for kind, n in avail.items()}
@@ -72,7 +71,9 @@ def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None,
             have = totals[kind] - (optional_ai if kind == "AI" else 0)
             if have > avail[kind] and kind not in over:
                 over.add(kind)
-                spec.out.append(error("LG003", f"module {name} takes the {label} to {have}, over the {avail[kind]} of LOGO! {spec.gen}", no))
+                # Modules have as many outputs as inputs, so I21 to I24 need more than 16 Q: the table does not say that is invalid.
+                make = warning if kind == "Q" else error
+                spec.out.append(make("LG003", f"module {name} takes the {label} to {have}, over the {avail[kind]} of LOGO! {spec.gen}", no))
 
 
 def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
@@ -144,6 +145,7 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
             _check_ref(token, spec, avail, no)
             reads.append((no, token))
     for no, target, source in spec.assigns:
+        reads.append((no, source))  # a read even when the line is rejected below: no LG008 cascade for its source
         kind = re.match(r"[A-Za-z]+", target).group(0)
         if kind not in WRITABLE:
             spec.out.append(error("LG005", f"{target} cannot be written; only {', '.join(sorted(WRITABLE))} take a source", no))
@@ -153,7 +155,6 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
             spec.out.append(error("LG005", f"{target} = {source}: only function inputs can be inverted; put a NOT block in between", no))
         else:
             _check_ref(source, spec, avail, no)
-            reads.append((no, source))
         key = _key(target)
         if key in written:
             spec.out.append(error("LG002", f"{target} is written by line {written[key]} and again here; one source per output or flag", no))
@@ -171,8 +172,7 @@ def _time_rule(spec: Spec, avail: dict[str, int] | None, no: int, number: int, n
     if value is not None and TIME_VALUE.fullmatch(value):
         return
     if value is not None and re.fullmatch(r"B\d{1,4}", value, re.I | re.A):
-        _check_ref(value, spec, avail, no)
-        return
+        return _check_ref(value, spec, avail, no)
     spec.out.append(error("LG007", f"B{number}: {name.upper()}={(value or '')[:30]!r} is not a time: write a number and a unit "
                                    "such as T=5.00s (s, m or h), or another block, T=B3", no))
 
@@ -183,8 +183,8 @@ def _parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         allowed = PARAM_ALLOWED.get(func, GLOBAL_ALLOWED)
         given: set[str] = set()
         for name, value in spec.params[number]:
-            if name == "ret" and value is None:
-                continue  # a bare `ret` is LG005 of its own
+            if name == "ret" and value is None:  # a bare `ret` is LG005 of its own
+                continue
             if name in given:
                 spec.out.append(error("LG007", f"B{number}: {name[:30]!r} is given twice; one value per parameter", no))
                 continue

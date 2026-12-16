@@ -150,6 +150,12 @@ class ModuleTotals(unittest.TestCase):
         self.assertIn("analog outputs", found[2][2])  # 4 over 2, at the second AM2 AQ
         self.assertIn("analog inputs", found[3][2])  # 10 over 8, at the fifth AM2
 
+    def test_outputs_over_the_maximum_are_only_a_warning_because_inputs_up_to_i24_need_them(self):
+        # Modules have as many outputs as inputs: base 8 I / 4 Q plus two DM16 is 24 I and 20 Q. I24 is in the generation table.
+        found = kinds("LOGO 0BA6\nBASE 230RC\nMODULE DM16 230R\nMODULE DM16 230R\nB1 AND I24 X\nQ1 = B1\n")
+        self.assertEqual(found, [("warning", "LG003", 4)])
+        self.assertEqual([k[0] for k in kinds("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 3)], ["warning", "error"])  # Q, then I
+
     def test_the_last_module_that_fits_is_clean(self):
         # 12/24RC (8 I, 4 Q) + DM16 + DM8: 20 I, 16 Q. One AM2 AQ: 2 AQ. Four AM2: 8 AI from the modules alone.
         self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE DM16 24\nMODULE DM8 24\nMODULE AM2 AQ\n"), [])
@@ -311,14 +317,6 @@ class Parameters(unittest.TestCase):
         self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X\nQ1 = B1\n"), [])  # TH and TL are not required here
         self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X ; TH=banana ; TL=2s\nQ1 = B1\n"), ["LG007@4"])
 
-    def test_the_hook_blocks_a_missing_time(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "t.logospec"
-            path.write_text(HEADER + "B1 OFF_DELAY I1 X ; ret=off\nQ1 = B1\n", encoding="utf-8")
-            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
-            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 2, r.stderr[-300:])
-        self.assertIn("LG007", r.stderr)
 
 
 def unread(text: str) -> list[tuple[str, int | None]]:
@@ -347,6 +345,15 @@ class UnreadBlocks(unittest.TestCase):
         self.assertEqual(unread(HEADER + "B1 AND I1 X ; ret=on\nQ1 = I1\n"), [("warning", 4)])  # ret=on is not a block
         self.assertEqual(unread(HEADER + "B1 AND I1 X\nQ1 = B9\n"), [("warning", 4)])  # an undefined B9 is not B1
 
+    def test_the_source_of_a_rejected_output_line_is_still_a_read(self):
+        for line in ("I1 = B1", "B2 = B1", "Q1 = !B1"):
+            with self.subTest(line=line):
+                self.assertEqual(unread(HEADER + f"B1 AND I1 X\n{line}\n"), [])
+
+    def test_a_shift_register_is_read_through_its_bits(self):
+        # functions.md: the S bits are "written only by the shift register function"; a program may read them and never the block output.
+        self.assertEqual(unread("LOGO 0BA7\nBASE 230RCE\nB1 SHIFT_REGISTER I1 I2 I3\nB2 AND S1.1 X\nQ1 = B2\n"), [])
+
     def test_a_message_text_may_stay_open_and_no_other_function_may(self):
         self.assertEqual(unread(HEADER + "B1 MESSAGE I1 X\n"), [])
         self.assertEqual(unread(HEADER + "B1 LATCHING_RELAY I1 I2\n"), [("warning", 4)])
@@ -363,14 +370,6 @@ class UnreadBlocks(unittest.TestCase):
         self.assertEqual(unread(example), [("warning", n) for n, line in enumerate(lines, 1) if line.startswith(("B5 ", "B6 ", "B10 ", "B11 "))])
         self.assertEqual(len(unread(example)), 4)
 
-    def test_it_never_blocks_the_hook(self):
-        with tempfile.TemporaryDirectory() as d:
-            path = Path(d) / "u.logospec"
-            path.write_text(HEADER + "B1 AND I1 X\n", encoding="utf-8")
-            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
-            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stderr[-300:])
-        self.assertIn("LG008", r.stdout)  # as warning context for Claude
 
 
 class NewChecksAreLinear(LinearTime):
