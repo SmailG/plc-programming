@@ -12,7 +12,8 @@ and an example in skills/siemens-logo/references/circuit-spec-format.md):
 
 Rules: LG001 resource limit (blocks, program bytes, retentive bytes, shift registers), LG002 an output or
 flag written twice, LG003 a connection to a block or terminal that is not defined or not on this hardware
-(or a module that cannot sit on this base), a flag that is read and never written, LG004 a function the
+(or a module that cannot sit on this base), a flag that is read and never written (only a warning for M and AM on 0BA7 and 0BA8, where
+a network partner may write them), LG004 a function the
 generation lacks (a warning for the LOGO! 8.FS4 functions), LG005 syntax, LG006 blocks that feed each
 other (recursion). Soft Comfort's Tools -> Determine LOGO! stays the authority on memory.
 """
@@ -23,7 +24,8 @@ import re
 
 from .findings import Finding, error, warning
 from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
-                        MAX_REM, MODULES, NEEDS_WRITER, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS, WRITABLE)
+                        MAX_REM, MODULES, NEEDS_WRITER, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
+                        WRITABLE)
 from .logo_graph import feedback_groups, unwritten_reads
 from .logo_parse import PLAIN_KEY, REF, Spec, key as _key, parse as _parse
 
@@ -151,7 +153,11 @@ def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str])
         if m and m.group(1) in NEEDS_WRITER and 1 <= int(m.group(2)) <= top.get(m.group(1), 10**4):
             keys.append((no, m.group(0)))
     for no, key in unwritten_reads(sorted(keys, key=lambda read: read[0]), written, SYSTEM_FLAGS):
-        spec.out.append(error("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it would read constant 0", no))
+        if spec.gen in NETWORKED and re.match(r"[A-Z]+", key).group(0) in PARTNER_WRITABLE:
+            spec.out.append(warning("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it reads constant 0 "
+                                             "unless an HMI/Modbus/S7 partner writes it", no))
+        else:
+            spec.out.append(error("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it would read constant 0", no))
 
 
 def _recursion_rule(spec: Spec) -> None:

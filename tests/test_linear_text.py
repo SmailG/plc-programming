@@ -313,6 +313,14 @@ class LogoSpecCheck(LinearTime):
             with self.subTest(name):
                 self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + line(n) + "\n": check_logo(text)), 10_000, 40_000)
 
+    def test_a_long_run_of_glued_equals_signs_in_a_field_is_joined_once(self):
+        # `a= a= a=` glues each word onto the one before; appending to the last token each time copied it again every time.
+        for name, unit in (("key", "a= "), ("ret", "ret= ")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, unit=unit: (lambda text=self.HEAD + "B1 AND I1 X ; " + unit * n + "\n": check_logo(text)),
+                                   50_000, 200_000)
+        self.assertEqual([f.code for f in check_logo(self.HEAD + "B1 AND I1 X ; ret= on ; a= b\n")], [])  # glued words still read
+
     def test_check_time_grows_linearly_with_assign_module_and_io_lines(self):
         # One writer map, one IO map and one module list: a repeated target, terminal or module is a lookup, not a rescan.
         for name, line in (("assign", lambda i: f"Q{i} = B1"), ("module", lambda i: "MODULE DM8 230R"), ("io", lambda i: f"IO I{i} NAME{i}"),

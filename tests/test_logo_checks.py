@@ -1,5 +1,6 @@
-"""LOGO! circuit spec checker, part two (test_logo.py has the first rules): syntax edge cases, LG006 recursion, flags nobody writes,
-the memory limits at their exact byte. Each rule has a catch and a valid control (the function table is pinned in test_logo_table.py)."""
+"""LOGO! circuit spec checker, part two (test_logo.py has the first rules): syntax edge cases, LG006 recursion,
+the memory limits at their exact byte (flags nobody writes: test_logo_flags.py).
+Each rule has a catch and a valid control (the tables are pinned in test_logo_table.py)."""
 
 from __future__ import annotations
 
@@ -17,7 +18,6 @@ from plccheck.logo import check_logo  # noqa: E402
 from plccheck.logo_data import FUNCTIONS  # noqa: E402
 
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
-EXAMPLE = HERE.parent / "skills" / "siemens-logo" / "assets" / "two-speed-motor.logospec"
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 RELAYS = "".join(f"B{n} EDGE_WIPING_RELAY X X ; ret = on\n" for n in range(1, 64))  # 4 REM bytes each: 63 are over 250
 
@@ -67,7 +67,8 @@ class NeverRaises(unittest.TestCase):
 
     LINES = ("B1 AND BB3 X", "B1 AND BTN1 X", "B1 AND M1.2 X", "B1 AND !!B1 X", "B1 AND ; ; ;", "B1", "B1 =", "B AND I1", "B0 AND I1 X",
              "B1 AND I1 ; ret=", "IO X1 A", "IO =", "Q1 = X", "Q1 =", "= B1", "Q1 = B1 B2", "Q99999 = B1", "X0 = B1", "S.1 = B1",
-             "LOGO", "BASE", "MODULE", "IO", "=", ";", "#", "\x00", "\u2028")
+             "LOGO", "BASE", "MODULE", "IO", "=", ";", "#", "\x00", "\u2028",
+             "B1 AND I X", "B1 AND AI X", "B1 AND B X", "B1 AND S X", "B1 AND !I X", "B1 AND ret=on", "B1 AND I1 X ; RET")
 
     def test_no_line_raises_with_or_without_a_header(self):
         for head in ("", "LOGO 0BA6\n", HEADER, "BASE 230RC\n"):
@@ -79,6 +80,10 @@ class NeverRaises(unittest.TestCase):
         for token in ("BB3", "BTN1", "BX7", "MM1", "NQX1"):
             with self.subTest(token=token):
                 self.assertEqual(codes(HEADER + f"B1 AND {token} X\n"), ["LG003@4"])
+        for token in ("I", "AI", "B", "S", "!I", "M", "NQ"):  # a kind with no number is no connector (only Hi, Lo and X stand alone)
+            with self.subTest(bare=token):
+                self.assertEqual(codes(HEADER + f"B1 AND {token} X\n"), ["LG003@4"])
+        self.assertEqual(codes(HEADER + "B1 AND Hi Lo\nB2 AND X I1\n"), [])  # control: the bare constants and X are fine
         for token in ("M1.2", "AM1.2", "NQ1.2"):  # a dotted number is no flag, so no "never written" and no crash
             with self.subTest(token=token):
                 self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nB1 AND " + token + " X\n"), ["LG003@3"])
@@ -96,6 +101,9 @@ class RetentiveField(unittest.TestCase):
 
     def test_a_bare_ret_word_is_a_syntax_error(self):
         self.assertEqual(codes(HEADER + "B1 AND I1 X ; ret on\n"), ["LG005@4"])
+        for bare in ("RET", "Ret", "ret"):  # any case, alone in the field
+            with self.subTest(bare=bare):
+                self.assertEqual(codes(HEADER + f"B1 AND I1 X ; {bare}\n"), ["LG005@4"])
         self.assertEqual(codes(HEADER + "B1 AND I1 X ; T = 5s ; ret = on\n"), [])  # control
 
 
@@ -122,6 +130,11 @@ class HeaderAndLines(unittest.TestCase):
         text = "LOGO 0BA6\nBASE 230RC\n" + numbered(("AND", 200)) + "B1 AND I1 X\n"
         self.assertEqual(codes(text), ["LG005@203"])  # no LG001 for a 201st block
 
+    def test_ret_in_the_input_field_is_an_unreadable_connection_not_a_retentive_setting(self):
+        # Before the first `;` the words are inputs: `ret=on` there is no connection and must not count REM bytes.
+        self.assertEqual(codes(HEADER + "B1 AND I1 ret=on\n"), ["LG005@4"])
+        self.assertEqual(codes(HEADER + RELAYS.replace(" X X ; ret = on", " X ret=on")), ["LG005@%d" % n for n in range(4, 67)])
+
     def test_a_missing_or_unknown_base_still_checks_the_generation_limit(self):
         self.assertEqual(codes("LOGO 0BA6\nB1 AND I25 X\n"), ["LG005@None", "LG003@2"])
         self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nB1 AND I25 X\n"), ["LG005@2", "LG003@3"])
@@ -140,6 +153,15 @@ class HeaderAndLines(unittest.TestCase):
         self.assertEqual(codes(HEADER + "IO I1 A\nIO I2 a\n"), ["LG005@5"])
         self.assertEqual(codes(HEADER + "IO I1 A\nIO I2 B\nIO Q1\nIO Q2\n"), [])  # control
 
+    def test_an_io_name_is_the_whole_text_after_the_terminal(self):
+        # Two buttons that share their first word are two names; only the same full text, in any case or spacing, repeats.
+        self.assertEqual(codes(HEADER + "IO I1 PB start\nIO I2 PB stop\n"), [])
+        self.assertEqual(codes(HEADER + "IO I1 PB start now\nIO I2 PB stop now\n"), [])  # not only the first or the last word
+        self.assertEqual(codes(HEADER + "IO I1 PB start\nIO I2 pb   START  # again\n"), ["LG005@5"])
+        self.assertEqual(codes(HEADER + "IO I1 PB start\nIO I2 PB\n"), [])
+        self.assertEqual(codes(HEADER + "IO I1 PB\nIO I2 PB\n"), ["LG005@5"])
+        self.assertEqual(codes(HEADER + "IO I1 A B\nIO I2 AB\n"), [])  # the words stay apart: "A B" is not "AB"
+
     def test_an_output_line_takes_a_connection_but_no_inversion_and_a_block_is_no_target(self):
         self.assertEqual(codes(HEADER + "B1 AND I1 X\nQ1 = !B1\n"), ["LG005@5"])
         self.assertEqual(codes(HEADER + "B1 AND I1 X\nB2 = B1\n"), ["LG005@5"])  # not "unknown function ="
@@ -157,6 +179,12 @@ class Connectors(unittest.TestCase):
     def test_an_open_connector_is_not_an_input_but_a_bare_x_is(self):
         self.assertEqual(codes(HEADER + "B1 AND I1 X1\n"), ["LG003@4"])
         self.assertEqual(codes(HEADER + "B1 AND I1 X\n"), [])
+
+    def test_a_written_open_connector_read_back_is_one_finding_in_or_out_of_range(self):
+        # X7 is written and X99 is not on the hardware, but both are open connectors, which no input can take: one LG003 each.
+        text = HEADER + "B1 AND I1 X\nX7 = B1\nB2 AND X7 X\nB3 AND X99 X\nQ1 = X7\n"
+        self.assertEqual(codes(text), ["LG003@6", "LG003@7", "LG003@8"])
+        self.assertEqual(codes(HEADER + "B1 AND I1 X\nX7 = B1\nB2 AND I1 X\n"), [])  # control: written, never read
 
     def test_shift_register_bits_and_function_keys_follow_the_generation(self):
         for gen, base, ok, bad in (("0BA6", "230RC", ("S1", "S8", "F1", "F4"), ("S9", "S0", "S1.1", "F5", "F0")),
@@ -196,39 +224,6 @@ class ModuleLists(unittest.TestCase):
         found = check_logo("LOGO 0BA8\nBASE 230RCE\nB1 FLOAT_TO_INT X\nB2 INT_TO_FLOAT X\nB3 AND X X\n")
         self.assertEqual([(f.severity, f.code, f.line) for f in found], [("warning", "LG004", 3), ("warning", "LG004", 4)])
         self.assertIn("FS", found[0].message)
-
-
-class Lg003UnwrittenFlags(unittest.TestCase):
-    def test_the_example_without_one_flag_writer_fails(self):
-        text = EXAMPLE.read_text(encoding="utf-8")
-        self.assertEqual(codes(text), [])  # control
-        mutated = text.replace("M1 = B3", "# M1 = B3", 1)
-        self.assertNotEqual(mutated, text)
-        found = check_logo(mutated)
-        self.assertEqual([f.code for f in found], ["LG003"])
-        self.assertIn("M1", found[0].message)
-
-    def test_every_flag_kind_that_needs_a_writer(self):
-        head = "LOGO 0BA7\nBASE 230RCE\nB1 AND I1 X\n"
-        for token in ("M1", "AM1", "NQ1", "NAQ1", "!M1", "M01"):
-            with self.subTest(token=token):
-                self.assertEqual(codes(head + f"B2 AND {token} X\n"), ["LG003@4"])
-                self.assertEqual(codes(head + f"B2 AND {token} X\n{token.lstrip('!')} = B1\n"), [])  # control: written
-
-    def test_inputs_outputs_and_the_device_driven_flags_need_no_writer(self):
-        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nB1 AND NI1 NAI1\nB2 AND Q1 Hi\n"), [])
-        for gen, base, flags in (("0BA6", "230RC", "M8 M25 M26 M27"), ("0BA7", "230RCE", "M8 M25 M26 M27"),
-                                 ("0BA8", "230RCE", "M8 M25 M26 M27 M28 M29 M30 M31")):
-            for flag in flags.split():
-                with self.subTest(gen=gen, flag=flag):
-                    self.assertEqual(codes(f"LOGO {gen}\nBASE {base}\nB1 AND {flag} X\n"), [])
-        self.assertEqual(codes("LOGO 0BA8\nBASE 230RCE\nB1 AND M32 X\n"), ["LG003@3"])  # control: not a system flag
-        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nB1 AND M28 X\n"), ["LG003@3"])  # out of range: one finding
-        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nB1 AND M0 X\n"), ["LG003@3"])  # M0 is no flag: one finding
-
-    def test_a_flag_is_reported_once_at_its_first_read_also_when_read_by_an_output_line(self):
-        text = "LOGO 0BA7\nBASE 230RCE\nQ1 = M5\nB1 AND M5 X\nB2 AND !M5 X\n"
-        self.assertEqual(codes(text), ["LG003@3"])
 
 
 class Lg006Recursion(unittest.TestCase):
@@ -277,6 +272,18 @@ class MemoryLimitsAtTheByte(unittest.TestCase):
         found = check_logo(head + fits + "B217 AND X\n")
         self.assertEqual([(f.code, f.line) for f in found], [("LG001", 219)])
         self.assertIn("8512", found[0].message)
+
+    def test_the_limit_plus_four_bytes_is_over_on_0ba7_and_0ba8(self):
+        # One over each limit by the smallest step (4 bytes), made from mixed costs so a wrong per-function cost shows.
+        for gen, parts, total, shown in (("0BA8", (("AI_RAMP", 211), ("AND", 4), ("OFF_DELAY", 1)), 8504, "8504"),
+                                         ("0BA7", (("AI_RAMP", 199), ("AND", 3), ("NOT", 1)), 8004, "8004")):
+            with self.subTest(gen=gen):
+                self.assertEqual(sum(FUNCTIONS[f][gen][0] * c for f, c in parts), total)
+                head = f"LOGO {gen}\nBASE 230RCE\n"
+                found = check_logo(head + numbered(*parts))
+                self.assertEqual([(f.code, f.line) for f in found], [("LG001", sum(c for _, c in parts) + 2)])
+                self.assertIn(shown, found[0].message)
+                self.assertEqual(codes(head + numbered(*parts[:-1])), [])  # control: without the last block it fits
 
     def test_a_pi_controller_is_retentive_whatever_ret_says(self):
         head = "LOGO 0BA8\nBASE 230RCE\n"

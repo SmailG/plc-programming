@@ -25,7 +25,7 @@ class Spec:
         self.gen: str | None = None
         self.base: str | None = None
         self.modules: list[tuple[int, str]] = []
-        self.ios: list[tuple[int, str, str | None]] = []  # line, terminal, name
+        self.ios: list[tuple[int, str, str | None]] = []  # line, terminal, name (all the text after the terminal)
         self.blocks: list[tuple[int, int, str, list[str], bool]] = []  # line, number, function, inputs, retentive
         self.numbers: dict[int, int] = {}  # block number -> line of its definition
         self.assigns: list[tuple[int, str, str]] = []  # line, target, source
@@ -72,7 +72,7 @@ def parse(text: str) -> Spec:
 
 def _io(spec: Spec, tokens: list[str], no: int) -> None:
     if tokens:
-        spec.ios.append((no, tokens[0], tokens[1] if len(tokens) > 1 else None))
+        spec.ios.append((no, tokens[0], " ".join(tokens[1:]) or None))
     else:
         spec.out.append(error("LG005", "IO line needs a terminal, for example 'IO I1 S_FAST'", no))
 
@@ -92,14 +92,17 @@ def _header(spec: Spec, key: str, value: str, no: int) -> None:
 
 
 def _field_tokens(text: str) -> list[str]:
-    """Split on blanks and glue `ret = on` and `T =5s` back to `ret=on` and `T=5s` (token walk: a regex retries per blank)."""
-    tokens: list[str] = []
-    for token in text.split():
-        if tokens and (token.startswith("=") or tokens[-1].endswith("=")):
-            tokens[-1] += token
+    """Split on blanks and glue `ret = on` and `T =5s` back to `ret=on` and `T=5s` (token walk: a regex retries per blank).
+
+    Each token is a list of pieces joined once at the end: appending to the last string copies it again for every `a= a= a=` word.
+    """
+    tokens: list[list[str]] = []
+    for word in text.split():
+        if tokens and (word.startswith("=") or tokens[-1][-1].endswith("=")):
+            tokens[-1].append(word)
         else:
-            tokens.append(token)
-    return tokens
+            tokens.append([word])
+    return ["".join(pieces) for pieces in tokens]
 
 
 def _block(spec: Spec, m: re.Match, no: int) -> None:

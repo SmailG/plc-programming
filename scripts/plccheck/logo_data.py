@@ -36,13 +36,18 @@ LIMITS = {
 # ([H] section 5.3.6.9, p. 412).
 SHIFT_BITS = 8
 SHIFT_REGISTERS = {"0BA6": 1, "0BA7": 4, "0BA8": 4}
-# Flags that the device itself drives or that control the display, so reading one needs no `=` line: M8 start-up (initialization) flag,
-# M25 and M26 backlight, M27 message character set ([M] section 4.1, pp. 139-140, and [S] section 1.2, p. 18), M28 to M31 the
-# further 0BA8 backlight colours ([S] section 1.2, p. 18). One set for all generations: M28 to M31 do not exist on 0BA6 and 0BA7,
-# where reading one is an LG003 of its own.
-SYSTEM_FLAGS = {"M8", "M25", "M26", "M27", "M28", "M29", "M30", "M31"}
+# The one flag the device drives itself, so reading it needs no `=` line: M8, which is high in the first cycle only ([M] section 4.1,
+# p. 139; [H] p. 273; [S] section 4.1, "Startup flag M8"). M25 to M27 (backlight, character set) and M28 to M31 (the further 0BA8
+# backlight colours) are flags that the circuit program writes ([M] section 4.1, pp. 139-140; [H] p. 273: "use the outputs of timers,
+# message texts, or other function blocks to activate the backlight flags"), so a read of one that no line writes is constant 0.
+SYSTEM_FLAGS = {"M8"}
 # Connectors that only a `=` line can write; reading one that no line writes reads constant 0.
 NEEDS_WRITER = {"M", "AM", "NQ", "NAQ"}
+# Except that on a networked generation a partner can write M and AM: the Modbus address space of 0BA8 lists both as R/W ([H] section
+# 2.8.1.20, p. 65). No document in hand says so for S7 access or for 0BA7, so those are unverified: the read is then a warning, not an
+# error. 0BA6 has no Ethernet, and NQ and NAQ are written by the circuit program only: those stay errors.
+PARTNER_WRITABLE = {"M", "AM"}
+NETWORKED = {"0BA7", "0BA8"}
 WRITABLE = {"Q", "AQ", "M", "AM", "NQ", "NAQ", "X"}  # X: an open connector takes the output of an otherwise unused block ([H] p. 272)
 CONSTANTS = {"HI", "LO", "X"}
 # Functions of LOGO! 8.FS4 and later only ([H] function matrix, section 5.6.1, p. 445, and sections 5.3.6.12 and 5.3.6.13): a program
