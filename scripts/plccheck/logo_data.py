@@ -180,3 +180,8 @@ REQUIRED_TIMES = {**{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_
                   "ONOFF_DELAY": ("TH", "TL")}
 # A time as functions.md writes it (`T=5.00s`): number, then s, m or h; `ms` and `05:30m` are accepted too (unit set unverified).
 TIME_VALUE = re.compile(r"\d{1,5}(?:[.:]\d{1,4})?(?:ms|s|m|h)", re.I | re.A)
+
+# Functions whose output may stay unread (LG008): a message text shows its text on the display and the manual's own example for an
+# open connector is its output (`X1 = B7`, [H] section 5.1.1.7, p. 272; functions.md, Constants, connectors and special flags). No other
+# function in functions.md is described as having no usable output.
+OUTPUT_MAY_STAY_OPEN = {"MESSAGE"}

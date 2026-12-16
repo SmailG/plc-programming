@@ -24,7 +24,7 @@ import re
 
 from .findings import Finding, error, warning
 from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
-                        MAX_REM, MODULE_KINDS, MODULES, GLOBAL_ALLOWED, GLOBAL_PARAMS, NEEDS_WRITER, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_VALUE, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
+                        MAX_REM, MODULE_KINDS, MODULES, GLOBAL_ALLOWED, GLOBAL_PARAMS, NEEDS_WRITER, OUTPUT_MAY_STAY_OPEN, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_VALUE, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
                         WRITABLE)
 from .logo_graph import feedback_groups, unwritten_reads
 from .logo_parse import PLAIN_KEY, REF, Spec, key as _key, parse as _parse
@@ -163,6 +163,7 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
                                              "competes with the device in that cycle", no))
         written.setdefault(key, no)
     _unwritten_rule(spec, reads, set(written))
+    _unread_rule(spec, reads)
     _recursion_rule(spec)
 
 
@@ -217,6 +218,17 @@ def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str])
                                              "unless an HMI/Modbus/S7 partner writes it", no))
         else:
             spec.out.append(error("LG003", f"{key} is read but no line writes it (add '{key} = B<n>'); it would read constant 0", no))
+
+
+def _unread_rule(spec: Spec, reads: list[tuple[int, str]]) -> None:
+    """LG008: a block whose output nothing reads (no block input, no `=` source, no `key=B<n>` value). IO lines are no read."""
+    read = {int(m.group(2)) for _, token in reads if (m := PLAIN_KEY.fullmatch(_key(token) or "")) and m.group(1) == "B"}
+    for params in spec.params.values():
+        read.update(int(value[1:]) for _, value in params if value and re.fullmatch(r"B\d{1,4}", value, re.I | re.A))
+    for no, number, func, _, _ in spec.blocks:
+        if number not in read and func not in OUTPUT_MAY_STAY_OPEN:
+            spec.out.append(warning("LG008", f"B{number} {func}: nothing reads its output: wire it to a block input or an output line, "
+                                             f"or park it on an open connector (X1 = B{number}) if it is meant to stay open", no))
 
 
 def _recursion_rule(spec: Spec) -> None:

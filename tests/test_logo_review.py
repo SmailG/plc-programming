@@ -15,11 +15,16 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo import check_logo, logo_summary  # noqa: E402
+from plccheck.logo import check_logo as raw_check_logo, logo_summary  # noqa: E402
 from plccheck.logo_data import PARAM_KEYS, TIME_KEYS  # noqa: E402
 
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
+
+
+def check_logo(text: str) -> list:
+    """The findings without LG008 (a block nothing reads): most fixtures here are one line for another rule; UnreadBlocks uses raw_check_logo."""
+    return [f for f in raw_check_logo(text) if f.code != "LG008"]
 
 
 def codes(text: str) -> list[str]:
@@ -308,6 +313,58 @@ class Parameters(unittest.TestCase):
             r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
         self.assertEqual(r.returncode, 2, r.stderr[-300:])
         self.assertIn("LG007", r.stderr)
+
+
+def unread(text: str) -> list[tuple[str, int | None]]:
+    return [(f.severity, f.line) for f in raw_check_logo(text) if f.code == "LG008"]
+
+
+class UnreadBlocks(unittest.TestCase):
+    """LG008, a warning: a block whose output no block input, `=` line or `key=B<n>` value reads."""
+
+    def test_a_block_nothing_reads_is_a_warning_at_its_line(self):
+        found = [f for f in raw_check_logo(HEADER + "B1 AND I1 X\nB2 OR I2 X\nQ1 = B2\n") if f.code == "LG008"]
+        self.assertEqual([(f.severity, f.line) for f in found], [("warning", 4)])
+        self.assertIn("B1 AND", found[0].message)
+        self.assertIn("X1 = B1", found[0].message)
+
+    def test_every_way_of_reading_a_block_counts(self):
+        for reader in ("B2 AND B1 X\nQ1 = B2", "B2 AND !B1 X\nQ1 = B2", "Q1 = B1", "M1 = B1", "X1 = B1", "AQ1 = B1",
+                       "B2 ON_DELAY I1 ; T=B1\nQ1 = B2", "B2 UPDOWN_COUNTER I1 I2 ; On=B1\nQ1 = B2", "B2 AND b1 X\nQ1 = B2", "B2 AND B01 X\nQ1 = B2"):
+            with self.subTest(reader=reader):
+                text = "LOGO 0BA6\nBASE 12/24RC\nMODULE AM2 AQ\nB1 AND I1 X\n" + reader + "\n"
+                self.assertEqual(unread(text), [])
+
+    def test_things_that_are_not_a_read_do_not_count(self):
+        self.assertEqual(unread(HEADER + "IO B1 TEXT\nB1 AND I1 X\n"), [("warning", 5)])  # an IO line names, it does not read
+        self.assertEqual(unread(HEADER + "B1 AND I1 X\nB2 AND I1 X\nQ1 = B2\n"), [("warning", 4)])  # another block's output is no read of B1
+        self.assertEqual(unread(HEADER + "B1 AND I1 X ; ret=on\nQ1 = I1\n"), [("warning", 4)])  # ret=on is not a block
+        self.assertEqual(unread(HEADER + "B1 AND I1 X\nQ1 = B9\n"), [("warning", 4)])  # an undefined B9 is not B1
+
+    def test_a_message_text_may_stay_open_and_no_other_function_may(self):
+        self.assertEqual(unread(HEADER + "B1 MESSAGE I1 X\n"), [])
+        self.assertEqual(unread(HEADER + "B1 LATCHING_RELAY I1 I2\n"), [("warning", 4)])
+
+    def test_a_block_that_only_feeds_itself_is_read_and_left_to_lg006(self):
+        self.assertEqual(unread(HEADER + "B1 AND I1 B1\n"), [])
+
+    def test_the_removed_hold_offs_leave_four_unread_timers_and_the_example_stays_clean(self):
+        example = (HERE.parent / "skills" / "siemens-logo" / "assets" / "two-speed-motor.logospec").read_text(encoding="utf-8")
+        self.assertEqual(unread(example), [])  # control
+        for hold_off in ("!B6", "!B5", "!B11", "!B10"):  # 04_interlock_removed: the four inputs that read the hold-off timers
+            example = example.replace(" " + hold_off, "", 1)
+        lines = example.splitlines()
+        self.assertEqual(unread(example), [("warning", n) for n, line in enumerate(lines, 1) if line.startswith(("B5 ", "B6 ", "B10 ", "B11 "))])
+        self.assertEqual(len(unread(example)), 4)
+
+    def test_it_never_blocks_the_hook(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "u.logospec"
+            path.write_text(HEADER + "B1 AND I1 X\n", encoding="utf-8")
+            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
+            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr[-300:])
+        self.assertIn("LG008", r.stdout)  # as warning context for Claude
 
 
 if __name__ == "__main__":

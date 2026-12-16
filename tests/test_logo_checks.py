@@ -14,12 +14,18 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo import check_logo  # noqa: E402
+from plccheck.logo import check_logo as _check_logo  # noqa: E402
 from plccheck.logo_data import FUNCTIONS  # noqa: E402
 
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
 RELAYS = "".join(f"B{n} EDGE_WIPING_RELAY X X ; ret = on\n" for n in range(1, 64))  # 4 REM bytes each: 63 are over 250
+
+
+def check_logo(text: str) -> list:
+    """The findings without LG008 (a block nothing reads): these specs are one-line fixtures for the other rules, and LG008 has its
+    own exact tests in test_logo_review.py."""
+    return [f for f in _check_logo(text) if f.code != "LG008"]
 
 
 def codes(text: str) -> list[str]:
