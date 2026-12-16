@@ -253,6 +253,10 @@ class Parameters(unittest.TestCase):
         self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; On=3 ; gain=1\nQ1 = B1\n"), [])
         self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; foo=3\nQ1 = B1\n"), ["LG007@4"])
 
+    def test_an_unknown_function_gets_its_own_finding_and_no_parameter_noise(self):
+        self.assertEqual(codes(HEADER + "B1 FLIPFLOP I1 ; foo=1 ; foo=2\nQ1 = B1\n"), ["LG004@4"])
+        self.assertEqual(codes(HEADER + "B1 \x1b[2J\x1b]0;pwned\x07 I1\nQ1 = B1\n"), ["LG004@4"])  # 51_ansi: one finding, not three
+
     def test_a_function_with_no_parameters_takes_only_ret(self):
         self.assertEqual(codes(HEADER + "B1 AND I1 X ; T=5s\nQ1 = B1\n"), ["LG007@4"])
         self.assertEqual(codes(HEADER + "B1 AND I1 X ; ret=off\nQ1 = B1\n"), [])

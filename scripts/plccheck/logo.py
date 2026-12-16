@@ -179,7 +179,7 @@ def _time_rule(spec: Spec, avail: dict[str, int] | None, no: int, number: int, n
 
 def _parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     """LG007: the `;` fields of each block: a key twice, a key the function does not take, a time that is missing or unreadable."""
-    for no, number, func, _, _ in spec.blocks:
+    for no, number, func, _, _ in (b for b in spec.blocks if b[2] in FUNCTIONS):  # an unknown function is LG004 of its own
         allowed = PARAM_ALLOWED.get(func, GLOBAL_ALLOWED)
         given: set[str] = set()
         for name, value in spec.params[number]:
