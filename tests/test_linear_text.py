@@ -1,5 +1,5 @@
 """A crafted text file must not make a checker spin: TwinCAT comments, L5K and SIMATIC SD blocks, Logix
-rungs and ST routines in L5K.
+rungs, ST routines in L5K and LOGO! circuit specs.
 
 Each scaling test feeds a checker an input whose size grows 4x and asserts the CPU time grows
 about 4x, not 16x (a rescan per element). Each semantics test beside it pins what the linear
@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE))
 from linear_support import LinearTime  # noqa: E402
 from plccheck import twincat  # noqa: E402
 from plccheck.logix import check_l5k, check_rung  # noqa: E402
+from plccheck.logo import check_logo  # noqa: E402
 from plccheck.simaticml import check_simatic_sd  # noqa: E402
 from plccheck.st import lint_st  # noqa: E402
 
@@ -285,6 +286,27 @@ class LogixRungOperands(LinearTime):
             finally:
                 tracemalloc.stop()
             self.assertLess(peak, 10_000_000)
+
+
+class LogoSpecCheck(LinearTime):
+    """Every reference is a set lookup; a block list must not be rescanned per block or per reference."""
+
+    @staticmethod
+    def spec(n: int, ref) -> str:
+        return "LOGO 0BA8\nBASE 230RCE\n" + "".join(f"B{i} AND I1 {ref(i)}\n" for i in range(1, n + 1))
+
+    def test_check_time_grows_linearly_with_the_blocks(self):
+        # Blocks past the 400-block limit still get every reference checked; only one LG001 is reported.
+        self.assert_linear(lambda n: (lambda text=self.spec(n, lambda i: f"B{i - 1}" if i > 1 else "X"): check_logo(text)), 2_000, 8_000)
+
+    def test_check_time_grows_linearly_with_the_findings(self):
+        self.assert_linear(lambda n: (lambda text=self.spec(n, lambda i: f"B{n + i}"): check_logo(text)), 2_000, 8_000)
+
+    def test_one_finding_per_bad_reference_and_one_per_limit(self):
+        found = check_logo(self.spec(500, lambda i: f"B{500 + i}"))
+        self.assertEqual(sorted({f.code for f in found}), ["LG001", "LG003"])
+        self.assertEqual(sum(f.code == "LG003" for f in found), 500)
+        self.assertEqual(sum(f.code == "LG001" for f in found), 1)
 
 
 if __name__ == "__main__":

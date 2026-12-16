@@ -1,0 +1,41 @@
+# Two-speed motor, hold-to-run, on LOGO! 230RC + DM8 230R (0BA6). Worked example; a design to review, not
+# a commissioned program. Enter it in LOGO!Soft Comfort (FBD), simulate, then compare the memory with
+# Tools -> Determine LOGO!.
+LOGO 0BA6
+BASE 230RC
+MODULE DM8 230R
+
+# Inputs are 115/230 V AC. Wire every stop, limit and set-down contact normally closed (1 = healthy).
+IO I1 PB_UP         # push-button, normally open, held to run up
+IO I2 PB_DOWN       # push-button, normally open, held to run down
+IO I3 SEL_FAST      # selector: closed = fast, open = slow
+IO I4 LIM_UP        # upper limit switch, normally closed: 1 = not reached
+IO I5 LIM_DOWN      # lower limit switch, normally closed: 1 = not reached
+IO I7 ESTOP_FB      # auxiliary contact of the safety contactor, normally open: 1 = contactor closed (status only)
+IO I9 SETDOWN_OK    # set-down switch on the DM8 230R, normally closed: 1 = load not set down
+IO Q1 K_UP          # contactor, direction up
+IO Q2 K_DOWN        # contactor, direction down
+IO Q3 K_FAST        # contactor, fast winding
+IO Q4 K_SLOW        # contactor, slow winding
+IO Q5 RUNNING       # dry contact to the S7: motor is commanded to run
+IO Q6 LAMP_STOP     # lamp: the stop circuit is open
+
+B1  XOR       I1 I2                  # exactly one direction button pressed
+B2  AND       I5 I9                  # down allowed: lower limit free and not set down
+B3  AND       B1 I1 I4 !B6           # up command; blocked while the down hold-off runs
+B4  AND       B1 I2 B2 !B5           # down command; blocked while the up hold-off runs
+B5  OFF_DELAY B3 X ; T=0.50s ; ret=off   # up hold-off: 0.5 s after K_UP drops before K_DOWN may pull in
+B6  OFF_DELAY B4 X ; T=0.50s ; ret=off   # down hold-off
+B7  OR        B3 B4                  # motor running
+B8  AND       B7 I3 !B11             # fast command; blocked while the slow hold-off runs
+B9  AND       B7 !I3 !B10            # slow command; blocked while the fast hold-off runs
+B10 OFF_DELAY B8 X ; T=0.50s ; ret=off   # fast hold-off
+B11 OFF_DELAY B9 X ; T=0.50s ; ret=off   # slow hold-off
+B12 NOT       I7                     # stop circuit open (status lamp only)
+
+Q1 = B3
+Q2 = B4
+Q3 = B8
+Q4 = B9
+Q5 = B7
+Q6 = B12

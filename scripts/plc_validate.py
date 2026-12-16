@@ -7,7 +7,7 @@
 Recognised: IEC ST / Siemens SCL (.st .scl), SIMATIC SD (.s7dcl), PLCopen XML TC6
 v2.0/v2.01, IEC 61131-10, SimaticML, TwinCAT (.TcPOU .TcDUT .TcGVL .TcIO), Rockwell
 L5X/L5K, Control Expert XEF/XSY, IEC 61499 (.fbt .adp .sub), AutomationML (.aml),
-DEXPI, CSV tag lists.
+DEXPI, CSV tag lists, LOGO! circuit specs (.logospec).
 
 A clean result means "structurally plausible". It is not a compile: no type checking,
 no cross-file symbol resolution. Say so when reporting results.
@@ -34,6 +34,7 @@ from plccheck.dexpi import check_dexpi  # noqa: E402
 from plccheck.findings import Finding, error, warning  # noqa: E402
 from plccheck.iec61499 import ROOTS as FB_ROOTS, check_iec61499  # noqa: E402
 from plccheck.logix import check_l5k, check_l5x  # noqa: E402
+from plccheck.logo import check_logo  # noqa: E402
 from plccheck.plcopen import IEC_61131_10_NS, TC6_NAMESPACES, check_iec61131_10, check_plcopen  # noqa: E402
 from plccheck.schneider import ROOTS as CX_ROOTS, check_control_expert  # noqa: E402
 from plccheck.simaticml import check_simatic_sd, check_simaticml  # noqa: E402
@@ -43,8 +44,9 @@ from plccheck.twincat import check_twincat  # noqa: E402
 from plccheck.xmlutil import XmlError, parse_bytes, sniff_root  # noqa: E402
 
 FORMATS = ("st", "simatic-sd", "plcopen", "iec61131-10", "simaticml", "twincat", "l5x", "l5k",
-           "control-expert", "iec61499", "aml", "dexpi", "csv")
-TEXT_EXT = {".st": "st", ".scl": "st", ".iecst": "st", ".s7dcl": "simatic-sd", ".l5k": "l5k", ".csv": "csv"}
+           "control-expert", "iec61499", "aml", "dexpi", "csv", "logo")
+TEXT_EXT = {".st": "st", ".scl": "st", ".iecst": "st", ".s7dcl": "simatic-sd", ".l5k": "l5k", ".csv": "csv",
+            ".logospec": "logo"}
 XML_EXT = {".xml", ".tcpou", ".tcdut", ".tcgvl", ".tcio", ".l5x", ".fbt", ".adp", ".sub", ".aml",
            ".xef", ".xsy", ".sys", ".res", ".dev", ".seg"}
 # In hook mode, never judge files that are ambiguous outside PLC work.
@@ -115,9 +117,9 @@ def check_file(path: Path, fmt: str | None, xsd: Path | None = None) -> tuple[st
         except XmlError as exc:
             return fmt, [error("XML001", str(exc), exc.line)]
         return None, []
-    if fmt in ("st", "simatic-sd", "l5k"):
+    if fmt in ("st", "simatic-sd", "l5k", "logo"):
         text, _ = decode(data)
-        findings = {"st": check_st_file, "simatic-sd": check_simatic_sd, "l5k": check_l5k}[fmt](text)
+        findings = {"st": check_st_file, "simatic-sd": check_simatic_sd, "l5k": check_l5k, "logo": check_logo}[fmt](text)
         return fmt, findings
     if fmt == "csv":
         return fmt, check_csv(data)

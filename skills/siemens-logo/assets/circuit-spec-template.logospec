@@ -1,0 +1,13 @@
+# LOGO! circuit spec. A technician enters this in LOGO!Soft Comfort (FBD); it is not a .lsc file.
+# Replace the header with the order number's generation and the real modules, then add IO, blocks, outputs.
+LOGO 0BA6               # 0BA6, 0BA7 or 0BA8: read the last four characters of the order number
+BASE 230RC              # the base module, as printed on it
+# MODULE DM8 230R       # one line per expansion module, in installation order
+
+IO I1 START             # name a terminal; the text after # is the comment
+IO Q1 K_MOTOR
+
+# B<n> FUNCTION input input ... ; ret=on|off ; key=value ... # comment
+# Inputs in the function's own order (references/functions.md). Prefix ! inverts an input. X leaves one open.
+B1 AND I1 X             # B1 is on while I1 is on
+Q1 = B1                 # one source per output or flag
