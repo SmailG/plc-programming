@@ -23,7 +23,7 @@ IO Q1 K_UP          # contactor, direction up
 IO Q2 K_DOWN        # contactor, direction down
 IO Q3 K_FAST        # contactor, fast winding
 IO Q4 K_SLOW        # contactor, slow winding
-IO Q5 RUNNING       # dry contact to the S7: motor is commanded to run (drops after the I7 input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one cycle, once the safety contactor opens)
+IO Q5 RUNNING       # dry contact to the S7: motor is commanded to run (if LOGO! reads I7 as 0, drops after the I7 input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one cycle, once the safety contactor opens)
 IO Q6 LAMP_STOP     # lamp: the stop circuit is open
 
 B1  XOR       I1 I2                  # exactly one direction button pressed
@@ -41,7 +41,7 @@ B12 NOT       I7                     # safety contactor open: status lamp, and r
 B13 NOR       I1 I2                  # both buttons released
 B14 AND       B13 I7                 # buttons released and safety contactor closed: may arm
 B15 LATCHING_RELAY B14 B12 ; ret=off # armed. Reset wins. After the contactor reopens and is reset, a still-held button
-                                     # stays unarmed until released, so nothing restarts without a fresh press
+                                     # stays unarmed until released, so nothing restarts without a fresh press once B12 has read the reopening
 B16 AND       B1 B15 I7              # a direction button is pressed, armed, and the contactor is closed
 
 Q1 = B3
