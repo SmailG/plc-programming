@@ -58,14 +58,14 @@ class FunctionTable(unittest.TestCase):
 class ParameterTable(unittest.TestCase):
     """The parameter names the checker accepts per function are the ones functions.md lists in its "Inputs; parameters" column."""
 
-    # Typed from the column (one entry per function whose cell names its parameters); "start value" is the key `start`.
+    # Typed from the column (one entry per function whose cell names its parameters); "start value" is the key `StartVal`.
     DOCUMENTED = {
         "ON_DELAY": {"T"}, "OFF_DELAY": {"T"}, "RET_ON_DELAY": {"T"}, "WIPING_RELAY": {"T"},
         "ONOFF_DELAY": {"TH", "TL"}, "EDGE_WIPING_RELAY": {"TH", "TL"}, "ASYNC_PULSE": {"TH", "TL"}, "RANDOM_GENERATOR": {"TH", "TL"},
-        "UPDOWN_COUNTER": {"On", "Off", "start"}, "THRESHOLD_TRIGGER": {"On", "Off", "G_T"},
+        "UPDOWN_COUNTER": {"On", "Off", "StartVal"}, "THRESHOLD_TRIGGER": {"On", "Off", "G_T"},
         "AI_THRESHOLD": {"gain", "offset", "On", "Off"}, "AI_COMPARATOR": {"gain", "offset", "On", "Off"},
-        "AI_DIFFERENCE": {"gain", "offset", "On", "difference"}, "AI_WATCHDOG": {"gain", "offset", "band"},
-        "AI_AMPLIFIER": {"gain", "offset"}, "PWM": {"gain", "offset", "period"},
+        "AI_DIFFERENCE": {"gain", "offset", "On"}, "AI_WATCHDOG": {"gain", "offset"},
+        "AI_AMPLIFIER": {"gain", "offset"}, "PWM": {"gain", "offset"},
     }
 
     @staticmethod

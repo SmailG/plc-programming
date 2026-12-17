@@ -301,10 +301,10 @@ class Parameters(unittest.TestCase):
         self.assertEqual(codes(HEADER + "B1 ONOFF_DELAY I1 ; TH=1s ; TL=2s\nQ1 = B1\n"), [])
 
     def test_a_time_is_a_number_and_a_unit_or_another_blocks_value(self):
-        for value in ("5s", "0.50s", "5.00s", "10ms", "3m", "2h", "05:30m", "5S", "99.99s"):
+        for value in ("5s", "0.50s", "5.00s", "3m", "2h", "05:30m", "5S", "99.99s"):
             with self.subTest(value=value):
                 self.assertEqual(codes(HEADER + f"B1 ON_DELAY I1 ; T={value}\nQ1 = B1\n"), [])
-        for value in ("banana", "", "5", "s", "5x", "-5s", "5.s", "1e3s", "\u0665s", "5s5s"):
+        for value in ("banana", "", "5", "s", "5x", "-5s", "5.s", "1e3s", "\u0665s", "5s5s", "10ms"):  # 10ms: see test_logo_time.py
             with self.subTest(value=value):
                 self.assertEqual(codes(HEADER + f"B1 ON_DELAY I1 ; T={value}\nQ1 = B1\n"), ["LG007@4"])
         self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T\nQ1 = B1\n"), ["LG007@4"])  # no value at all

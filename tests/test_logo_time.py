@@ -1,0 +1,113 @@
+"""LOGO! circuit spec checker: the forms and ranges of a time (T, TH, TL) and the blocks a time can follow (LG007).
+
+Sources: LOGO! manual 04/2011 (the "[M]" of the references) section 4.3.2, p. 151 (the `__:__` forms), section 4.4.1, pp. 160-162 (valid ranges of the
+timebase, the blocks T can follow, the 0BA7 additions) and the LOGO! 8 manual 06/2023 ("[S]") section 4.3.2, p. 145 and section 4.4.1, pp. 154-155.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+
+from plccheck.logo import check_logo  # noqa: E402
+
+HEADER = "LOGO 0BA6\nBASE 230RC\n"
+
+
+def lg007(text: str) -> list[str]:
+    """The LG007 messages of a fixture whose block B1 is the one under test (the other rules' findings are not the subject)."""
+    return [f.message for f in check_logo(text) if f.code == "LG007"]
+
+
+def time_of(value: str, field: str = "T") -> list[str]:
+    function = "ONOFF_DELAY" if field in ("TH", "TL") else "ON_DELAY"
+    other = " ; TL=1s" if field == "TH" else (" ; TH=1s" if field == "TL" else "")
+    return lg007(HEADER + f"B1 {function} I1 ; {field}={value}{other}\nQ1 = B1\n")
+
+
+class TimeForms(unittest.TestCase):
+    ACCEPTED = ("5s", "0.50s", "5.00s", "5:00s", "99.99s", "99:99s", "0s", "5S",  # seconds: seconds.hundredths, to 99:99
+                "3m", "05:30m", "99:59m", "5M",                                   # minutes: minutes:seconds, to 99:59
+                "2h", "12:30h", "99:59h", "0:00h")                                # hours: hours:minutes, to 99:59
+    REFUSED = ("100s", "100.00s", "5.5s", "5.005s", "5.s",       # over 99:99, one decimal digit (tenths or hundredths?), three, none
+               "100m", "100h", "5.30m", "5.30h", "05:60m", "12:75h", "1:5m",  # over 99:59; a dot on m or h; a second field over 59 or of one digit
+               "10ms", "5ms", "ms", "0.5ms")                      # ms is the base of a value taken from another block, not of a T
+
+    def test_the_manuals_forms_are_accepted(self):
+        for value in self.ACCEPTED:
+            with self.subTest(value=value):
+                self.assertEqual(time_of(value), [])
+
+    def test_a_value_over_the_range_or_in_another_form_is_refused(self):
+        for value in self.REFUSED:
+            with self.subTest(value=value):
+                found = time_of(value)
+                self.assertEqual(len(found), 1)
+                self.assertIn("is not a time", found[0])
+
+    def test_th_and_tl_follow_the_same_forms(self):
+        for field in ("TH", "TL"):
+            with self.subTest(field=field):
+                self.assertEqual(time_of("99.99s", field), [])
+                self.assertEqual(len(time_of("100s", field)), 1)
+
+    def test_the_message_gives_the_ranges(self):
+        message = time_of("100s")[0]
+        for text in ("99.99s", "99:59m", "99:59h"):
+            self.assertIn(text, message)
+
+
+class TimeFollowsABlock(unittest.TestCase):
+    """`T=B3`: only the blocks whose actual value a time may follow ([M] section 4.4.1, pp. 160-161; [S] p. 154), and on 0BA7 and later more."""
+
+    @staticmethod
+    def follow(gen: str, source: str, field: str = "T", inputs: str = "I1") -> list[str]:
+        base = {"0BA6": "230RC", "0BA7": "230RCE", "0BA8": "230RCE"}[gen]
+        return lg007(f"LOGO {gen}\nBASE {base}\nB2 {source} {inputs}\nB1 ON_DELAY I1 ; {field}=B2\nQ1 = B1\nQ2 = B2\n")
+
+    def test_an_analog_counter_or_math_block_gives_a_time_on_every_generation(self):
+        for gen in ("0BA6", "0BA7", "0BA8"):
+            for source in ("UPDOWN_COUNTER", "AI_COMPARATOR", "AI_MUX", "PI_CONTROLLER", "MATH"):
+                with self.subTest(gen=gen, source=source):
+                    self.assertEqual(self.follow(gen, source), [])
+
+    def test_a_timer_gives_a_time_on_0ba7_and_0ba8_only(self):
+        for source, inputs in (("OFF_DELAY", "I1 I2 ; T=1s"), ("STOPWATCH", "I1 I2"), ("MAX_MIN", "I1")):
+            with self.subTest(source=source):
+                for gen in ("0BA7", "0BA8"):
+                    self.assertEqual([m for m in self.follow(gen, source, inputs=inputs) if "follows" in m], [])
+        for source, inputs in (("OFF_DELAY", "I1 I2 ; T=1s"), ("ON_DELAY", "I1 ; T=1s"), ("STAIRWAY_SWITCH", "I1 ; T=1s")):
+            with self.subTest(gen="0BA6", source=source):
+                found = self.follow("0BA6", source, inputs=inputs)
+                self.assertEqual(len(found), 1)
+                self.assertIn(f"B1: T=B2 follows a {source}, which gives no value to a time on LOGO! 0BA6", found[0])
+
+    def test_a_gate_a_latch_or_a_softkey_gives_no_value(self):
+        for source in ("AND", "LATCHING_RELAY", "SOFTKEY", "PULSE_RELAY"):
+            for gen in ("0BA6", "0BA8"):
+                with self.subTest(source=source, gen=gen):
+                    found = self.follow(gen, source)
+                    self.assertEqual(len(found), 1)
+                    self.assertIn(f"follows a {source}", found[0])
+
+    def test_th_and_tl_follow_the_same_list(self):
+        self.assertEqual(len(lg007(HEADER + "B2 AND I1 I2\nB1 ONOFF_DELAY I1 ; TH=B2 ; TL=1s\nQ1 = B1\nQ2 = B2\n")), 1)
+        self.assertEqual(lg007(HEADER + "B2 AI_MUX I1\nB1 ONOFF_DELAY I1 ; TH=B2 ; TL=B2\nQ1 = B1\n"), [])
+
+    def test_an_undefined_block_is_lg003_only_and_a_udf_is_not_judged(self):
+        found = check_logo(HEADER + "B1 ON_DELAY I1 ; T=B9\nQ1 = B1\n")
+        self.assertEqual([f.code for f in found], ["LG003"])
+        self.assertEqual(lg007("LOGO 0BA7\nBASE 230RCE\nB2 UDF I1\nB1 ON_DELAY I1 ; T=B2\nQ1 = B1\nQ2 = B2\n"), [])  # a UDF's function is unknown
+
+    def test_an_unknown_function_or_no_generation_is_left_to_the_other_rules(self):
+        found = check_logo(HEADER + "B2 FLIPFLOP I1\nB1 ON_DELAY I1 ; T=B2\nQ1 = B1\nQ2 = B2\n")
+        self.assertEqual([f.code for f in found], ["LG004"])
+        self.assertEqual(lg007("BASE 230RC\nB2 AND I1\nB1 ON_DELAY I1 ; T=B2\nQ1 = B1\nQ2 = B2\n"), [])  # no LOGO line: no list to judge by
+
+
+if __name__ == "__main__":
+    unittest.main()

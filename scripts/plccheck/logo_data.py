@@ -182,30 +182,41 @@ def max_inputs(function: str, gen: str) -> int | None:
     return limit.get(gen) if isinstance(limit, dict) else limit
 
 
-# Block parameters (the `;` fields of a block line). `ret` is the one every function may carry. The names are the ones functions.md
-# lists per function in its "Inputs; parameters" column; test_logo_table.py checks each of them is in that cell. A function whose cell
-# says "see section", "and others" or names no key is left out of PARAM_KEYS and takes GLOBAL_PARAMS, the union of the documented
-# names (the list is open: a name the references do not give is a warning, not an error). Functions with no parameters take `ret` only.
+# Block parameters (the `;` fields of a block line). `ret` is the one every function may carry. The keys are the ones circuit-spec-format.md
+# defines in its "Parameter keys" table, each with the manual's own name; functions.md lists them per function in its "Inputs; parameters"
+# column and test_logo_table.py checks both. A function that names no key there is left out of PARAM_KEYS and takes GLOBAL_PARAMS, the union
+# (the list is open: a name the references do not give is a warning, not an error). Functions with no parameters take `ret` only.
 TIME_KEYS = ("T", "TH", "TL")
 PARAM_KEYS = {
     **{name: () for name in ("AND", "AND_EDGE", "NAND", "NAND_EDGE", "OR", "NOR", "XOR", "NOT", "LATCHING_RELAY")},
     **{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY")},
     **{name: ("TH", "TL") for name in ("ONOFF_DELAY", "EDGE_WIPING_RELAY", "ASYNC_PULSE", "RANDOM_GENERATOR")},
-    "UPDOWN_COUNTER": ("On", "Off", "start"), "THRESHOLD_TRIGGER": ("On", "Off", "G_T"),
+    "UPDOWN_COUNTER": ("On", "Off", "StartVal"), "THRESHOLD_TRIGGER": ("On", "Off", "G_T"),
     "AI_THRESHOLD": ("gain", "offset", "On", "Off"), "AI_COMPARATOR": ("gain", "offset", "On", "Off"),
-    "AI_DIFFERENCE": ("gain", "offset", "On", "difference"), "AI_WATCHDOG": ("gain", "offset", "band"),
-    "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset", "period"),
+    "AI_DIFFERENCE": ("gain", "offset", "On"), "AI_WATCHDOG": ("gain", "offset"),
+    "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset"),
 }
-GLOBAL_PARAMS = ("T", "TH", "TL", "On", "Off", "G_T", "gain", "offset", "band", "difference", "start", "period", "rate",
-                 "longitude", "latitude", "timezone")
+GLOBAL_PARAMS = ("T", "TH", "TL", "On", "Off", "G_T", "gain", "offset", "StartVal", "longitude", "latitude")
 PARAM_ALLOWED = {name: frozenset({key.lower() for key in keys} | {"ret"}) for name, keys in PARAM_KEYS.items()}
 GLOBAL_ALLOWED = frozenset({key.lower() for key in GLOBAL_PARAMS} | {"ret"})
 # The time a block cannot do without: the timers whose cell lists T (or TH and TL for the on-/off-delay) as its parameter.
 # STAIRWAY_SWITCH and MULTI_SWITCH list "T and pre-warning". The other TH/TL functions are read when given, not required.
 REQUIRED_TIMES = {**{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY", "STAIRWAY_SWITCH", "MULTI_SWITCH")},
                   "ONOFF_DELAY": ("TH", "TL")}
-# A time as functions.md writes it (`T=5.00s`): number, then s, m or h; `ms` and `05:30m` are accepted too (unit set unverified).
-TIME_VALUE = re.compile(r"\d{1,5}(?:[.:]\d{1,4})?(?:ms|s|m|h)", re.I | re.A)
+# A time as the manuals' time-base table gives it ([M] section 4.3.2, p. 151 and section 4.4.1, p. 161; [S] section 4.3.2, p. 145 and
+# section 4.4.1, p. 154): the display is `__:__`, seconds as seconds:hundredths (to 99:99), minutes as minutes:seconds (to 99:59), hours as
+# hours:minutes (to 99:59). So `5.00s` (or `5s`, `5:00s`), `05:30m` is 5 min 30 s, `12:30h` is 12 h 30 min; two digits at most before the
+# colon, and `m` and `h` take a colon (`5.30m` would read as 5.3 min or as 5 min 30 s). The 10 ms base is the stopwatch's TB, and `ms` is the base
+# of a value taken from another block ([M] p. 162), so neither is a T written in a spec. A second field over 59 on `m` and `h` is not a time.
+TIME_VALUE = re.compile(r"\d{1,2}(?:[.:]\d{2})?s|\d{1,2}(?::[0-5]\d)?[mh]", re.I | re.A)
+# The functions whose actual value can give T, TH or TL (`T=B3`): [M] section 4.4.1, pp. 160-161 (the 0BA6 list, and the 0BA7 additions "if
+# your LOGO! is a LOGO! 0BA7") and [S] section 4.4.1, p. 154 (the same list as 0BA7). The lists in the other timers' sections are shorter for some
+# timers (the on-/off-delay's has two entries, [S] p. 159); this is the on-delay's, the longest, so a function missing from it is certainly refused.
+_TIME_SOURCES_0BA6 = frozenset({"AI_COMPARATOR", "AI_THRESHOLD", "AI_AMPLIFIER", "AI_MUX", "AI_RAMP", "MATH", "PI_CONTROLLER", "UPDOWN_COUNTER"})
+_TIME_SOURCES_LATER = _TIME_SOURCES_0BA6 | {"AI_FILTER", "AVERAGE", "MAX_MIN", "ON_DELAY", "OFF_DELAY", "ONOFF_DELAY", "RET_ON_DELAY",
+                                           "WIPING_RELAY", "EDGE_WIPING_RELAY", "ASYNC_PULSE", "STAIRWAY_SWITCH", "MULTI_SWITCH",
+                                           "STOPWATCH", "THRESHOLD_TRIGGER"}
+TIME_SOURCES = {"0BA6": _TIME_SOURCES_0BA6, "0BA7": _TIME_SOURCES_LATER, "0BA8": _TIME_SOURCES_LATER}
 
 # Functions whose output may stay unread (LG008). A message text shows its text on the display, and the manual's own example for an open
 # connector is its output (`X1 = B7`, [H] section 5.1.1.7, p. 272; functions.md, Constants, connectors and special flags). A shift register

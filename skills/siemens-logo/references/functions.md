@@ -43,13 +43,13 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `YEARLY_TIMER` | Yearly timer | none; cam | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
 | `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 20 | 40 | M 4.4.13, p. 195 |
 | `STOPWATCH` | Stopwatch | En, Lap, R; timebase TB (10 ms, s, m or h) | option | none | 28 / 17 | 28 / 19 | M 4.4.14, p. 198 |
-| `UPDOWN_COUNTER` | Up/down counter | R, Cnt, Dir; On, Off thresholds, start value | option | 28 / 5 | 32 / 5 | 32 / 5 | M 4.4.15, p. 201 |
+| `UPDOWN_COUNTER` | Up/down counter | R, Cnt, Dir; On, Off thresholds, StartVal (start value) | option | 28 / 5 | 32 / 5 | 32 / 5 | M 4.4.15, p. 201 |
 | `HOURS_COUNTER` | Hours counter | R, En, Ral; MI (maintenance interval), OT (operating time offset), Q to 0 setting | always | 28 / 9 | 36 / 9 | 36 / 13 | M 4.4.16, p. 205 |
 | `THRESHOLD_TRIGGER` | Threshold trigger | Fre; On, Off, G_T | no | 16 | 16 | 20 | M 4.4.17, p. 210 |
 | `AI_THRESHOLD` | Analog threshold trigger | Ax; gain, offset, On, Off | no | 16 | 20 | 20 | M 4.4.18, p. 213 |
-| `AI_DIFFERENCE` | Analog differential trigger | Ax; gain, offset, On, difference | no | 16 | 20 | 20 | M 4.4.19, p. 216 |
+| `AI_DIFFERENCE` | Analog differential trigger | Ax; gain, offset, On, Δ (difference value; no key) | no | 16 | 20 | 20 | M 4.4.19, p. 216 |
 | `AI_COMPARATOR` | Analog comparator | Ax, Ay; gain, offset, On, Off | no | 24 | 24 | 24 | M 4.4.20, p. 218 |
-| `AI_WATCHDOG` | Analog watchdog | En, Ax; gain, offset, band | option | 20 / 3 | 24 / 3 | 24 / 3 | M 4.4.21, p. 223 |
+| `AI_WATCHDOG` | Analog watchdog | En, Ax; gain, offset, Δ1, Δ2 (difference values; no key) | option | 20 / 3 | 24 / 3 | 24 / 3 | M 4.4.21, p. 223 |
 | `AI_AMPLIFIER` | Analog amplifier | Ax; gain, offset (analog output) | no | 12 | 12 | 12 | M 4.4.22, p. 226 |
 | `LATCHING_RELAY` | Latching relay | S, R; no parameters (reset wins) | option | 8 / 1 | 12 / 1 | 12 / 1 | M 4.4.23, p. 228 |
 | `PULSE_RELAY` | Pulse relay | Trg, S, R; priority RS or SR | option | 12 / 1 | 12 / 1 | 12 / 1 | M 4.4.24, p. 229 |
@@ -59,7 +59,7 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `AI_MUX` | Analog multiplexer | En, S1, S2; V1 to V4, decimals p | no | 20 | 20 | 20 | M 4.4.28, p. 248 |
 | `AI_RAMP` | Analog ramp | En, Sel, St; Level 1, Level 2, MaxL, StSp, Rate | no | 36 | 40 | 40 | M 4.4.29, p. 251 |
 | `PI_CONTROLLER` | PI controller | A/M, R, PV; SP, KC, TI, Dir, Mq, Min, Max, A, B, p | always | 40 / 2 | 44 / 2 | 44 / 2 | M 4.4.30, p. 256 |
-| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, period | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
+| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, T (periodic time; no key) | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
 | `MATH` | Mathematic instruction | En; operands, operators | no | 20 | 24 | 24 | M 4.4.32, p. 265 |
 | `MATH_ERROR` | Mathematic instruction error detection | En, R; MathBN, error | no | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.33, p. 268 |
 | `AI_FILTER` | Analog filter | Ax; sample count | no | none | 16 | 20 | M 4.4.34, p. 271 |
