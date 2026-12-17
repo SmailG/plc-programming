@@ -19,6 +19,8 @@ A file saved encrypted is reported and never read. Strings from the file are pri
 from __future__ import annotations
 
 import argparse
+import os
+import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -36,6 +38,9 @@ from lscstream.model import Stream  # noqa: E402
 EXIT_OK, EXIT_UNKNOWNS, EXIT_REFUSED = 0, 1, 2
 EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT = 0, 1, 2
 MAX_SPEC_BYTES = 4 * 1024 * 1024
+MAX_LINE = 400  # of one line printed from a finding or a message
+CIRCUIT_SUFFIXES = (".lsc", ".lld", ".mnp")  # an output with one of these names is refused: it would pass for a circuit file
+_MODULE_NAME = re.compile(r"[ -~]{1,60}")  # printable ASCII only, which is what the names of the spec are (`230RC`, `DM8 230R`, `LOGO! 24CE`)
 
 
 def load_circuit(path: str) -> Tuple[Stream, Circuit]:
@@ -71,32 +76,64 @@ def run_compare(args: argparse.Namespace) -> int:
     designed, syntax = circuit_from_spec(read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8"))
     if syntax or not designed.generation:
         for finding in syntax:
-            print(finding.format(args.compare), file=sys.stderr)
+            print(safe_text(finding.format(args.compare), MAX_LINE), file=sys.stderr)
         raise LscError("the designed spec has syntax errors: cannot compare")
     _, actual = load_circuit(args.file)
     differences, not_compared = compare(designed, actual)
     for finding in differences:
-        print(finding.format(args.compare))
+        print(safe_text(finding.format(args.compare), MAX_LINE))
     if not_compared:
         print("not compared (a ? on either side):")
         for finding in not_compared:
-            print(finding.format(args.compare))
+            print(safe_text(finding.format(args.compare), MAX_LINE))
     print("%d difference(s), %d item(s) not compared; compared by block number only" % (len(differences), len(not_compared)))
     return EXIT_IDENTICAL if not differences else EXIT_DIFFERENT
 
 
+def _module_name(text: str) -> str:
+    if not _MODULE_NAME.fullmatch(text) or not text.strip():
+        raise argparse.ArgumentTypeError("%s is not a module name: 1 to 60 printable ASCII characters, no line breaks" % safe_text(text, 40))
+    return text
+
+
+def _refuse_output(args: argparse.Namespace, parser: argparse.ArgumentParser) -> None:
+    """The output must not be the input (by any spelling, link or hard link) and must not be named like a circuit file."""
+    if args.output.lower().endswith(CIRCUIT_SUFFIXES):
+        parser.error("-o %s: an output named like a circuit file (%s) is refused" % (safe_text(args.output, 80), ", ".join(CIRCUIT_SUFFIXES)))
+    same = Path(args.output).resolve() == Path(args.file).resolve()
+    if not same and os.path.exists(args.output) and os.path.exists(args.file):
+        same = os.path.samefile(args.output, args.file)
+    if same:
+        parser.error("-o %s is the same file as the input: it would be overwritten" % safe_text(args.output, 80))
+
+
+def _make_output_safe() -> None:
+    """A console that cannot encode a character (cp1252, a pipe set to ASCII) gets an escape for it instead of a traceback."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    _make_output_safe()
     parser = argparse.ArgumentParser(description="Convert a plain LOGO!Soft Comfort .lsc to .logospec, or compare a designed spec with one.")
     parser.add_argument("file", help="a plain function block diagram (.lsc)")
     parser.add_argument("-o", "--output", help="write the spec here instead of stdout")
-    parser.add_argument("--base", help="the base module, as BASE writes it (not stored in the file)")
-    parser.add_argument("--module", action="append", default=[], help="an expansion module, as MODULE writes it (repeatable)")
+    parser.add_argument("--base", type=_module_name, help="the base module, as BASE writes it (not stored in the file)")
+    parser.add_argument("--module", type=_module_name, action="append", default=[], help="an expansion module, as MODULE writes it (repeatable)")
     parser.add_argument("--compare", metavar="DESIGNED", help="compare this designed .logospec with the circuit in FILE")
     args = parser.parse_args(argv)
+    if args.compare and (args.base or args.module or args.output):
+        parser.error("--compare cannot be combined with --base, --module or -o: they belong to the conversion")
+    if args.output:
+        _refuse_output(args, parser)
     try:
         return run_compare(args) if args.compare else convert(args)
     except (LscError, OSError, UnicodeDecodeError) as exc:
         print("lsc_to_logospec: %s%s" % ("refused: " if isinstance(exc, LscUnsupported) else "", safe_text(exc, 300)), file=sys.stderr)
+    except Exception as exc:  # nothing planned for this: exit 2, never the 1 that means "converted with unknowns"
+        print("lsc_to_logospec: unexpected error (%s): %s" % (type(exc).__name__, safe_text(exc, 300)), file=sys.stderr)
     return EXIT_REFUSED if not args.compare else EXIT_CANNOT
 
 

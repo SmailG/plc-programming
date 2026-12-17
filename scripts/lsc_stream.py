@@ -124,7 +124,16 @@ def summarize(path: str) -> Tuple[List[str], int]:
     return summarize_stream(data)
 
 
+def _make_output_safe() -> None:
+    """A console that cannot encode a character gets an escape for it instead of a traceback."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="backslashreplace")
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    _make_output_safe()
     parser = argparse.ArgumentParser(description="Summarise a LOGO!Soft Comfort circuit file (.lsc, .lld, .mnp).")
     parser.add_argument("file")
     parser.add_argument("--summary", action="store_true", help="print the summary (the default and only mode)")
@@ -133,6 +142,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         lines, code = summarize(args.file)
     except LscError as exc:
         print("lsc_stream: %s" % _text(exc, MAX_MESSAGE), file=sys.stderr)
+        return EXIT_FATAL
+    except Exception as exc:  # nothing planned for this: exit 2, never the 1 that means "recognised but not read"
+        print("lsc_stream: unexpected error (%s): %s" % (type(exc).__name__, _text(exc, MAX_MESSAGE)), file=sys.stderr)
         return EXIT_FATAL
     print("\n".join(lines))
     return code
