@@ -1,0 +1,120 @@
+"""The parser's budget on stored values: what it counts, that the count is exact, and that it refuses before memory grows.
+
+SYNTHETIC streams only. A parsed class level, field value, annotation item or array element costs a Python object, and a 100-class
+chain with write methods costs about 180 times the bytes it is read from; a count of those cells, not of bytes, is what bounds memory.
+The budget is lowered through the module constant so each test needs a few dozen cells.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE))
+
+from lscstream import reader  # noqa: E402
+from lscstream.container import parse_stream  # noqa: E402
+from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
+
+from test_lsc_hostile import OBJECT, failure  # noqa: E402
+
+
+def level_chain(levels: int, instances: int) -> bytes:
+    """`instances` objects of a class with `levels` classes in its chain, each writing only an end-of-annotation byte."""
+    e = Enc().header()
+    handles = e.chain([("demo.W%d" % i, [], SC_SERIALIZABLE | SC_WRITE_METHOD) for i in range(levels)])
+    for index in range(instances):
+        e.u8(OBJECT)
+        e.ref(handles[0])
+        e.handle()
+        for _ in range(levels):
+            e.end_block()
+    return e.bytes()
+
+
+def int_array(count: int) -> bytes:
+    e = Enc().header()
+    e.array(lambda en: en.classdesc("[I"), count)
+    e.raw(b"\x00\x00\x00\x07" * count)
+    return e.bytes()
+
+
+def parsed_with(budget: int, data: bytes):
+    with mock.patch.object(reader, "MAX_CELLS", budget):
+        return parse_stream(data)
+
+
+def refused_with(test: unittest.TestCase, budget: int, data: bytes):
+    with mock.patch.object(reader, "MAX_CELLS", budget):
+        return failure(test, data)
+
+
+class Budget(unittest.TestCase):
+    def assert_exact(self, data: bytes, cells: int):
+        """The stream parses with a budget of `cells` and is refused with one less."""
+        parsed_with(cells, data)
+        error = refused_with(self, cells - 1, data)
+        self.assertEqual(error.reason, "more than %d stored values (the parse budget)" % (cells - 1))
+
+    def test_each_class_level_of_an_instance_and_each_top_level_item_is_a_cell(self):
+        self.assert_exact(level_chain(10, 3), 2 + 3 * (10 + 1))  # the header block and the class chain are top-level items too
+
+    def test_a_chain_of_write_method_classes_is_refused_long_before_its_memory_is_spent(self):
+        data = level_chain(reader.MAX_CLASS_CHAIN - 1, 50)
+        error = refused_with(self, 500, data)
+        self.assertIn("stored values", error.reason)
+        self.assertLess(error.offset, len(data) // 2)
+
+    def test_each_element_of_a_primitive_array_is_a_cell(self):
+        self.assert_exact(int_array(100), 2 + 100)
+
+    def test_each_element_of_an_object_array_is_a_cell(self):
+        e = Enc().header()
+        e.array(lambda en: en.classdesc("[Ljava.lang.Object;"), 50)
+        e.raw(b"\x70" * 50)
+        self.assert_exact(e.bytes(), 2 + 50)
+
+    def test_a_byte_array_is_one_cell_however_long(self):
+        e = Enc().header()
+        e.array(lambda en: en.classdesc("[B"), 5000)
+        e.raw(b"\x00" * 5000)
+        self.assert_exact(e.bytes(), 3)  # the header block, the array as an item, the array's one cell
+
+    def test_each_field_value_of_an_instance_is_a_cell(self):
+        e = Enc().header()
+        e.u8(OBJECT)
+        e.classdesc("demo.Wide", [("I", "f%d" % k, None) for k in range(30)])
+        e.handle()
+        e.raw(b"\x00" * 120)
+        self.assert_exact(e.bytes(), 2 + 1 + 30 + 30)  # the declared fields count too
+
+    def test_each_annotation_item_is_a_cell(self):
+        e = Enc().header()
+        e.u8(OBJECT)
+        e.classdesc("demo.Logger", [], SC_SERIALIZABLE | SC_WRITE_METHOD)
+        e.handle()
+        for _ in range(20):
+            e.block(b"ab")
+        e.end_block()
+        self.assert_exact(e.bytes(), 2 + 1 + 20)
+
+    def test_each_declared_field_of_a_class_is_a_cell(self):
+        e = Enc().header()
+        e.u8(0x76)  # TC_CLASS
+        e.classdesc("demo.Declared", [("I", "f%d" % k, None) for k in range(40)])
+        e.handle()
+        self.assert_exact(e.bytes(), 2 + 40)
+
+    def test_the_cells_a_stream_used_are_reported(self):
+        self.assertEqual(parse_stream(level_chain(10, 3)).cells, 35)
+
+    def test_the_budget_is_far_above_what_a_real_circuit_needs(self):
+        self.assertGreaterEqual(reader.MAX_CELLS, 10 * 206_625)  # ten times the cells of the largest sample file
+
+
+if __name__ == "__main__":
+    unittest.main()

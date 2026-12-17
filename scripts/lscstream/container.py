@@ -178,5 +178,5 @@ def parse_stream(data: bytes) -> Stream:
         raise LscError(ENCRYPTED_NOTE)
     if info.kind != PLAIN:
         raise LscError("not a plain LSC stream: " + (info.reason or info.kind))
-    items, handles, end = read_objects(data)
-    return Stream(info.header, items[1:], handles, end, len(data))  # items[0] is the header block classify read
+    items, handles, end, cells = read_objects(data)
+    return Stream(info.header, items[1:], handles, end, len(data), cells)  # items[0] is the header block classify read

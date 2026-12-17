@@ -2,7 +2,7 @@
 
 Data only: nothing in the input is executed or loaded as a class. The parser is a set of
 generators driven by one loop over an explicit stack, so the depth of the input never becomes
-Python recursion; a depth cap, a handle cap and a file size cap bound the rest. Every read goes
+Python recursion; a depth cap, a handle cap, a file size cap and a budget on stored values bound the rest. Every read goes
 through `_Reader.take`, the one place that checks a length against the bytes left.
 
 Not supported, each failing with a message that names it: TC_RESET, TC_EXCEPTION, proxy class
@@ -26,6 +26,9 @@ MAX_FILE_BYTES = 16 * 1024 * 1024  # the largest sample is under 0.5 MB
 MAX_HANDLES = 1_000_000          # strings, descriptors, instances and arrays together
 MAX_NESTING = 50_000             # generators on the explicit stack (memory, not Python recursion); the samples reach 836
 MAX_CLASS_CHAIN = 100            # a class and its superclasses (the samples reach 12)
+MAX_CELLS = 2_100_000            # stored values: a class level of an instance, a field value, an annotation item, a declared field, an array
+                                 # element (a byte array is one) and a top-level item. The largest of 128 plain sample files uses 206,625, so
+                                 # this is ten times that. Each is a Python object: a 100-class chain of write-method classes cost 180 times its bytes
 HANDLE_BASE = 0x7E0000
 
 TC_NULL, TC_REFERENCE, TC_CLASSDESC, TC_OBJECT, TC_STRING, TC_ARRAY, TC_CLASS = range(0x70, 0x77)
@@ -60,6 +63,13 @@ class _Reader:
         self.end = len(data)
         self.pos = 0
         self.handles: List[Any] = []
+        self.cells = 0
+
+    def spend(self, cells: int, at: int) -> None:
+        """Count stored values against MAX_CELLS before they are built."""
+        self.cells += cells
+        if self.cells > MAX_CELLS:
+            raise LscError("more than %d stored values (the parse budget)" % MAX_CELLS, at)
 
     def take(self, n: int) -> int:
         """Advance over `n` bytes and return the offset they start at, or raise if fewer are left."""
@@ -118,6 +128,7 @@ class _Reader:
     def top_level(self) -> _Gen:
         items: List[Any] = []
         while self.pos < self.end:
+            self.spend(1, self.pos)
             items.append((yield self.content()))
         return items
 
@@ -132,6 +143,7 @@ class _Reader:
     def annotation(self) -> _Gen:
         items: List[Any] = []
         while self.peek() != TC_ENDBLOCKDATA:
+            self.spend(1, self.pos)
             items.append((yield self.content()))
         self.pos += 1
         return items
@@ -185,6 +197,7 @@ class _Reader:
         count = self.num(_U16)
         if count * 3 > self.end - self.pos:  # a field is at least a type code and a two-byte name length
             raise LscError("%d fields declared, too few bytes left" % count, start)
+        self.spend(count, start)
         fields = []
         for _ in range(count):
             at = self.pos
@@ -221,9 +234,11 @@ class _Reader:
         for level in desc.data_levels():
             if level.flags & SC_EXTERNALIZABLE and not level.flags & SC_BLOCK_DATA:
                 raise LscError("externalizable class %s does not write block data (protocol version 1)" % level.name, start)
+            self.spend(1, start)
             part = ClassData(level)
             obj.data.append(part)
             if level.flags & SC_SERIALIZABLE:
+                self.spend(len(level.fields), start)
                 for field in level.fields:
                     part.values[field.name] = (yield self.object()) if field.type_code in _OBJECT_CODES else self.primitive(field.type_code)
                 has_annotation = bool(level.flags & SC_WRITE_METHOD)
@@ -245,6 +260,7 @@ class _Reader:
         size = _PRIMITIVES[code][1] if code in _PRIMITIVES else 1  # a reference is at least one token byte
         if count < 0 or count * size > self.end - self.pos:
             raise LscError("array of %d elements does not fit in the bytes left" % count, at)
+        self.spend(1 if code == "B" else count, at)
         if code in _PRIMITIVES:
             array.items = self.primitive_items(code, count, size)
         else:
@@ -289,11 +305,11 @@ def drive(reader: _Reader, root: _Gen) -> Any:
     return result
 
 
-def read_objects(data: bytes) -> Tuple[List[Any], List[Any], int]:
-    """Parse the contents after the magic, which the caller has checked. Returns (top-level items, handles, end offset)."""
+def read_objects(data: bytes) -> Tuple[List[Any], List[Any], int, int]:
+    """Parse the contents after the magic, which the caller has checked. Returns (top-level items, handles, end offset, stored values)."""
     if len(data) > MAX_FILE_BYTES:
         raise LscError("%d bytes is over the %d byte limit" % (len(data), MAX_FILE_BYTES))
     reader = _Reader(data)
     reader.pos = 4
     items = drive(reader, reader.top_level())
-    return items, reader.handles, reader.pos
+    return items, reader.handles, reader.pos, reader.cells
