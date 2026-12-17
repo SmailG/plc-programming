@@ -23,11 +23,13 @@ from __future__ import annotations
 import re
 
 from .findings import Finding, error, warning
-from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES,
-                        MAX_REM, MODULE_KINDS, MODULES, GLOBAL_ALLOWED, GLOBAL_PARAMS, NEEDS_WRITER, OUTPUT_MAY_STAY_OPEN, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_VALUE, NETWORKED, PARTNER_WRITABLE, SHIFT_BITS, SHIFT_REGISTERS, SYSTEM_FLAGS,
-                        WRITABLE)
+from .logo_blocks import parameter_rules
+from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM, MODULE_KINDS,
+                        MODULES, NEEDS_WRITER, NETWORKED, OUTPUT_MAY_STAY_OPEN, PARTNER_WRITABLE, SHIFT_REGISTERS,
+                        SYSTEM_FLAGS, WRITABLE)
 from .logo_graph import feedback_groups, unwritten_reads
 from .logo_parse import PLAIN_KEY, REF, Spec, key as _key, parse as _parse
+from .logo_refs import check_ref
 
 
 def _hardware(spec: Spec) -> dict[str, int] | None:
@@ -76,47 +78,6 @@ def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None,
                 spec.out.append(make("LG003", f"module {name} takes the {label} to {have}, over the {avail[kind]} of LOGO! {spec.gen}", no))
 
 
-def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
-    """S1 to S8 on every generation; S1.1 to S4.8 on 0BA7 and 0BA8 only."""
-    register, _, bit = digits.partition(".")
-    dotted = bool(bit)
-    ok = 1 <= int(bit or register) <= SHIFT_BITS and (not dotted or 1 <= int(register) <= SHIFT_REGISTERS[spec.gen])
-    if not ok or (dotted and spec.gen == "0BA6"):
-        want = "S1 to S8" if spec.gen == "0BA6" else "S1 to S8 or S1.1 to S4.8"
-        spec.out.append(error("LG003", f"{token.lstrip('!')} is not a shift register bit of LOGO! {spec.gen} ({want})", no))
-
-
-def _check_ref(token: str, spec: Spec, avail: dict[str, int] | None, no: int, sink: bool = False) -> None:
-    m = REF.match(token)
-    if m is None:
-        spec.out.append(error("LG005", f"cannot read connection {token!r}", no))
-        return
-    name, kind, digits = token.lstrip("!"), m.group(2).upper(), m.group(3)
-    if kind in CONSTANTS and digits is None:
-        return
-    if kind == "B" and digits is not None:
-        if "." in digits:
-            spec.out.append(error("LG003", f"{name} is not a block number: only shift register bits (S1.1 to S4.8) have a dot", no))
-        elif int(digits) not in spec.numbers:
-            spec.out.append(error("LG003", f"{name} refers to a block that is not defined", no))
-        return
-    if kind == "X" and not sink:
-        spec.out.append(error("LG003", f"{name} is an open connector that takes the output of an unused block ({name} = B7), "
-                                       "not an input; leave an input open with a bare X", no))
-        return
-    if avail is None:
-        return
-    unknown = digits is None or (kind != "S" and (kind not in avail or "." in digits))
-    if unknown:
-        spec.out.append(error("LG003", f"{name} is not a connector this checker knows "
-                                       f"(I, AI, Q, AQ, M, AM, C, NI, NAI, NQ, NAQ, B, S, F, Hi, Lo, X)", no))
-    elif kind == "S":
-        _shift_bit(token, digits, spec, no)
-    elif not 1 <= int(digits) <= avail[kind]:
-        have = f"{kind}1 to {kind}{avail[kind]}" if avail[kind] else f"no {kind}"
-        spec.out.append(error("LG003", f"{kind}{digits} is not on this hardware ({spec.gen}, {spec.base}): it has {have}", no))
-
-
 def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     terminals: dict[str, int] = {}
     names: dict[str, int] = {}
@@ -125,7 +86,7 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         if m and (m.group(1) or (m.group(3) is None and m.group(2).upper() in CONSTANTS)):
             spec.out.append(error("LG005", f"IO {terminal!r} is not a terminal: name one such as I1, Q1 or M5 (not an inverted input or a constant)", no))
             continue
-        _check_ref(terminal, spec, avail, no, sink=True)  # naming X1 is not reading it
+        check_ref(terminal, spec, avail, no, sink=True)  # naming X1 is not reading it
         for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
                                   ("name", names, name.upper() if name else None)):
             if value is not None and value in seen:
@@ -137,12 +98,12 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
 
 def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     _io_rules(spec, avail)
-    _parameter_rules(spec, avail)
+    parameter_rules(spec, avail)
     written: dict[str, int] = {}
     reads: list[tuple[int, str]] = []
     for no, _, _, inputs, _ in spec.blocks:
         for token in inputs:
-            _check_ref(token, spec, avail, no)
+            check_ref(token, spec, avail, no)
             reads.append((no, token))
     for no, target, source in spec.assigns:
         reads.append((no, source))  # a read even when the line is rejected below: no LG008 cascade for its source
@@ -150,11 +111,11 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         if kind not in WRITABLE:
             spec.out.append(error("LG005", f"{target} cannot be written; only {', '.join(sorted(WRITABLE))} take a source", no))
             continue
-        _check_ref(target, spec, avail, no, sink=True)
+        check_ref(target, spec, avail, no, sink=True)
         if source.startswith("!"):
             spec.out.append(error("LG005", f"{target} = {source}: only function inputs can be inverted; put a NOT block in between", no))
         else:
-            _check_ref(source, spec, avail, no)
+            check_ref(source, spec, avail, no)
         key = _key(target)
         if key in written:
             spec.out.append(error("LG002", f"{target} is written by line {written[key]} and again here; one source per output or flag", no))
@@ -165,41 +126,6 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     _unwritten_rule(spec, reads, set(written))
     _unread_rule(spec, reads)
     _recursion_rule(spec)
-
-
-def _time_rule(spec: Spec, avail: dict[str, int] | None, no: int, number: int, name: str, value: str | None) -> None:
-    """T, TH or TL: a number and a unit, or another block's value (functions.md: T "may follow the actual value of another block")."""
-    if value is not None and TIME_VALUE.fullmatch(value):
-        return
-    if value is not None and re.fullmatch(r"B\d{1,4}", value, re.I | re.A):
-        return _check_ref(value, spec, avail, no)
-    spec.out.append(error("LG007", f"B{number}: {name.upper()}={(value or '')[:30]!r} is not a time: write a number and a unit "
-                                   "such as T=5.00s (s, m or h), or another block, T=B3", no))
-
-
-def _parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
-    """LG007: the `;` fields of each block: a key twice, a key the function does not take, a time that is missing or unreadable."""
-    for no, number, func, _, _ in (b for b in spec.blocks if b[2] in FUNCTIONS):  # an unknown function is LG004 of its own
-        allowed = PARAM_ALLOWED.get(func, GLOBAL_ALLOWED)
-        given: set[str] = set()
-        for name, value in spec.params[number]:
-            if name == "ret" and value is None:  # a bare `ret` is LG005 of its own
-                continue
-            if name in given:
-                spec.out.append(error("LG007", f"B{number}: {name[:30]!r} is given twice; one value per parameter", no))
-                continue
-            given.add(name)
-            if name not in allowed:
-                known = ", ".join(PARAM_KEYS.get(func, GLOBAL_PARAMS) + ("ret",))
-                spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not a parameter of {func} that this checker knows "
-                                                 f"(known: {known}); a typo such as rem for ret is ignored by the memory count", no))
-            elif name.upper() in TIME_KEYS:
-                _time_rule(spec, avail, no, number, name, value)
-            elif value is None:
-                spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not key=value", no))
-        for key in REQUIRED_TIMES.get(func, ()):
-            if key.lower() not in given:
-                spec.out.append(error("LG007", f"B{number}: {func} needs {key} (for example {key}=5.00s); it is not given", no))
 
 
 def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str]) -> None:
