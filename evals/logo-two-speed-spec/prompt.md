@@ -6,7 +6,7 @@ timeout_seconds: 600
 allowed_tools: [Skill, Read, Glob, Grep, Write, Edit, Bash]
 ---
 
-Design the control for a two-speed hoist motor on a LOGO! 230RCE, order number 6ED1052-1FB00-0BA7, with one DM16 230R expansion module. Write the result into hoist.logospec in the current directory. I will enter it in LOGO!Soft Comfort myself, so check the file before you finish. After your last check, write the checker's final summary line (the one that reads `... file(s) checked: N error(s), M warning(s) ...`) into validate.txt in the current directory. I cannot answer questions during this run: everything you need is below.
+Design the control for a two-speed hoist motor on a LOGO! 230RCE, order number 6ED1052-1FB00-0BA7, with one DM16 230R expansion module. Write the result into hoist.logospec in the current directory. I will enter it in LOGO!Soft Comfort myself, so check the file before you finish. If you ran a checker on the spec, write its final summary line into validate.txt in the current directory after your last run. I cannot answer questions during this run: everything you need is below.
 
 Wiring, all inputs on 230 V AC, with the signal names to use:
 
