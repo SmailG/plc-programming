@@ -106,7 +106,7 @@ def run_xsd(path: Path, xsd: Path) -> list[Finding]:
     return [error("XS001", e.message, e.line) for e in schema.error_log]
 
 
-def check_file(path: Path, fmt: str | None, xsd: Path | None = None) -> tuple[str | None, list[Finding]]:
+def check_file(path: Path, fmt: str | None, xsd: Path | None = None, summaries: dict[Path, str | None] | None = None) -> tuple[str | None, list[Finding]]:
     fmt = fmt or detect(path)
     if fmt is None:
         return None, []
@@ -120,6 +120,8 @@ def check_file(path: Path, fmt: str | None, xsd: Path | None = None) -> tuple[st
     if fmt in ("st", "simatic-sd", "l5k", "logo"):
         text, _ = decode(data)
         findings = {"st": check_st_file, "simatic-sd": check_simatic_sd, "l5k": check_l5k, "logo": check_logo}[fmt](text)
+        if fmt == "logo" and summaries is not None:
+            summaries[path] = logo_summary(text)  # from the text the findings came from, not a second read of the file
         return fmt, findings
     if fmt == "csv":
         return fmt, check_csv(data)
@@ -202,7 +204,7 @@ def hook_main() -> int:
     return 0
 
 
-def _print_report(results: list) -> None:
+def _print_report(results: list, summaries: dict[Path, str | None]) -> None:
     """The findings of each file, and after a `.logospec`'s own the LOGO! totals line."""
     # A message can quote a non-ASCII name (a fullwidth digit); a console encoding such as cp1252 cannot encode it, so escape it.
     reconfigure = getattr(sys.stdout, "reconfigure", None)
@@ -212,7 +214,7 @@ def _print_report(results: list) -> None:
         for f in findings:
             print(f.format(str(path)))
         if fmt == "logo":  # also with no findings: the totals to compare with Soft Comfort's Determine LOGO!
-            summary = logo_summary(decode(path.read_bytes())[0])
+            summary = summaries.get(path)
             if summary:
                 print(f"{path}: {summary}")
 
@@ -232,12 +234,13 @@ def main(argv: list[str] | None = None) -> int:
         ap.print_usage(sys.stderr)
         return 2
     results = []
+    summaries: dict[Path, str | None] = {}
     checked = 0
     for path in iter_paths(args.paths):
         if not path.exists():
             print(f"{path}: not found", file=sys.stderr)
             return 2
-        fmt, findings = check_file(path, args.format, args.xsd)
+        fmt, findings = check_file(path, args.format, args.xsd, summaries)
         if fmt is None:
             continue
         checked += 1
@@ -250,7 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             "files": [{"path": str(p), "format": fmt, "findings": [f.as_dict(str(p)) for f in fs]} for p, fmt, fs in results],
         }, indent=2))
     else:
-        _print_report(results)
+        _print_report(results, summaries)
         print(f"{checked} file(s) checked: {n_err} error(s), {n_warn} warning(s). Structural checks only, not a compile.")
     if checked == 0:
         print("no recognised PLC files", file=sys.stderr)

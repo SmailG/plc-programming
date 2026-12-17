@@ -6,18 +6,21 @@ pins the per-function costs; the cost table itself is checked against the manual
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 import plc_validate  # noqa: E402
-from plccheck.logo import check_logo as _check_logo  # noqa: E402
+from plccheck.logo import check_logo as _check_logo, logo_summary  # noqa: E402
 from plccheck.logo_data import FUNCTIONS  # noqa: E402
 
 HEADER = "LOGO 0BA6\nBASE 230RC\nMODULE DM8 230R\n"
@@ -299,6 +302,34 @@ class Registration(unittest.TestCase):
             plain.write_text(self.BAD, encoding="utf-8")
             r = subprocess.run([sys.executable, str(self.SCRIPT), "--format", "logo", str(plain)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
+
+    def test_the_totals_line_comes_from_the_text_that_was_checked(self):
+        """The file is read once: a file that vanishes (or changes) after its check cannot crash or contradict the totals line."""
+        real = plc_validate.check_logo
+        with tempfile.TemporaryDirectory() as d:
+            spec = Path(d) / "ok.logospec"
+            spec.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+
+            def check_then_delete(text):
+                found = real(text)
+                spec.unlink()  # between the check and the report
+                return found
+
+            out = io.StringIO()
+            with mock.patch.object(plc_validate, "check_logo", check_then_delete), contextlib.redirect_stdout(out):
+                code = plc_validate.main([str(spec)])
+        self.assertEqual(code, 0)
+        self.assertIn(f"{spec}: {logo_summary(EXAMPLE.read_text(encoding='utf-8'))}", out.getvalue())
+        self.assertIn("1 file(s) checked: 0 error(s), 0 warning(s)", out.getvalue())
+
+    def test_a_json_run_has_no_totals_line(self):
+        with tempfile.TemporaryDirectory() as d:
+            spec = Path(d) / "ok.logospec"
+            spec.write_text(EXAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                plc_validate.main(["--json", str(spec)])
+            self.assertNotIn("totals", out.getvalue())
 
 
 if __name__ == "__main__":

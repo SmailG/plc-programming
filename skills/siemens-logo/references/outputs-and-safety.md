@@ -61,9 +61,10 @@ Rules for any spec, design recommendations unless cited:
   independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output. An over-travel limit switch of a hoist or similar is such a limit:
   wire it into the contactor circuit, outside LOGO!, in addition to the operational limits the program reads.
 - LOGO! may read an **auxiliary contact of the safety contactor** as a status input, to light a lamp or report to another system. It must not release or defeat the stop.
-  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
-  [design-patterns.md](design-patterns.md)). That gate is a convenience of the program, not part of the stop chain.
+  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (if LOGO! reads I7 as 0, the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
+  [design-patterns.md](design-patterns.md)). An opening too short for LOGO! to read leaves the commands on while a button is held; the sources give no minimum open time.
+  Because of this, that gate is a convenience of the program, not part of the stop chain: the stop itself is the hardwired contactor chain.
 - A normal stop button in a LOGO! program is a process function. If a stop is also protective, say so and move it out of LOGO!.
-- A hold-to-run design stores no run state (see [design-patterns.md](design-patterns.md)); with the armed latch of the example a button still held when power or the safety contactor returns does not restart the motor.
+- A hold-to-run design stores no run state (see [design-patterns.md](design-patterns.md)); with the armed latch of the example a button still held when power returns to LOGO! does not restart the motor. A button still held when the safety contactor returns does not restart it only if LOGO! read the opening.
 - Before commissioning, test the function and the foreseeable faults, including power loss and power return ([M] pp. 30-31).
 - If the machine needs a safety function, it needs a separate safety controller or safety relay. Do not offer a LOGO! program as that function, and do not call a spec "safe".

@@ -93,6 +93,19 @@ class Parameters(unittest.TestCase):
         self.assertEqual(codes(HEADER + "B2 UPDOWN_COUNTER I1 I2\nB1 ON_DELAY I1 ; T=B2\nQ1 = B1\nQ2 = B2\n"), [])
         self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T=B9\nQ1 = B1\n"), ["LG003@4"])
 
+    def test_a_block_valued_parameter_that_is_not_a_time_must_name_a_block_that_exists(self):
+        counter = HEADER + "B1 UPDOWN_COUNTER I1 I2 ; On={}\nQ1 = B1\n"
+        self.assertEqual(codes(counter.format("B9")), ["LG003@4"])
+        self.assertEqual(codes(counter.format("b9")), ["LG003@4"])  # any case, as in the inputs
+        self.assertEqual(codes(counter.format("B1")), [])  # control: a block that exists
+        self.assertEqual(codes(counter.format("5")), [])  # control: a number is no block reference
+        self.assertEqual(codes(HEADER + "B1 ON_DELAY I1 ; T=B9\nQ1 = B1\n"), ["LG003@4"])  # a time key is still reported once, not twice
+
+    def test_a_block_valued_parameter_that_is_not_a_time_counts_as_a_read_for_lg008(self):
+        reader = HEADER + "B2 AND I1 X\nB1 UPDOWN_COUNTER I1 I2 ; On=B2\nQ1 = B1\n"
+        self.assertEqual(unread(reader), [])
+        self.assertEqual(unread(reader.replace("On=B2", "On=5")), [("warning", 4)])  # control: without the reference B2 is unread
+
     def test_the_times_of_a_timer_that_does_not_need_them_are_read_when_given(self):
         self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X\nQ1 = B1\n"), [])  # TH and TL are not required here
         self.assertEqual(codes(HEADER + "B1 ASYNC_PULSE I1 X ; TH=banana ; TL=2s\nQ1 = B1\n"), ["LG007@4"])
