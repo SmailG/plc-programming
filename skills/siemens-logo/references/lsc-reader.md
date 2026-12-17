@@ -34,11 +34,11 @@ Plain files are a Java object serialization stream ([lsc_stream.py](../../../scr
 
 ### Decoded
 
-| Block (spec function) | Decoded | Confirmed by |
+| Block (spec function) | Decoded | Oracle material (a public sample's) |
 |---|---|---|
-| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH | `T` in seconds (`5.00s`) and minutes (`02:00m`); a `T` taken from another block is `T=B<n>` | printed circuits and screenshots; a README for `T=B<n>` |
-| AI_AMPLIFIER | `gain`, `offset` for the 0 to 10 V sensor and no sensor (gain is stored times 100). For the 0 to 10 V sensor they are decoded only when the stored measured range agrees with them, in whole numbers (`measured * 100 == internal * gain + offset * 100` at both ends); otherwise `?` with the stored values in the comment | printed circuits; a README for gain 0.3 and offset 10 |
-| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE | `ret=off` (a stored false) | printed circuits ("Rem = off") |
+| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH | `T` in seconds (`5.00s`) and minutes (`02:00m`); a `T` taken from another block is `T=B<n>` | printed circuits and screenshots that show the time of an ON_DELAY, an OFF_DELAY and a STAIRWAY_SWITCH block in seconds and in minutes; a README that states a time taken from another block |
+| AI_AMPLIFIER | `gain`, `offset` for the 0 to 10 V sensor and no sensor (gain is stored times 100). For the 0 to 10 V sensor they are decoded only when the stored measured range agrees with them, in whole numbers (`measured * 100 == internal * gain + offset * 100` at both ends); otherwise `?` with the stored values in the comment | printed circuits of AI_AMPLIFIER blocks (gains 1.0, 3.0, 0.5, 0.33, -1.0 and 10.0, offsets 400 and -400, and a no-sensor block with gain -0.75 and offset 450); a README for a 0 to 10 V block with gain 0.3 and offset 10 |
+| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE | `ret=off` (a stored false) | printed circuits that show `Rem = off` on a block of each of these functions |
 
 Function, block number and wiring of every mapped class are read from the file; the classes whose function and wiring were checked against a printout or screenshot are PULSE_RELAY, ON_DELAY, OFF_DELAY, LATCHING_RELAY, AND, NOT, NAND_EDGE, XOR, AI_AMPLIFIER, ASYNC_PULSE, WEEKLY_TIMER, AI_THRESHOLD, STAIRWAY_SWITCH, MESSAGE, AI_COMPARATOR, UPDOWN_COUNTER and AI_MUX. The other mapped classes are not oracle-confirmed.
 
@@ -93,6 +93,32 @@ The file also stores settings for the whole program that the converter never rea
 
 Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a note that comment lines were left out) and a `?` in the design against a value the file holds. A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
 
+## Limits
+
+Every cap refuses with a message that names it (an `LscError`, exit 2) unless stated. Those that rest on the sample files say what the largest sample has; a cap is a refusal of a file nobody has been seen to write, not a statement about Soft Comfort.
+
+| Cap | Value | Where | What the samples reach |
+|---|---|---|---|
+| file size | 16 MiB (the design for `--compare`: 4 MiB) | `reader.MAX_FILE_BYTES`, `lsc_to_logospec.MAX_SPEC_BYTES` | 781,436 bytes |
+| stream handles | 1,000,000 | `reader.MAX_HANDLES` | 34,591 |
+| stored values (the parse budget) | 2,100,000 | `reader.MAX_CELLS` | 206,625 (10 times that) |
+| nesting | 50,000 | `reader.MAX_NESTING` | 836 |
+| class chain | 100 | `reader.MAX_CLASS_CHAIN` | 12 |
+| zip directory | 256 KiB; no zip64 record | `container.ZIP_DIRECTORY_CAP` | about 141 bytes |
+| zip members | 256 | `container.MAX_MEMBERS` | 2 (one sample project only) |
+| inflated bytes per container | 64 MiB, each member's declared size counted before it is read | `container.MAX_MEMBERS_TOTAL` | 6,085 |
+| compression methods | stored and deflate only | `container.OPENED_METHODS` | |
+| input connectors of one block | 32 | `circuit.MAX_IN_CONNECTORS` | 5 |
+| parameter connections of one block | 32 | `circuit.MAX_PARAMETER_LINKS` | 4 |
+| block number | 1 to 9999 | `circuit.MAX_BLOCK_NUMBER` | |
+| comment lines in one spec | 2000, the rest one counted note | `circuit.MAX_COMMENT_LINES` | 218 |
+| raw summary | 10 entries, 60 objects, 500 fields, 3 levels | `circuit_params.RAW_*` | |
+| text from a file | 100 characters in the spec, 120 on the summary, 300 in a message | `logospec_text.MAX_SHOWN`, `lsc_stream.MAX_TEXT`, `MAX_MESSAGE` | |
+| summary rows | 40 classes, 64 members | `lsc_stream.MAX_CLASS_ROWS`, `MAX_MEMBER_ROWS` | |
+| validator errors printed for a design | 20 | `lsc_to_logospec.MAX_DESIGN_ERRORS` | |
+
+Work is bounded as well as size: a shared object is walked once however many blocks hold it, and the tests `test_lsc_shared_linear.py` and `test_linear_lsc.py` check that the time grows linearly with the input.
+
 ## Local corpus (observation)
 
-On 137 public sample files (127 plain, 10 saved encrypted) the converter refused 60 (36 ladder, 14 containing a refused class, 10 on a device class without a generation), converted 15 completely and 52 with unknowns. The validator reports on the 67 converted files only the missing BASE line (67 errors), 854 `?` warnings, 31 LG008 warnings, 3 LG003 warnings and 3 duplicate-name warnings. These numbers describe that corpus, not the files in general.
+On 138 public sample files (10 saved encrypted, one a zip project, the rest plain) the converter refused 60 (36 ladder, 14 containing a refused class, 10 on a device class without a generation) and converted 68 with unknowns. Of those, 16 converted completely before the program-wide settings were counted as one unknown (`Not read`, above): the other 52 had unknowns of their own. The validator reports on the converted plain files only the missing BASE line, `?` warnings, LG008 warnings, LG003 warnings and duplicate-name warnings. A file compared with its own converted spec reports no difference and as many items not compared as the conversion has unknowns, on every converted plain file. These numbers describe that corpus, not the files in general.

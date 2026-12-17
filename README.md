@@ -142,7 +142,9 @@ subscribed and a second OPC UA session to the PLC is the wrong move. Quality 4 i
 object serialization stream; the reader is written from observation of public sample files. A
 parameter is decoded only where a printout, screenshot or README confirmed it, and every other
 value is a `?` with the stored raw values in a comment. A ladder file, a block class with no
-mapping and a file saved encrypted are refused, never guessed at.
+mapping and a file saved encrypted are refused, never guessed at. A compare lists everything the
+converter could not carry out of the file as not compared, and exits 3, not 0, when it found no
+difference but left items uncompared.
 
 ```bash
 python3 scripts/lsc_to_logospec.py program.lsc --base 230RCE -o program.logospec   # exit 0 complete, 1 with unknowns, 2 refused

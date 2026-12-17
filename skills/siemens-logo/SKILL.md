@@ -50,7 +50,7 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
 
 0. **If the user has the `.lsc` file, run the reader first** ([references/lsc-reader.md](references/lsc-reader.md)):
    `python3 scripts/lsc_to_logospec.py FILE.lsc --base <base module> [--module "<module>"]... -o program.logospec`.
-   Exit 0 means converted completely, 1 converted with unknowns (a `?` value or a `# not carried` comment: list each to the user), 2 refused or unreadable (the message says why).
+   Exit 0 means converted completely, 1 converted with unknowns (a `?` value, a `# not carried` comment, an unconfirmed-mapping mark or the `Not read` header line of program-wide settings: list each to the user; a file that stores those settings, which is every real file seen, always exits 1), 2 refused or unreadable (the message says why).
    A file saved encrypted cannot be read (Soft Comfort V8.3 and later saves encrypted files; some plain files from V8.3 and later exist too): ask for a PDF print or screenshots and continue with step 1.
    A ladder (`.lld`) program is refused: ask the user to save an FBD copy, or use step 1. The base module and expansion modules are not in the file: ask for them. Validate the result (below) and report every `?` as unknown.
    A converted circuit is as good as the reader's decoding: only the values listed as decoded in `references/lsc-reader.md` are values; the rest are `?`. Block numbers are the file's own.

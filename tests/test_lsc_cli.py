@@ -1,4 +1,4 @@
-"""scripts/lsc_stream.py: its summary, its exit codes, and that it prints no string stored in a file.
+"""scripts/lsc_stream.py: its summary, its exit codes, and that a string stored in a file is printed only escaped and cut.
 
 SYNTHETIC files only, written to a temporary directory.
 """
