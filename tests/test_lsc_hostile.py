@@ -169,7 +169,7 @@ class References(unittest.TestCase):
         return e
 
     def test_a_handle_that_points_nowhere(self):
-        for handle in (1, 0x7E0000 - 1, 0, 0xFFFFFFFF, 0x7E0000 + 5):
+        for handle in (1, 0x7E0000 - 1, 0, 0xFFFFFFFF, 0x7E0000 + 1, 0x7E0000 + 5):  # +1 is the next number to be given out
             e = self.with_one_string()
             e.u8(0x71).u32(handle)
             error = failure(self, e.bytes())
@@ -437,11 +437,19 @@ class ZipMembers(unittest.TestCase):
         with mock.patch.object(container, "ZIP_DIRECTORY_CAP", size - 1):
             self.assertEqual(classify(data).kind, UNKNOWN)
 
+    def test_a_zip_with_a_damaged_directory_is_unknown(self):
+        data = zip_with([("a.lsc", b"x")])
+        damaged = data.replace(b"PK\x01\x02", b"PK\x01\x00")
+        self.assertNotEqual(damaged, data)
+        info = classify(damaged)
+        self.assertEqual(info.kind, UNKNOWN)
+        self.assertIn("unreadable zip", info.reason)
+
     def test_a_zip_without_an_end_record_is_unknown_and_so_is_one_cut_in_it(self):
         for data in (b"PK\x03\x04" + b"\x00" * 40, zip_with([("a", b"x")])[:-10]):
-            self.assertEqual(classify(data).kind, UNKNOWN)
+            self.assertEqual((classify(data).kind, classify(data).reason), (UNKNOWN, "zip has no end record"))
         cut_end = b"PK\x03\x04" + b"\x00" * 10 + b"PK\x05\x06" + b"\x00" * 5
-        self.assertEqual(classify(cut_end).kind, UNKNOWN)
+        self.assertEqual((classify(cut_end).kind, classify(cut_end).reason), (UNKNOWN, "zip has no end record"))
 
     def test_member_names_with_a_path_are_only_names(self):
         data = zip_with([("../../etc/x.lsc", Enc().header().bytes())])

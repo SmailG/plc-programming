@@ -21,6 +21,7 @@ sys.path.insert(0, str(HERE))
 
 import lsc_stream  # noqa: E402
 from lsc_synth import Enc  # noqa: E402
+from test_lsc_hostile import lie_about_size, zip_with  # noqa: E402
 from test_lsc_stream import encrypted_bytes  # noqa: E402
 
 SECRET = "synthetic-stored-text-9f3"
@@ -81,6 +82,14 @@ class Summary(unittest.TestCase):
         self.assertIn("saver version: none in the file", out)
         self.assertIn("hardware class: None", out)
 
+    def test_a_version_object_missing_fields_prints_question_marks(self):
+        e = Enc().header()
+        e.u8(0x73).classdesc("DE.siemens.ad.logo.util.Version", [("I", "majorVersion", None)])
+        e.handle()
+        e.i32(8)
+        _, out, _ = run(e.bytes())
+        self.assertIn("saver version: 8.?.? built ?", out)
+
     def test_an_encrypted_file_is_reported_and_exits_1(self):
         code, out, _ = run(encrypted_bytes(figures=9))
         self.assertEqual(code, 1)
@@ -135,6 +144,17 @@ class Zip(unittest.TestCase):
         code, out, _ = run(self.zip_of([("a.lsc", data[:-10])]))
         self.assertEqual(code, 2)
         self.assertIn("  damaged:", out)
+
+    def test_the_worst_member_decides_the_exit_code_whatever_the_order(self):
+        broken, sealed = ("a.lsc", circuit()[:-10]), ("b.lsc", encrypted_bytes())
+        for members in ([broken, sealed], [sealed, broken]):
+            self.assertEqual(run(self.zip_of(members))[0], 2)
+
+    def test_a_member_that_cannot_be_read_is_reported_and_exits_2(self):
+        data = lie_about_size(zip_with([("a.lsc", circuit())]), 2 ** 31 - 1)
+        code, out, _ = run(data)
+        self.assertEqual(code, 2)
+        self.assertIn("  damaged: member 'a.lsc' declares 2147483647 bytes", out)
 
     def test_a_member_name_cannot_inject_lines(self):
         _, out, _ = run(self.zip_of([("a\nkind: plain\x1b[2J.lsc", b"x")]))

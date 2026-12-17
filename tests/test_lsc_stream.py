@@ -70,7 +70,8 @@ class Classify(unittest.TestCase):
         self.assertEqual((info.kind, info.header), (ENCRYPTED, (8, 4, 100, 17)))
         with self.assertRaises(LscError) as caught:
             parse_stream(data)
-        self.assertIn("encrypted", caught.exception.reason)
+        self.assertEqual(caught.exception.reason, container.ENCRYPTED_NOTE)
+        self.assertIn("does not decrypt", caught.exception.reason)
         self.assertIsNone(caught.exception.offset)
 
     def test_a_header_cut_short_is_not_a_known_kind(self):
@@ -167,6 +168,7 @@ class ParseObjects(unittest.TestCase):
         stream = parse(e)
         leaf, = stream.items
         self.assertEqual([(d, n, v) for d, n, v in leaf.fields()], [("demo.Root", "b", 1), ("demo.Leaf", "a", 2)])
+        self.assertEqual([level.desc.name for level in leaf.data], ["demo.Root", "demo.Leaf"])  # Mid wrote nothing, so it has no entry
         self.assertTrue(leaf.is_a("demo.Mid"))
         self.assertEqual(list(stream.instances("demo.Mid")), [leaf])
         self.assertEqual(list(stream.instances("demo.Mid", subclasses=False)), [])
@@ -189,6 +191,15 @@ class ParseObjects(unittest.TestCase):
         self.assertEqual([b.data for b in items[:2]], [b"\x01\x02", b"abc"])
         self.assertTrue(all(isinstance(b, BlockData) for b in items[:2]))
         self.assertEqual(items[2:], ["note", None])
+
+    def test_a_write_method_with_no_fields_still_writes_an_annotation(self):
+        e = Enc().header()
+        e.u8(0x73).classdesc("demo.OnlyAnnotation", flags=SC_SERIALIZABLE | SC_WRITE_METHOD)
+        e.handle()
+        e.block(b"\x07")
+        e.end_block()
+        only, = parse(e).items
+        self.assertEqual([b.data for b in only.data[0].annotation], [b"\x07"])
 
     def test_a_serializable_class_without_a_write_method_has_no_annotation(self):
         node, = parse(one_node_stream()).items
@@ -267,6 +278,24 @@ class ParseObjects(unittest.TestCase):
                 parse_stream(data)
             self.assertEqual((caught.exception.reason, caught.exception.offset), ("string is not valid modified UTF-8", 25), body)
 
+    def test_a_field_type_name_may_be_a_reference_or_a_long_string(self):
+        e = Enc().header()
+        e.u8(0x72).raw(b"\x00\x01Q").raw(struct.pack(">Q", 1))
+        e.handle()
+        e.u8(SC_SERIALIZABLE).u16(3)
+        e.u8(ord("L")).raw(b"\x00\x01x")
+        name = e.string("Ljava/lang/Object;")
+        e.u8(ord("L")).raw(b"\x00\x01y")
+        e.ref(name)                                                    # the second field repeats the first one's type name
+        e.u8(ord("L")).raw(b"\x00\x01z")
+        e.raw(bytes([TC_LONGSTRING]) + struct.pack(">Q", 3) + b"Lq;")
+        e.handle()
+        e.end_block()
+        e.null()
+        desc, = parse(e).items
+        self.assertEqual([(f.name, f.class_name) for f in desc.fields],
+                         [("x", "Ljava/lang/Object;"), ("y", "Ljava/lang/Object;"), ("z", "Lq;")])
+
     def test_the_top_level_figures_are_the_leading_run_of_figure_objects(self):
         e = Enc().header(8, 2, 100, 2)
         e.u8(0x73)
@@ -303,12 +332,13 @@ class Queries(unittest.TestCase):
         diagram = None
         for _ in range(diagrams):
             e.u8(0x73)
-            if diagram is None:
+            first = diagram is None
+            if first:
                 diagram = e.classdesc(DIAGRAM, [("L", "fHardware", "Ljava/lang/Object;")])
             else:
                 e.ref(diagram)
             e.handle()
-            if hardware and diagrams == 1:
+            if hardware and first:                                     # only the first diagram names a board
                 e.u8(0x73).classdesc("demo.hw.Board")
                 e.handle()
             else:
