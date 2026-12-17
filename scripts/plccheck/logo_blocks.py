@@ -29,8 +29,8 @@ def _time_source(spec: Spec, avail: dict[str, int] | None, functions: dict[int, 
     check_ref(value, spec, avail, no)
     func = functions.get(int(value[1:]))
     if spec.gen is not None and func in FUNCTIONS and func != "UDF" and func not in TIME_SOURCES[spec.gen]:
-        spec.out.append(error("LG007", f"B{number}: {name.upper()}={value[:30]} follows a {func}, which gives no value to a time on LOGO! {spec.gen} "
-                                       "(references/functions.md lists the blocks a time can follow)", no))
+        spec.out.append(error("LG007", f"B{number}: {name.upper()}={value[:30]} follows {value[:30].upper()} ({func}), which gives no value to a time on "
+                                       f"LOGO! {spec.gen} (references/circuit-spec-format.md lists the blocks a time can follow)", no))
 
 
 def _key_problem(func: str, name: str) -> str | None:

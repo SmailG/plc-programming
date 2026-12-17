@@ -6,6 +6,7 @@ timebase, the blocks T can follow, the 0BA7 additions) and the LOGO! 8 manual 06
 
 from __future__ import annotations
 
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -14,8 +15,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from plccheck.logo import check_logo  # noqa: E402
+from plccheck.logo_data import TIME_SOURCES  # noqa: E402
 
 HEADER = "LOGO 0BA6\nBASE 230RC\n"
+DOC = HERE.parent / "skills" / "siemens-logo" / "references" / "circuit-spec-format.md"
+
+
+def documented_sources(gen: str) -> frozenset[str]:
+    """The function names in the format reference's sentence on the blocks a time can follow: the 0BA6 list, and with the 0BA7 and 0BA8 additions."""
+    text = " ".join(DOC.read_text(encoding="utf-8").split())
+    sentence = text.split("The block must be one that gives such a value:")[1].split("Any other block")[0]
+    first, later = sentence.split(" on 0BA7 and 0BA8 also ")
+    names = lambda part: frozenset(re.findall(r"`([A-Z_]+)`", part))  # noqa: E731
+    return names(first) if gen == "0BA6" else names(first) | names(later)
 
 
 def lg007(text: str) -> list[str]:
@@ -90,7 +102,7 @@ class TimeFollowsABlock(unittest.TestCase):
             with self.subTest(gen="0BA6", source=source):
                 found = self.follow("0BA6", source, inputs=inputs)
                 self.assertEqual(len(found), 1)
-                self.assertIn(f"B1: T=B2 follows a {source}, which gives no value to a time on LOGO! 0BA6", found[0])
+                self.assertIn(f"B1: T=B2 follows B2 ({source}), which gives no value to a time on LOGO! 0BA6", found[0])
 
     def test_a_gate_a_latch_or_a_softkey_gives_no_value(self):
         for source in ("AND", "LATCHING_RELAY", "SOFTKEY", "PULSE_RELAY"):
@@ -98,13 +110,24 @@ class TimeFollowsABlock(unittest.TestCase):
                 with self.subTest(source=source, gen=gen):
                     found = self.follow(gen, source)
                     self.assertEqual(len(found), 1)
-                    self.assertIn(f"follows a {source}", found[0])
+                    self.assertIn(f"follows B2 ({source})", found[0])
 
     def test_the_block_number_of_a_time_is_read_in_any_case_and_up_to_four_digits(self):
         self.assertEqual(lg007(HEADER + "B2 AI_MUX I1\nB1 ON_DELAY I1 ; T=b2\nQ1 = B1\nQ2 = B2\n"), [])  # lowercase b is a block as everywhere else
         self.assertEqual(len(lg007(HEADER + "B2 AND I1\nB1 ON_DELAY I1 ; T=b2\nQ1 = B1\nQ2 = B2\n")), 1)  # and is judged like B2
         self.assertEqual(lg007(HEADER + "B1000 AI_MUX I1\nB1 ON_DELAY I1 ; T=B1000\nQ1 = B1\nQ2 = B1000\n"), [])
         self.assertEqual(len(time_of("B10000")), 1)  # five digits: not a block number, so not a time either
+
+    def test_the_message_points_at_the_file_that_holds_the_list_and_the_list_is_there(self):
+        message = self.follow("0BA6", "AND")[0]
+        self.assertIn("references/circuit-spec-format.md", message)
+        self.assertNotIn("functions.md", message)
+        self.assertTrue(DOC.exists())  # the pointer is a file that exists, and the lists in it are the ones the checker uses:
+        for gen in ("0BA6", "0BA8"):
+            self.assertEqual(documented_sources(gen), TIME_SOURCES[gen], gen)
+        self.assertEqual(TIME_SOURCES["0BA7"], TIME_SOURCES["0BA8"])
+        self.assertGreater(len(documented_sources("0BA6")), 5)
+        self.assertNotIn("RANDOM_GENERATOR", documented_sources("0BA8"))  # a timer of the table the manual does not list
 
     def test_th_and_tl_follow_the_same_list(self):
         self.assertEqual(len(lg007(HEADER + "B2 AND I1 I2\nB1 ONOFF_DELAY I1 ; TH=B2 ; TL=1s\nQ1 = B1\nQ2 = B2\n")), 1)
