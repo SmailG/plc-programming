@@ -19,7 +19,9 @@ becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters; the class list sho
 each with a count of the rest. Block texts, names, comments and the stored password field are never printed.
 
 Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, a zip member that was not a plain
-circuit, or circuit members past the 64 summarised), 2 usage or a file that is unreadable or damaged.
+circuit, or circuit members past the 64 summarised), 2 usage or a file that is unreadable or damaged. A zip member that meets the
+budget its project shares (the members together may build as many stored values as one stream) is reported as `not read`, not as `damaged`:
+the members before it used the budget, and nothing is known about the member itself.
 Standard library only; Python 3.9 or later.
 """
 
@@ -36,7 +38,7 @@ from lscstream.circuit_model import quote_text, safe_text  # noqa: E402
 from lscstream.container import (  # noqa: E402
     ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
 )
-from lscstream.errors import LscError  # noqa: E402
+from lscstream.errors import LscBudgetSpent, LscError  # noqa: E402
 from lscstream.byte_reader import CellBudget  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
@@ -71,6 +73,9 @@ def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget]
         return [indent + line for line in lines], EXIT_FATAL
     try:
         stream = parse_stream(data, budget)
+    except LscBudgetSpent as exc:  # the members before this one used the budget: nothing is known about this one
+        lines.append("not read: %s" % _text(exc, MAX_MESSAGE))
+        return [indent + line for line in lines], EXIT_FATAL
     except LscError as exc:
         leftover = len(data) - (exc.offset or 0)
         lines += ["damaged: %s" % _text(exc, MAX_MESSAGE), "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]

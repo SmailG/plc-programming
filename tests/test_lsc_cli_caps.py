@@ -105,8 +105,22 @@ class SharedParseBudget(unittest.TestCase):
         with mock.patch.object(byte_reader, "MAX_CELLS", cells * 2 + cells // 2):  # room for two members and a half
             code, out, _ = run(data, "p.mnp")
         self.assertEqual(code, 2)
-        self.assertEqual(out.count("damaged: more than"), 3)
         self.assertEqual(out.count("saver version"), 2)
+        self.assertEqual(out.count("  not read: the parse budget of the whole project"), 3)
+        self.assertNotIn("damaged", out)  # the members after the spent budget are not called damaged
+
+    def test_a_circuit_too_big_for_a_whole_budget_of_its_own_is_still_called_damaged(self):
+        from lscstream import byte_reader, reader
+        member = circuit()
+        with mock.patch.object(byte_reader, "MAX_CELLS", 1_000):
+            cells = reader.read_objects(member)[3]
+        with mock.patch.object(byte_reader, "MAX_CELLS", cells - 1):
+            for data, name in ((member, "c.lsc"), (zip_of([("a.lsc", member)]), "p.mnp")):
+                with self.subTest(name):
+                    code, out, _ = run(data, name)
+                    self.assertEqual(code, 2)
+                    self.assertIn("damaged: more than %d stored values (the parse budget)" % (cells - 1), out)
+                    self.assertNotIn("not read:", out)
 
 
 class ZipMessages(unittest.TestCase):

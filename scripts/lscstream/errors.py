@@ -1,4 +1,4 @@
-"""The one exception type of the package."""
+"""The exception type of the package, and the one subclass a caller tells apart."""
 
 from __future__ import annotations
 
@@ -17,3 +17,8 @@ class LscError(ValueError):
         super().__init__(reason if offset is None else "%s (at offset %d)" % (reason, offset))
         self.reason = reason
         self.offset = offset
+
+
+class LscBudgetSpent(LscError):
+    """The stored values that the members of one container share ran out in this stream. It says nothing about the stream: a member that
+    would parse on its own raises this too, once the members before it have used the budget."""

@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 
 from lscstream import byte_reader, reader  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
-from lscstream.errors import LscError  # noqa: E402
+from lscstream.errors import LscBudgetSpent, LscError  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
 
 from test_lsc_hostile import OBJECT, failure  # noqa: E402
@@ -132,6 +132,29 @@ class SharedBudget(unittest.TestCase):
                 parse_stream(data, budget)
         self.assertIn("100 stored values", caught.exception.reason)
         self.assertEqual(budget.remaining, 0)
+
+    def test_a_stream_that_meets_a_spent_shared_budget_says_the_projects_budget_is_spent_and_not_that_it_is_damaged(self):
+        data = level_chain(10, 3)  # 35 cells
+        with mock.patch.object(byte_reader, "MAX_CELLS", 100):
+            budget = byte_reader.CellBudget()
+            parse_stream(data, budget)
+            parse_stream(data, budget)
+            with self.assertRaises(LscBudgetSpent) as caught:
+                parse_stream(data, budget)  # 30 left: this stream would have fitted a budget of its own
+            parse_stream(data)  # and does
+            with self.assertRaises(LscBudgetSpent):
+                parse_stream(data, budget)  # nothing left at all
+        self.assertEqual(caught.exception.reason, "the parse budget of the whole project (100 stored values, shared by its members) is spent; "
+                                                  "this member was not read to its end")
+
+    def test_a_stream_too_big_for_a_whole_budget_of_its_own_is_still_the_plain_error(self):
+        data = level_chain(10, 3)
+        with mock.patch.object(byte_reader, "MAX_CELLS", 34):
+            for budget in (None, byte_reader.CellBudget()):
+                with self.subTest(budget=budget), self.assertRaises(LscError) as caught:
+                    parse_stream(data, budget)
+                self.assertNotIsInstance(caught.exception, LscBudgetSpent)
+                self.assertEqual(caught.exception.reason, "more than 34 stored values (the parse budget)")
 
     def test_what_a_stream_spent_before_it_failed_is_not_given_back(self):
         data = level_chain(10, 3)[:-9]  # truncated: damaged after most of its cells

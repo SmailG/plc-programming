@@ -9,7 +9,7 @@ from __future__ import annotations
 import struct
 from typing import Any
 
-from .errors import LscError
+from .errors import LscBudgetSpent, LscError
 
 MAX_CELLS = 2_100_000            # stored values: a class level of an instance, a field value, an annotation item, a declared field, an array
                                  # element (a byte array is one) and a top-level item. The largest of 128 plain sample files uses 206,625, so
@@ -52,8 +52,12 @@ class ByteReader:
     def spend(self, cells: int, at: int) -> None:
         """Count stored values against the limit before they are built."""
         self.cells += cells
-        if self.cells > self.limit:
-            raise LscError("more than %d stored values (the parse budget)" % MAX_CELLS, at)
+        if self.cells <= self.limit:
+            return
+        if self.limit < MAX_CELLS:  # a budget that earlier streams of the container drew on: this stream's own size is not what ran out
+            raise LscBudgetSpent("the parse budget of the whole project (%d stored values, shared by its members) is spent; "
+                                 "this member was not read to its end" % MAX_CELLS, at)
+        raise LscError("more than %d stored values (the parse budget)" % MAX_CELLS, at)
 
     def take(self, n: int) -> int:
         """Advance over `n` bytes and return the offset they start at, or raise if fewer are left."""
