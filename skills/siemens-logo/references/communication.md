@@ -55,7 +55,4 @@ The LOGO! 9 System Manual 04/2026 ([M9]) is in hand; its limits, flags and netwo
 
 Not Siemens documents and not checked here; read their licences and test on a spare device before relying on them.
 
-- `github.com/brickpool/logo`: an Arduino library, LGPL-3.0 as relayed to this plugin (the repository was not read or checked), that implements the reverse-engineered PG/PC-cable protocol for LOGO! 0BA4, 0BA5 and 0BA6
-  (read inputs, outputs and status, run and stop, clock), with the protocol documented in its wiki. It is a possible **read-only monitoring route for a 0BA6, which has no Ethernet**.
-  Writing programs or run/stop control through it is an additional risk on a running machine; decide with the user.
-- `github.com/Sinclair81/Homebridge-Logo-Platform`: a Homebridge plugin that talks to LOGO! 0BA7 and 0BA8 over the network. It applies only to the networked generations, not to a 0BA6.
+- `github.com/brickpool/logo` (third-party, read on 2026-12-17; not a Siemens document; its licence is not recorded here, check it before reuse): it documents the PG serial protocol of the LOGO! 0BA4 to 0BA6 (read and write commands for a byte and for a block, start and stop) and a memory layout for the 0BA5. It documents **no 0BA6 address map and no program download sequence**, and its library API reads I, Q and M and writes only the clock. So it is not a ready route to monitor or program a 0BA6: an address map for the 0BA6 would still have to come from elsewhere. Writing or run/stop control on a running machine is a separate risk; decide with the user.
