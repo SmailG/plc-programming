@@ -125,11 +125,11 @@ def summarize(path: str) -> Tuple[List[str], int]:
 
 
 def _make_output_safe() -> None:
-    """A console that cannot encode a character gets an escape for it instead of a traceback."""
-    for stream in (sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            reconfigure(errors="backslashreplace")
+    """A console that cannot encode a character gets an escape for it instead of a traceback. What this prints is already escaped ASCII;
+    Python's stderr escapes what it cannot encode by itself."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
 
 
 def main(argv: Optional[List[str]] = None) -> int:

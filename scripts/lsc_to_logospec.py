@@ -114,11 +114,11 @@ def _refuse_output(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
 
 
 def _make_output_safe() -> None:
-    """A console that cannot encode a character (cp1252, a pipe set to ASCII) gets an escape for it instead of a traceback."""
-    for stream in (sys.stdout, sys.stderr):
-        reconfigure = getattr(stream, "reconfigure", None)
-        if reconfigure is not None:
-            reconfigure(errors="backslashreplace")
+    """A console that cannot encode a character (cp1252, a pipe set to ASCII) gets an escape for it instead of a traceback.
+    Only stdout needs it: Python's stderr already escapes what it cannot encode."""
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
 
 
 def main(argv: Optional[List[str]] = None) -> int:
