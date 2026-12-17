@@ -11,9 +11,9 @@ from typing import Any
 
 from .errors import LscBudgetSpent, LscError
 
-MAX_CELLS = 2_100_000            # stored values: a class level of an instance, a field value, an annotation item, a declared field, an array
+MAX_CELLS = 1_000_000            # stored values: a class level of an instance, a field value, an annotation item, a declared field, an array
                                  # element (a byte array is one) and a top-level item. The largest of 128 plain sample files uses 206,625, so
-                                 # this is ten times that. Each is a Python object: a 100-class chain of write-method classes cost 180 times its bytes
+                                 # this is about five times that. Each is a Python object: a 100-class chain of write-method classes cost 180 times its bytes
 
 U8, U16, U32, I32, U64 = (struct.Struct(f) for f in (">B", ">H", ">I", ">i", ">Q"))
 # type code -> (struct format letter, size in bytes)

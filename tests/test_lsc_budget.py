@@ -113,8 +113,9 @@ class Budget(unittest.TestCase):
     def test_the_cells_a_stream_used_are_reported(self):
         self.assertEqual(parse_stream(level_chain(10, 3)).cells, 35)
 
-    def test_the_budget_is_far_above_what_a_real_circuit_needs(self):
-        self.assertGreaterEqual(byte_reader.MAX_CELLS, 10 * 206_625)  # ten times the cells of the largest sample file
+    def test_the_budget_is_well_above_what_a_real_circuit_needs_and_no_more(self):
+        self.assertGreaterEqual(byte_reader.MAX_CELLS, 4 * 206_625)  # four times the cells of the largest sample file
+        self.assertLessEqual(byte_reader.MAX_CELLS, 1_000_000)  # a stream that spends it costs seconds and hundreds of MB (starve.mnp, deep4.mnp)
 
 
 class SharedBudget(unittest.TestCase):
