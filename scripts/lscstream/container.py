@@ -87,8 +87,9 @@ class Container:
         Only stored and deflated members are opened. The declared size is checked before anything is
         inflated, and counted against the total before the read starts and never given back, so a
         member that fails its checksum, or one listed many times, spends it too. zipfile stops an entry
-        at its declared size (checked on 3.9 and 3.14) and the read is asked for at most `limit` bytes
-        besides.
+        at its declared size (checked on 3.9 and 3.14) and the read is asked for that size and no more: a
+        read of `limit` bytes makes the decompressor inflate up to `limit` first and cut the result after,
+        which for many entries that share one deflate stream is `limit` bytes of work each.
         """
         if self._archive is None:
             raise LscError("not a zip project")
@@ -102,7 +103,7 @@ class Container:
                 raise LscError("members read so far and %r together pass %d bytes" % (name, MAX_MEMBERS_TOTAL))
             self._inflated += info.file_size
             with self._archive.open(info) as stream:
-                content = stream.read(limit)
+                content = stream.read(info.file_size)
         except LscError:
             raise
         except KeyError:

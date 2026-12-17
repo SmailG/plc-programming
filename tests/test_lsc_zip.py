@@ -5,8 +5,11 @@ from __future__ import annotations
 import io
 import struct
 import sys
+import tracemalloc
 import unittest
+import warnings
 import zipfile
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -29,6 +32,20 @@ def zip_with(members, compression=zipfile.ZIP_STORED) -> bytes:
         for name, content in members:
             z.writestr(name, content)
     return buf.getvalue()
+
+
+def shared_entry_zip(name: bytes, payload: bytes, declared: int, entries: int, crc_of: bytes = b"") -> bytes:
+    """One deflated local entry that `entries` central-directory entries all point at, each declaring `declared` bytes of what inflates
+    to all of `payload`. `crc_of` is what the checksum covers (the whole payload when empty): the first `declared` bytes make a member that
+    is complete as declared, the whole payload one that yields more than it says."""
+    packer = zlib.compressobj(9, zlib.DEFLATED, -15)
+    raw = packer.compress(payload) + packer.flush()
+    crc = zlib.crc32(crc_of or payload)
+    local = struct.pack("<4sHHHHHIIIHH", b"PK\x03\x04", 20, 0, 8, 0, 0, crc, len(raw), declared, len(name), 0) + name
+    body = local + raw
+    entry = struct.pack("<4sHHHHHHIIIHHHHHII", b"PK\x01\x02", 20, 20, 0, 8, 0, 0, crc, len(raw), declared, len(name), 0, 0, 0, 0, 0, 0) + name
+    directory = entry * entries
+    return body + directory + struct.pack("<4sHHHHIIH", b"PK\x05\x06", 0, 0, entries, entries, len(directory), len(body), 0)
 
 
 def patch(data: bytes, signature: bytes, offset: int, packed: bytes) -> bytes:
@@ -56,6 +73,37 @@ class ZipMembers(unittest.TestCase):
         with self.assertRaises(LscError) as caught:
             read_member(data, "a.lsc")
         self.assertIn("declares %d bytes" % (container.MAX_MEMBER_BYTES + 1), caught.exception.reason)
+
+    def test_a_member_is_asked_for_no_more_bytes_than_it_declares(self):
+        info = classify(zip_with([("a.lsc", b"x" * 1000)], zipfile.ZIP_DEFLATED))
+        asked = []
+        read = zipfile.ZipExtFile.read
+
+        def spy(stream, size=-1):
+            asked.append(size)
+            return read(stream, size)
+        with mock.patch.object(zipfile.ZipExtFile, "read", spy):
+            self.assertEqual(info.read_member("a.lsc"), b"x" * 1000)
+        self.assertEqual(asked, [1000])
+
+    def test_a_member_that_inflates_far_past_its_declared_size_is_not_inflated_past_it(self):
+        """The checksum covers the declared 64 bytes, so the member is complete as declared; reading it must not inflate the other 4 MiB."""
+        payload = b"\x00" * (4 * 1024 * 1024)
+        info = classify(shared_entry_zip(b"a.lsc", payload, 64, 1, crc_of=payload[:64]))
+        tracemalloc.start()
+        try:
+            content = info.read_member("a.lsc")
+            peak = tracemalloc.get_traced_memory()[1]
+        finally:
+            tracemalloc.stop()
+        self.assertEqual(content, b"\x00" * 64)
+        self.assertLess(peak, 256 * 1024)
+
+    def test_a_member_that_yields_more_than_it_declares_is_refused(self):
+        info = classify(shared_entry_zip(b"a.lsc", b"\x00" * 4096, 64, 1))
+        with self.assertRaises(LscError) as caught:
+            info.read_member("a.lsc")
+        self.assertIn("cannot be read", caught.exception.reason)
 
     def test_the_limit_is_inclusive(self):
         data = zip_with([("a.lsc", b"x" * 100)], zipfile.ZIP_DEFLATED)
