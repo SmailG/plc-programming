@@ -249,5 +249,3 @@ class Stream:
                 break
             figures.append(item)
         return figures
-
-
