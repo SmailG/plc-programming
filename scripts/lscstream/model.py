@@ -227,18 +227,29 @@ class Stream:
         """The last `util.Version` in the stream, or None.
 
         Every save appends a history entry holding the saving program's Version, and the last one
-        agreed with the header's major and minor in each of the 66 plain sample files. An earlier
-        Version can be much older (a file converted from V4 keeps its V4 entries).
+        carried the header's major and minor in every plain sample file (test_lsc_corpus.py checks
+        it). An earlier Version can be much older: a file converted from V4 keeps its V4 entries.
         """
         last = None
         for version in self.instances(VERSION):
             last = version
         return last
 
+    def wiring_diagram(self) -> Optional[Obj]:
+        """The circuit: the `fWiringDiagram` of the last top-level object (the drawing), or None.
+
+        Do not pick it by class name. A ladder file holds a `WiringDiagramKop` (a subclass, the
+        ladder) and can also hold a plain `WiringDiagram` that no drawing refers to, the same circuit as
+        function blocks; six of the sample files have both.
+        """
+        drawing = self.items[-1] if self.items else None
+        diagram = drawing.get("fWiringDiagram", default=None) if isinstance(drawing, Obj) else None
+        return diagram if isinstance(diagram, Obj) else None
+
     def hardware_class(self) -> Optional[str]:
-        """The class name of the WiringDiagram's `fHardware`, or None when there is not exactly one diagram."""
-        diagrams = list(self.instances(WIRING_DIAGRAM))
-        hardware = diagrams[0].get("fHardware", default=None) if len(diagrams) == 1 else None
+        """The class name of the circuit's `fHardware`, or None."""
+        diagram = self.wiring_diagram()
+        hardware = diagram.get("fHardware", default=None) if diagram is not None else None
         return hardware.class_name if isinstance(hardware, Obj) else None
 
     def top_level_figures(self) -> List[Obj]:

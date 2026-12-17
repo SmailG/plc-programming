@@ -5,15 +5,17 @@
 
 FILE is a `.lsc` (function block diagram) or `.lld` (ladder) file, or a `.mnp` network project.
 The summary prints the file's kind, the four header ints, the saving program's version, the
-hardware class of the wiring diagram, a count of objects per class and the bytes left unread.
-A `.mnp` is a zip: its members are listed and each plain circuit in it is summarised.
+class of the circuit's wiring diagram and of its hardware, a count of objects per class and the
+bytes left unread. A `.mnp` is a zip: its members are listed and each plain circuit in it is summarised.
 
-Files saved by Soft Comfort V8.3 or later are encrypted. They are recognised and reported;
-nothing here tries to read them. The format of the others is a Java Object Serialization stream,
-observed on public sample files; it is not documented by Siemens. This is the container layer:
-it does not read circuits out of the stream.
+Some circuit files are encrypted (Soft Comfort help 04/2026 p. 62: circuit diagrams saved in V8.3 or
+later). They are recognised by their first block and reported; nothing here tries to read them. The
+rest are Java Object Serialization streams, observed on public sample files and not documented by
+Siemens. This is the container layer: it does not read circuits out of the stream.
 
-Strings stored in the file (block texts, names, the stored password field) are never printed.
+Strings stored in the file (block texts, names, the stored password field) are never printed. The
+only text from a file that is, is class names, the version's build time and zip member names, with
+control characters and non-ASCII escaped.
 
 Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, or a zip member
 that was not a plain circuit), 2 usage or a file that is unreadable or damaged.
@@ -23,6 +25,7 @@ Standard library only; Python 3.9 or later.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -30,11 +33,17 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lscstream.container import (  # noqa: E402
-    ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file, read_member,
+    ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
 )
 from lscstream.errors import LscError  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
+_UNPRINTABLE = re.compile(r"[^\x20-\x7e]")
+
+
+def _text(value: object) -> str:
+    """Text that came from a file, safe for a terminal and for line-based reading: escaped, no quotes."""
+    return _UNPRINTABLE.sub(lambda match: match.group().encode("unicode_escape").decode("ascii"), str(value))
 
 
 def _header_line(info: Container) -> str:
@@ -58,17 +67,19 @@ def summarize_stream(data: bytes, indent: str = "") -> Tuple[List[str], int]:
         stream = parse_stream(data)
     except LscError as exc:
         leftover = len(data) - (exc.offset or 0)
-        lines += ["damaged: %s" % exc, "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]
+        lines += ["damaged: %s" % _text(exc), "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]
         return [indent + line for line in lines], EXIT_FATAL
     version = stream.saver_version()
-    lines.append("saver version: " + ("none in the file" if version is None else "%s.%s.%s built %s" % (
-        version.get("majorVersion", default="?"), version.get("minorVersion", default="?"),
-        version.get("buildVersion", default="?"), version.get("buildTime", default="?"))))
-    lines.append("hardware class: %s" % stream.hardware_class())
+    lines.append("saver version: " + ("none in the file" if version is None else "%s.%s.%s built %s" % tuple(
+        _text(version.get(name, default="?")) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
+    diagram = stream.wiring_diagram()
+    lines.append("wiring diagram: %s" % ("none" if diagram is None else _text(diagram.class_name)))
+    hardware = stream.hardware_class()
+    lines.append("hardware class: %s" % ("none" if hardware is None else _text(hardware)))
     histogram = stream.histogram()
     lines.append("objects: %d instances of %d classes, %d handles" % (sum(histogram.values()), len(histogram), len(stream.handles)))
     lines.append("leftover bytes: %d" % (stream.size - stream.end_offset))
-    lines += ["  %6d %s" % (count, name) for name, count in sorted(histogram.items(), key=lambda kv: (-kv[1], kv[0]))]
+    lines += ["  %6d %s" % (count, _text(name)) for name, count in sorted(histogram.items(), key=lambda kv: (-kv[1], kv[0]))]
     return [indent + line for line in lines], EXIT_OK
 
 
@@ -76,15 +87,15 @@ def summarize_zip(data: bytes, info: Container) -> Tuple[List[str], int]:
     lines = ["kind: zip", "size: %d bytes" % len(data), "members: %d" % len(info.members)]
     code = EXIT_OK
     for member in info.members:
-        lines.append("member %s: %d bytes, %s" % (ascii(member.name), member.size, member.kind or "not a circuit file"))
+        lines.append("member '%s': %d bytes, %s" % (_text(member.name), member.size, member.kind or "not a circuit file"))
     for member in info.members:
         if member.kind is None:
             continue
-        lines.append("--- member %s" % ascii(member.name))
+        lines.append("--- member '%s'" % _text(member.name))
         try:
-            inner = read_member(data, member.name)
+            inner = info.read_member(member.name)
         except LscError as exc:
-            lines.append("  damaged: %s" % exc)
+            lines.append("  damaged: %s" % _text(exc))
             code = max(code, EXIT_FATAL)
             continue
         inner_lines, inner_code = summarize_stream(inner, "  ")
@@ -109,7 +120,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         lines, code = summarize(args.file)
     except LscError as exc:
-        print("lsc_stream: %s" % exc, file=sys.stderr)
+        print("lsc_stream: %s" % _text(exc), file=sys.stderr)
         return EXIT_FATAL
     print("\n".join(lines))
     return code

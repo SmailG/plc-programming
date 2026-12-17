@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
 import lsc_stream  # noqa: E402
-from lsc_synth import Enc  # noqa: E402
+from lsc_synth import SC_EXTERNALIZABLE, SC_SERIALIZABLE, Enc  # noqa: E402
 from test_lsc_hostile import lie_about_size, zip_with  # noqa: E402
 from test_lsc_stream import encrypted_bytes  # noqa: E402
 
@@ -36,10 +36,13 @@ def circuit(version=(8, 2, 1), hardware="demo.hw.Board") -> bytes:
     e.i32(version[0]).i32(version[1]).i32(version[2])
     e.string("2019-01-01 00-00")
     e.u8(0x73).classdesc("DE.siemens.ad.logo.model.WiringDiagram", [("L", "fHardware", "Ljava/lang/Object;"), ("L", "fPassword", "Ljava/lang/String;")])
-    e.handle()
+    diagram = e.handle()
     e.u8(0x73).classdesc(hardware)
     e.handle()
     e.string(SECRET)
+    e.u8(0x73).classdesc("demo.Drawing", [("L", "fWiringDiagram", "Ljava/lang/Object;")])
+    e.handle()
+    e.ref(diagram)
     return e.bytes()
 
 
@@ -58,13 +61,14 @@ class Summary(unittest.TestCase):
         code, out, _ = run(circuit(), flags=["--summary"])
         lines = out.splitlines()
         self.assertEqual(code, 0)
-        self.assertEqual(lines[:8], [
+        self.assertEqual(lines[:9], [
             "kind: plain",
             "size: %d bytes" % len(circuit()),
             "header: [8, 2, 100, 0]  (saver 8.2, zoom-like value 100, 0 figure objects)",
             "saver version: 8.2.1 built 2019-01-01 00-00",
+            "wiring diagram: DE.siemens.ad.logo.model.WiringDiagram",
             "hardware class: demo.hw.Board",
-            "objects: 3 instances of 3 classes, 11 handles",
+            "objects: 4 instances of 4 classes, 14 handles",
             "leftover bytes: 0",
             "       1 DE.siemens.ad.logo.model.WiringDiagram",
         ])
@@ -80,7 +84,8 @@ class Summary(unittest.TestCase):
         e.handle()
         _, out, _ = run(e.bytes())
         self.assertIn("saver version: none in the file", out)
-        self.assertIn("hardware class: None", out)
+        self.assertIn("wiring diagram: none", out)
+        self.assertIn("hardware class: none", out)
 
     def test_a_version_object_missing_fields_prints_question_marks(self):
         e = Enc().header()
@@ -89,6 +94,24 @@ class Summary(unittest.TestCase):
         e.i32(8)
         _, out, _ = run(e.bytes())
         self.assertIn("saver version: 8.?.? built ?", out)
+
+    def test_class_names_from_the_file_are_escaped(self):
+        evil = "demo.Evil\nkind: plain\x1b[2J\u00e9"
+        e = Enc().header()
+        e.u8(0x73).classdesc(evil)
+        e.handle()
+        code, out, _ = run(e.bytes())
+        self.assertEqual(code, 0)
+        self.assertNotIn("\x1b", out)
+        self.assertEqual(out.count("\nkind:"), 0)
+        self.assertIn("demo.Evil\\nkind: plain\\x1b[2J\\xe9", out)
+
+    def test_an_error_message_with_a_class_name_from_the_file_is_escaped(self):
+        e = Enc().header()
+        e.classdesc("demo.Bad\nName", flags=SC_SERIALIZABLE | SC_EXTERNALIZABLE)
+        code, out, _ = run(e.bytes())
+        self.assertEqual(code, 2)
+        self.assertIn("damaged: class demo.Bad\\nName is both serializable and externalizable", out)
 
     def test_an_encrypted_file_is_reported_and_exits_1(self):
         code, out, _ = run(encrypted_bytes(figures=9))
@@ -111,6 +134,13 @@ class Summary(unittest.TestCase):
         offset = int(out.split("(from offset ")[1].split(")")[0])
         self.assertIn("leftover bytes: %d (from offset %d)" % (cut - offset, offset), out)
         self.assertGreater(cut - offset, 0)
+
+    def test_an_error_on_stderr_is_one_escaped_line(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = lsc_stream.main(["/nonexistent/a\nb\x1b.lsc"])
+        self.assertEqual((code, err.getvalue().count("\n"), "\x1b" in err.getvalue()), (2, 1, False))
+        self.assertIn("a\\nb\\x1b.lsc", err.getvalue())
 
     def test_a_missing_file_exits_2_on_stderr(self):
         err = io.StringIO()
@@ -155,6 +185,12 @@ class Zip(unittest.TestCase):
         code, out, _ = run(data)
         self.assertEqual(code, 2)
         self.assertIn("  damaged: member 'a.lsc' declares 2147483647 bytes", out)
+
+    def test_a_damaged_member_message_is_escaped(self):
+        data = lie_about_size(zip_with([("a\n\x1b.lsc", circuit())]), 2 ** 31 - 1)
+        _, out, _ = run(data)
+        self.assertIn("  damaged: member 'a\\n\\x1b.lsc' declares", out)
+        self.assertNotIn("\x1b", out)
 
     def test_a_member_name_cannot_inject_lines(self):
         _, out, _ = run(self.zip_of([("a\nkind: plain\x1b[2J.lsc", b"x")]))

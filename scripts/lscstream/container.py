@@ -3,7 +3,7 @@
     data = read_file(path)                  # bytes, size-capped
     info = classify(data)                   # Container: kind, header ints, zip members
     stream = parse_stream(data)             # Stream, for kind PLAIN only
-    inner = read_member(data, member.name)  # bytes of a zip member, read in memory under a cap
+    inner = info.read_member(member.name)   # bytes of a zip member, read in memory under caps
 
 Kinds are told apart from the first bytes only. An encrypted file (header `ac ed 00 05 77 71`) is
 reported as such and never read further: nothing here attempts to decrypt it.
@@ -34,12 +34,13 @@ ZIP_MAGIC = b"PK\x03\x04"
 ZIP_END = b"PK\x05\x06"
 ZIP_DIRECTORY_CAP = 256 * 1024   # a project holds a handful of entries; a longer directory is parsed eagerly into memory
 MAX_MEMBER_BYTES = MAX_FILE_BYTES
+MAX_MEMBERS_TOTAL = 4 * MAX_MEMBER_BYTES   # inflated bytes one container hands out, over all its members
 SNIFF_BYTES = 64
 CIRCUIT_SUFFIXES = (".lsc", ".lld")
 _ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OverflowError, OSError, ValueError)
 
-ENCRYPTED_NOTE = ("encrypted: LOGO!Soft Comfort V8.3 and later encrypt circuit files "
-                  "(Soft Comfort help 04/2026, p. 62); this reader does not decrypt them")
+ENCRYPTED_NOTE = ("encrypted: the help of LOGO!Soft Comfort 04/2026 (p. 62) says diagrams saved by V8.3 or later "
+                  "are encrypted; this reader does not decrypt them")
 
 
 class Member:
@@ -58,16 +59,49 @@ class Member:
 
 class Container:
     """kind: PLAIN, ENCRYPTED, ZIP or UNKNOWN. header: the four ints of a stream, else None.
-    members: a zip's entries. reason: why a file is UNKNOWN."""
+    members: a zip's entries. reason: why a file is UNKNOWN.
 
-    __slots__ = ("kind", "header", "members", "reason")
+    A zip is opened once, by `classify`, and `read_member` reads from that open archive: reopening
+    would parse the whole directory again for every member.
+    """
 
-    def __init__(self, kind: str, header: Optional[Tuple[int, int, int, int]] = None,
-                 members: Tuple[Member, ...] = (), reason: str = ""):
+    __slots__ = ("kind", "header", "members", "reason", "_archive", "_inflated")
+
+    def __init__(self, kind: str, header: Optional[Tuple[int, int, int, int]] = None, members: Tuple[Member, ...] = (),
+                 reason: str = "", archive: Optional[zipfile.ZipFile] = None):
         self.kind = kind
         self.header = header
         self.members = members
         self.reason = reason
+        self._archive = archive
+        self._inflated = 0
+
+    def read_member(self, name: str, limit: int = MAX_MEMBER_BYTES) -> bytes:
+        """One zip member, read in memory, never to disk.
+
+        The declared size is checked before anything is inflated. zipfile stops an entry at its
+        declared size (checked on 3.9 and 3.14) and the read is asked for at most `limit` bytes
+        besides. What this container has returned in total is capped too, so many members just under
+        the limit cannot add up.
+        """
+        if self._archive is None:
+            raise LscError("not a zip project")
+        try:
+            info = self._archive.getinfo(name)
+            if info.file_size > limit:
+                raise LscError("member %r declares %d bytes, over the %d byte limit" % (name, info.file_size, limit))
+            if self._inflated + info.file_size > MAX_MEMBERS_TOTAL:
+                raise LscError("members read so far and %r together pass %d bytes" % (name, MAX_MEMBERS_TOTAL))
+            with self._archive.open(info) as stream:
+                content = stream.read(limit)
+        except LscError:
+            raise
+        except KeyError:
+            raise LscError("no member named %r" % name)
+        except _ZIP_READ_ERRORS as exc:
+            raise LscError("member %r cannot be read (%s: %s)" % (name, type(exc).__name__, exc))
+        self._inflated += len(content)
+        return content
 
 
 def read_file(path: str) -> bytes:
@@ -107,7 +141,7 @@ def _classify_zip(data: bytes) -> Container:
         return Container(UNKNOWN, reason=exc.reason)
     except _ZIP_READ_ERRORS as exc:
         return Container(UNKNOWN, reason="unreadable zip (%s)" % exc)
-    return Container(ZIP, members=members)
+    return Container(ZIP, members=members, archive=archive)
 
 
 def _open_zip(data: bytes) -> zipfile.ZipFile:
@@ -135,26 +169,6 @@ def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Member:
         except _ZIP_READ_ERRORS:
             kind = UNKNOWN
     return Member(info.filename, info.file_size, kind)
-
-
-def read_member(data: bytes, name: str, limit: int = MAX_MEMBER_BYTES) -> bytes:
-    """One zip member, read in memory, never to disk. The declared size is checked first; zipfile then
-    stops an entry at its declared size (checked on 3.9 and 3.14), and the read is asked for at most
-    `limit` bytes besides, so a zip bomb or a lying size cannot make it allocate more."""
-    try:
-        archive = _open_zip(data)
-        info = archive.getinfo(name)
-        if info.file_size > limit:
-            raise LscError("member %r declares %d bytes, over the %d byte limit" % (name, info.file_size, limit))
-        with archive.open(info) as stream:
-            content = stream.read(limit)
-    except LscError:
-        raise
-    except KeyError:
-        raise LscError("no member named %r" % name)
-    except _ZIP_READ_ERRORS as exc:
-        raise LscError("member %r cannot be read (%s: %s)" % (name, type(exc).__name__, exc))
-    return content
 
 
 def parse_stream(data: bytes) -> Stream:

@@ -3,9 +3,9 @@
     LSC_SAMPLES=/path/to/dir python3 -m unittest tests.test_lsc_corpus -v
 
 Walks every `.lsc`, `.lld` and `.mnp` under the directory and checks, for each, what the container layer
-promises: a plain stream parses to its last byte with one WiringDiagram and a header figure count equal
-to the leading top-level figures, an encrypted one is classified as such and refused, and a zip's circuit
-members are held to the same. It prints one line per file and the block classes it saw. Without the
+promises: a plain stream parses to its last byte, its drawing names a wiring diagram, the last Version
+object agrees with the header's saver version, and the header's figure count equals the leading top-level
+figures; an encrypted one is classified as such and refused; a zip's circuit members are held to the same. It prints one line per file and the block classes it saw. Without the
 variable the test is skipped. The files are other people's: they are read as bytes, nothing in them is run.
 """
 
@@ -21,7 +21,7 @@ from typing import Iterator, Tuple
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from lscstream.container import ENCRYPTED, PLAIN, ZIP, classify, parse_stream, read_file, read_member  # noqa: E402
+from lscstream.container import ENCRYPTED, PLAIN, ZIP, classify, parse_stream, read_file  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.model import WIRING_DIAGRAM  # noqa: E402
 
@@ -51,14 +51,22 @@ class Corpus(unittest.TestCase):
         self.assertEqual(info.kind, PLAIN, "%s is neither plain nor encrypted: %s" % (label, info.reason))
         stream = parse_stream(data)
         self.assertEqual((stream.end_offset, stream.header), (len(data), info.header), label)
-        self.assertEqual(len(list(stream.instances(WIRING_DIAGRAM))), 1, label)
+        diagram = stream.wiring_diagram()
+        self.assertIsNotNone(diagram, label)
+        self.assertTrue(diagram.is_a(WIRING_DIAGRAM), label)
+        # a ladder file can hold a second, plain WiringDiagram (the function block form) that no drawing refers to
+        self.assertIn(len(list(stream.instances(WIRING_DIAGRAM))), (1, 2), label)
+        version = stream.saver_version()
+        self.assertIsNotNone(version, label)
+        self.assertEqual((version.get("majorVersion"), version.get("minorVersion")), stream.header[:2], label)
         self.assertEqual(len(stream.top_level_figures()), stream.header[3], label)
         histogram = stream.histogram()
         for name, count in histogram.items():
             if name.endswith("Block"):
                 self.blocks[name] += count
-        return info.kind, "header=%s objects=%d leftover=%d hardware=%s" % (
-            stream.header, sum(histogram.values()), len(data) - stream.end_offset, stream.hardware_class())
+        return info.kind, "header=%s objects=%d leftover=%d diagram=%s hardware=%s" % (
+            stream.header, sum(histogram.values()), len(data) - stream.end_offset,
+            diagram.class_name.rsplit(".", 1)[-1], stream.hardware_class())
 
     def test_every_file(self):
         count = 0
@@ -70,7 +78,7 @@ class Corpus(unittest.TestCase):
                 if info.kind == ZIP:
                     for member in info.members:
                         if member.kind is not None:
-                            kind, detail = self.check_circuit(label + "::" + member.name, read_member(data, member.name))
+                            kind, detail = self.check_circuit(label + "::" + member.name, info.read_member(member.name))
                             print("%-9s %s::%s %s" % (kind, label, member.name, detail))
                 else:
                     kind, detail = self.check_circuit(label, data)

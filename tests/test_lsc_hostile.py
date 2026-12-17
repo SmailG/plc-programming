@@ -22,7 +22,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
 from lscstream import container, reader  # noqa: E402
-from lscstream.container import PLAIN, UNKNOWN, classify, parse_stream, read_file, read_member  # noqa: E402
+from lscstream.container import PLAIN, UNKNOWN, classify, parse_stream, read_file  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lsc_synth import (  # noqa: E402
     SC_EXTERNALIZABLE, SC_SERIALIZABLE, SC_WRITE_METHOD, TC_BLOCKDATALONG, TC_LONGSTRING, Enc,
@@ -85,7 +85,10 @@ class Truncation(unittest.TestCase):
                 ok += 1
                 continue
             error = failure(self, prefix)
-            self.assertTrue(error.offset is None or 0 <= error.offset <= cut, (cut, error))
+            if cut < HEADER_END:                                       # not yet recognisable as a stream: no offset to give
+                self.assertIsNone(error.offset, cut)
+            else:
+                self.assertTrue(HEADER_END <= error.offset <= cut, (cut, error))
             failed += 1
         self.assertEqual((ok, failed), (len(cuts), len(data) + 1 - len(cuts)))
 
@@ -358,6 +361,10 @@ class Caps(unittest.TestCase):
                 self.assertIn("cannot be read", caught.exception.reason)
 
 
+def read_member(data: bytes, name: str, limit: int = container.MAX_MEMBER_BYTES) -> bytes:
+    return classify(data).read_member(name, limit)
+
+
 def zip_with(members, compression=zipfile.ZIP_STORED) -> bytes:
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", compression) as z:
@@ -428,6 +435,24 @@ class ZipMembers(unittest.TestCase):
         self.assertIn("directory of", info.reason)
         with self.assertRaises(LscError):
             read_member(data, "m00001")
+
+    def test_members_cannot_add_up_past_the_total(self):
+        data = zip_with([("a.lsc", b"x" * 60), ("b.lsc", b"y" * 60)])
+        with mock.patch.object(container, "MAX_MEMBERS_TOTAL", 120):
+            info = classify(data)
+            self.assertEqual((len(info.read_member("a.lsc")), len(info.read_member("b.lsc"))), (60, 60))
+        with mock.patch.object(container, "MAX_MEMBERS_TOTAL", 119):
+            info = classify(data)
+            info.read_member("a.lsc")
+            with self.assertRaises(LscError) as caught:
+                info.read_member("b.lsc")
+            self.assertIn("together pass 119 bytes", caught.exception.reason)
+            self.assertEqual(classify(data).read_member("b.lsc"), b"y" * 60)  # a fresh container starts again
+
+    def test_only_a_zip_has_members_to_read(self):
+        with self.assertRaises(LscError) as caught:
+            classify(Enc().header().bytes()).read_member("a.lsc")
+        self.assertEqual(caught.exception.reason, "not a zip project")
 
     def test_a_directory_at_the_cap_is_read(self):
         data = zip_with([("a.lsc", b"x")])

@@ -17,8 +17,9 @@ sys.path.insert(0, str(HERE))
 
 from linear_support import LinearTime  # noqa: E402
 from lscstream import reader  # noqa: E402
-from lscstream.container import parse_stream  # noqa: E402
+from lscstream.container import classify, parse_stream  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
+from test_lsc_hostile import zip_with  # noqa: E402
 
 OBJECT = 0x73
 DEEPEST = reader.MAX_CLASS_CHAIN
@@ -114,3 +115,19 @@ class QueryTime(LinearTime):
             return lambda: len(list(stream.instances("demo.L%d" % (DEEPEST - 1))))
         self.assert_linear(make, 2_000, 8_000)
         self.assertEqual(len(list(parse_stream(deep_chain_instances(3)).instances("demo.L%d" % (DEEPEST - 1)))), 3)
+
+
+class ZipTime(LinearTime):
+    def test_reading_every_member_of_a_project(self):
+        """The archive is opened once; reopening per member would parse the whole directory each time."""
+        header = Enc().header().bytes()
+
+        def make(n):
+            data = zip_with([("m%05d.lsc" % i, header) for i in range(n)])
+
+            def run():
+                info = classify(data)
+                for member in info.members:
+                    info.read_member(member.name)
+            return run
+        self.assert_linear(make, 800, 3200)
