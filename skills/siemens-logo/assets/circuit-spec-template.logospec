@@ -8,6 +8,8 @@ IO I1 START             # name a terminal; the text after # is the comment
 IO Q1 K_MOTOR
 
 # B<n> FUNCTION input input ... ; ret=on|off ; key=value ... # comment
+# A timer needs its time: B2 ON_DELAY B1 ; T=5.00s (s to 99.99s, m as 05:30m, h as 12:30h, or T=B3 for another block's value);
+# ONOFF_DELAY needs TH and TL. Other keys: On, Off, StartVal, G_T, gain, offset, longitude, latitude (references/circuit-spec-format.md).
 # Inputs in the function's own order (references/functions.md). Prefix ! inverts an input. X leaves one open.
 B1 AND I1 X             # B1 is on while I1 is on
 Q1 = B1                 # one source per output or flag

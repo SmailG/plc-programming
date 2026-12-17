@@ -72,7 +72,7 @@ compiler: it resolves no types and no symbols across files.
 | `PX` | PLCopen XML v2.0/v2.01, IEC 61131-10 | required headers, duplicate `localId`, dangling `refLocalId`, SFC initial step, qualifier and duration rules, POUs hidden in vendor addData |
 | `SM` / `SD` | SimaticML / SIMATIC SD | namespace version against the TIA version, duplicate `ID`/`UId`, dangling wires, invalid interface sections |
 | `TC` | TwinCAT `.TcPOU/.TcDUT/.TcGVL/.TcIO` | declaration name against object name and file name, duplicate GUIDs, embedded ST |
-| `LG` | LOGO! circuit spec `.logospec` | blocks, program bytes, retentive bytes or shift registers over the generation's limit (LG001), an output or flag written twice (LG002), a connection to an undefined block, a terminal the hardware lacks or a flag nobody writes (LG003; only a warning for `M` and `AM` on 0BA7 and 0BA8), a function the generation lacks (LG004), syntax (LG005), blocks that feed each other (LG006), block parameters: a repeated key, a missing or unreadable time, an unknown key as a warning (LG007), a block nothing reads, as a warning (LG008) |
+| `LG` | LOGO! circuit spec `.logospec` | blocks, program bytes, retentive bytes or shift registers over the generation's limit (LG001), an output or flag written twice (LG002), a connection to an undefined block, a terminal the hardware lacks or a flag nobody writes (LG003; only a warning for `M` and `AM` on 0BA7 and 0BA8), a function the generation lacks, or a data log (LG004), syntax and a generation not covered (LG005), blocks that feed each other (LG006), block parameters: a repeated key, a missing or unreadable time, a time outside the manuals' forms or `T=B<n>` of a block that gives no value, an unknown key as a warning (LG007), a block nothing reads, as a warning (LG008), more inputs on a block line than the function has terminals (LG009) |
 | `LX` | Rockwell L5X / L5K | rung syntax, operand counts (old and v36 IEC mnemonics), duplicate tags, OTE on the same bit in several rungs |
 | `CX` | Control Expert XEF/XSY | duplicate variables, shared addresses, embedded ST |
 | `FB` | IEC 61499 `.fbt/.adp` | WITH targets, ECC states, algorithms, events, network connections |
@@ -148,7 +148,7 @@ claude plugin eval . --trust-plugin --allow-tools Write Edit "Bash(python3 *)" -
   skills must lint clean.
 - **Evals:** they compare the plugin against a no-plugin baseline on edition facts, SFC
   semantics, a classic scan-cycle bug, PLCopen XML generation, SimaticML namespaces,
-  ABB Freelance PRT, the Logix v36 mnemonics, and LOGO! 0BA6 limits and circuit specs.
+  ABB Freelance PRT, the Logix v36 mnemonics, and LOGO! 0BA6 and 0BA7 limits and circuit specs.
 - **`plcopen-generate` does not separate plugin from baseline.** Both arms score 1.00:
   the baseline already writes the namespace and headers its regex graders check, and no
   grader type can run `plc_validate.py` on the output. Its with-only `validated` grader

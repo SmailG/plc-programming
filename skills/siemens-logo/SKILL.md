@@ -103,11 +103,11 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 | LG001 | blocks, program bytes, REM bytes or shift registers over the generation's limit |
 | LG002 | an output or flag written by two sources; a warning for a line that writes the start-up flag `M8` |
 | LG003 | a connection to an undefined block, to a terminal or flag beyond the hardware or the generation, a flag that is read but never written (only a warning for `M` and `AM` on 0BA7 and 0BA8, where a network partner may write them), a module that does not fit the base, or modules that give more inputs or outputs than the generation addresses |
-| LG004 | a function the generation does not have, or an unknown name; a warning for the LOGO! 8.FS4 converters on 0BA8 |
-| LG005 | syntax: header, unknown base or module, unreadable lines, `ret` values, duplicate IO terminals or IO lines for no terminal (a duplicate IO name is a warning) |
+| LG004 | a function the generation does not have, or a name not in the table (a data log, `DATA_LOG`, is outside the spec and says so); a warning for the LOGO! 8.FS4 converters on 0BA8 |
+| LG005 | syntax: header, a generation not covered (`LOGO 9` included), unknown base or module, unreadable lines, `ret` values, block number defined twice, duplicate IO terminals or IO lines for no terminal (a duplicate IO name is a warning) |
 | LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |
-| LG007 | block parameters: a key twice, a missing or unreadable `T` on a timer (errors); a key the function does not take (warning) |
-| LG008 | a block whose output nothing reads (warning); `X1 = B7` marks one as intentionally open |
-| LG009 | more inputs on a block line than the function has input terminals on that generation (fewer is fine: an unused input has a default) |
+| LG007 | block parameters: a key given twice, a missing `T` on a timer, a `T`, `TH` or `TL` that is not a time in the manuals' forms (out of range included) or a `T=B<n>` whose block gives no value on that generation (errors); a key the function does not take (warning) |
+| LG008 | a block whose output nothing reads (warning); `X1 = B7` marks one as intentionally open; `MESSAGE` and `SHIFT_REGISTER` are exempt |
+| LG009 | more inputs on a block line than the function has input terminals on that generation (error; fewer is fine: an unused input has a default, and a bare `X` past the last terminal is not counted) |
 
 A clean result means "structurally plausible". It does not simulate, check which terminal an input lands on (only how many there are), check parameter values other than times, or replace Soft Comfort's memory check. Only the `.logospec` suffix is checked; a spec saved as `.txt` is not.
