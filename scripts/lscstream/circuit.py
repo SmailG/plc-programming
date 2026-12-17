@@ -10,16 +10,16 @@ cannot be named and a ladder program are an `LscUnsupported` that names the clas
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, FrozenSet, List, Optional, Set
 
 from . import circuit_params
-from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, quote_clean, safe_text
+from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, quote_clean, quote_text, safe_text
 from .circuit_tables import (
-    BLOCK_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, REFUSED_CLASSES, SOURCE_CLASSES,
+    BLOCK_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, NOT_READ_FIELDS, REFUSED_CLASSES, SOURCE_CLASSES,
     TARGET_CLASSES, hardware_simple_name, terminals,
 )
 from .errors import LscError
-from .model import BlockData, JArray, Obj, Stream
+from .model import BlockData, ClassDesc, JArray, Obj, Stream
 
 MAX_BLOCK_NUMBER = 9999  # the spec reads at most four digits
 MAX_TITLE = 60
@@ -32,6 +32,8 @@ MAX_COMMENT_LINES = 2000  # comment lines one spec carries (the most one of 128 
 _TERMINAL_NAME = re.compile(r"(?:I|Q|AI|AQ|M|AM|F|X|S)\d{1,2}", re.A)
 _SOFTWARE_FLAGS = frozenset({"M8"} | {"M%d" % n for n in range(25, 32)})  # named by Soft Comfort itself, in the language of the install
 _DEFAULT_COMMENT = re.compile(r"\(.*\)", re.S)
+_UNCONFIRMED_SOURCE = re.compile(r"[FS]\d+", re.A)  # F (TD function key) and S (shift register bit): mapped, but no oracle confirmed the mapping
+COUNT_NOT_READ_AS_UNKNOWN = True  # a file that stores program-wide settings (NOT_READ_FIELDS) is "with unknowns": the converter does not read them
 
 
 def vector_count(vector: Any, what: str) -> int:
@@ -102,27 +104,28 @@ def _hardware(stream: Stream) -> str:
 
 def _number(obj: Obj) -> int:
     number = obj.get("fBlockNumber", default=None)
-    if not isinstance(number, int) or isinstance(number, bool) or not 0 <= number <= MAX_BLOCK_NUMBER:
+    if not isinstance(number, int) or isinstance(number, bool) or not 1 <= number <= MAX_BLOCK_NUMBER:
         raise LscUnsupported("%s has a block number the spec cannot write" % _label(obj))
     return number
 
 
-def _source_token(owner: Any, where: str) -> str:
-    """The spec's name for the block a connector reads from."""
+def _source_token(owner: Any, where: str, members: FrozenSet[int]) -> str:
+    """The spec's name for the block a connector reads from. An owner that is not in the diagram's block list (by identity, not by number: it
+    could carry the number of a block that is) is refused: the spec would name a block the circuit does not have, or another one."""
     if not isinstance(owner, Obj):
         raise LscUnsupported("%s reads from something that is not a block" % where)
     simple = _in_package(owner, BLOCK_PKG)
     if simple in CONSTANT_CLASSES:
         return CONSTANT_CLASSES[simple]
     number = _number(owner)
-    if simple in FUNCTION_OF_CLASS:
-        return "B%d" % number
-    if simple in SOURCE_CLASSES:
-        return "%s%d" % (SOURCE_CLASSES[simple][1], number)
+    if simple in FUNCTION_OF_CLASS or simple in SOURCE_CLASSES:
+        if id(owner) not in members:
+            raise LscUnsupported("%s reads from %s, which is not in the block list" % (where, _label(owner)))
+        return "B%d" % number if simple in FUNCTION_OF_CLASS else "%s%d" % (SOURCE_CLASSES[simple][1], number)
     raise LscUnsupported("%s reads from %s: %s" % (where, _label(owner), _why_refused(owner)))
 
 
-def _read_pin(connector: Obj, where: str) -> Pin:
+def _read_pin(connector: Obj, where: str, members: FrozenSet[int]) -> Pin:
     """Name, source and negation of an input connector. Only the first output of the source is read; more are refused."""
     pin = Pin(safe_text(connector.get("fConnectorName", default=""), 24), None, bool(connector.get("fNegated", default=False)))
     many = connector.get("fPreviousConnectors", default=None)
@@ -134,7 +137,7 @@ def _read_pin(connector: Obj, where: str) -> Pin:
         outs = array_items(owner.get("fOutConnectors", default=None)) if isinstance(owner, Obj) else []
         if not outs or outs[0] is not previous:
             raise LscUnsupported("%s input %s reads from an output other than the first" % (where, pin.name))
-        pin.source = _source_token(owner, "%s input %s" % (where, pin.name))
+        pin.source = _source_token(owner, "%s input %s" % (where, pin.name), members)
     return pin
 
 
@@ -142,7 +145,22 @@ def _is_parameter_pin(connector: Obj) -> bool:
     return connector.get("fParameter", default=None) is not None
 
 
-def _function_block(source: Obj, function: str, generation: str) -> Block:
+def _unconfirmed(block: Block, pin: Pin) -> None:
+    """Mark an input that reads an F or S source: carried as the spec's F and S, but a mapping no oracle confirmed."""
+    if pin.source is not None and _UNCONFIRMED_SOURCE.fullmatch(pin.source):
+        block.unknown("input %s reads %s" % (pin.name, pin.source))
+        block.notes.append("input %s reads %s: %s is a mapping no oracle confirmed" % (pin.name, pin.source, pin.source))
+
+
+def _connected_parameter_pin(block: Block, connector: Obj, where: str, members: FrozenSet[int]) -> None:
+    """A connector that carries a parameter is not a terminal; a connection on it would be lost silently, so it is reported."""
+    pin = _read_pin(connector, where, members)
+    if pin.source is not None:
+        block.unknown("parameter pin %s also reads %s" % (pin.name, pin.source))
+        block.notes.append("parameter pin %s also reads %s: the connection is not carried" % (quote_text(pin.name, 24), pin.source))
+
+
+def _function_block(source: Obj, function: str, generation: str, members: FrozenSet[int]) -> Block:
     where = _label(source)
     block = Block(_number(source), function)
     if source.get("fBlockNumberPrefix", default=None) != "B":
@@ -150,21 +168,23 @@ def _function_block(source: Obj, function: str, generation: str) -> Block:
     allowed = terminals(function, generation)
     for connector in in_connectors(source, where):
         if _is_parameter_pin(connector):
+            _connected_parameter_pin(block, connector, where, members)
             continue
-        pin = _read_pin(connector, where)
+        pin = _read_pin(connector, where, members)
         if pin.name not in allowed:
             raise LscUnsupported("%s has an input named %r that the terminal table does not know for %s on %s (known: %s)" % (
                 where, pin.name, function, generation, ", ".join(allowed) or "none"))
         if pin.name in block.pins:
             raise LscUnsupported("%s has two inputs named %r" % (where, pin.name))
         block.pins[pin.name] = pin
+        _unconfirmed(block, pin)
     title = source.get("fUserDefinedName", default="")
     block.title = clean_text(title, MAX_TITLE) if isinstance(title, str) else ""
-    circuit_params.decode(block, source, _parameter_links(source, where))
+    circuit_params.decode(block, source, _parameter_links(source, where, members))
     return block
 
 
-def _parameter_links(source: Obj, where: str) -> Dict[str, str]:
+def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> Dict[str, str]:
     """Parameters this block takes from another block: parameter identifier (`T`, `Off`, `P1`) -> source token."""
     links: Dict[str, str] = {}
     what = "%s: the parameter connections" % where
@@ -174,7 +194,7 @@ def _parameter_links(source: Obj, where: str) -> Dict[str, str]:
             continue
         item = connector.get("parameterItem", default=None)
         ident = str(item.get("fIdentifier", default="?"))[:MAX_IDENT] if isinstance(item, Obj) else "?"
-        links[ident] = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, safe_text(ident, MAX_IDENT)))
+        links[ident] = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, safe_text(ident, MAX_IDENT)), members)
     return links
 
 
@@ -202,22 +222,24 @@ def _terminal_names(drawing: Any) -> Dict[str, str]:
 def _blocks(stream: Stream, circuit: Circuit) -> None:
     diagram = stream.wiring_diagram()
     targets: Set[str] = set()
-    for source in vector_items(diagram.get("fBlockVector", default=None), "the block list"):
+    items = vector_items(diagram.get("fBlockVector", default=None), "the block list")
+    members = frozenset(id(item) for item in items)
+    for source in items:
         if not isinstance(source, Obj):
             raise LscUnsupported("the block list holds something that is not a block")
         simple = _in_package(source, BLOCK_PKG)
         if simple in FUNCTION_OF_CLASS:
-            block = _function_block(source, FUNCTION_OF_CLASS[simple], circuit.generation)
+            block = _function_block(source, FUNCTION_OF_CLASS[simple], circuit.generation, members)
             if block.number in circuit.blocks:
                 raise LscUnsupported("block B%d is in the file twice" % block.number)
             circuit.blocks[block.number] = block
         elif simple in TARGET_CLASSES:
-            _assignment(source, simple, circuit, targets)
+            _assignment(source, simple, circuit, targets, members)
         elif simple not in SOURCE_CLASSES and simple not in CONSTANT_CLASSES:
             raise LscUnsupported("%s: %s" % (_label(source), _why_refused(source)))
 
 
-def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str]) -> None:
+def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str], members: FrozenSet[int]) -> None:
     where = _label(source)
     prefix = SOURCE_CLASSES[simple][1]
     if source.get("fBlockNumberPrefix", default=None) != SOURCE_CLASSES[simple][0]:
@@ -226,15 +248,18 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str]) -
     pins = [c for c in in_connectors(source, where) if not _is_parameter_pin(c)]
     if len(pins) != 1:
         raise LscUnsupported("%s has %d inputs, expected one" % (where, len(pins)))
-    pin = _read_pin(pins[0], where)
+    pin = _read_pin(pins[0], where, members)
     if target in targets:
         raise LscUnsupported("%s is in the file twice" % target)
     targets.add(target)
     if pin.source is None:
         return
+    if _UNCONFIRMED_SOURCE.fullmatch(pin.source):
+        circuit.unknown("%s reads %s" % (target, pin.source))
+        circuit.notes.append("unconfirmed mapping: %s reads %s, and no oracle confirmed the %s mapping" % (target, pin.source, pin.source[0]))
     if pin.negated:
         circuit.unknown("%s reads !%s" % (target, pin.source))
-        circuit.notes.append("%s reads !%s (an inverted source on an output): the spec cannot write it, put a NOT block between" % (target, pin.source))
+        circuit.notes.append("not carried: %s reads !%s (an inverted source on an output): the spec cannot write it, put a NOT block between" % (target, pin.source))
         return
     circuit.assigns[target] = Assignment(target, pin.source)
 
@@ -277,7 +302,15 @@ def _cap_comment_lines(circuit: Circuit) -> None:
         del notes[room:]
         room = max(0, room - len(notes))
     circuit.unknown("%d more comment lines not shown" % (total - MAX_COMMENT_LINES))
-    circuit.notes.append("%d more comment lines not shown (at most %d are written)" % (total - MAX_COMMENT_LINES, MAX_COMMENT_LINES))
+    circuit.notes.append("not carried: %d more comment lines not shown (at most %d are written)" % (total - MAX_COMMENT_LINES, MAX_COMMENT_LINES))
+
+
+def _not_read(stream: Stream, circuit: Circuit) -> None:
+    """Name the program-wide settings the file stores (by the field names of its class descriptors) and the converter does not read."""
+    stored = {field.name for handle in stream.handles if isinstance(handle, ClassDesc) for field in handle.fields}
+    circuit.not_read = [name for name in NOT_READ_FIELDS if name in stored]
+    if circuit.not_read and COUNT_NOT_READ_AS_UNKNOWN:
+        circuit.unknown("settings not read: " + ", ".join(circuit.not_read))
 
 
 def extract_circuit(stream: Stream) -> Circuit:
@@ -292,5 +325,6 @@ def extract_circuit(stream: Stream) -> Circuit:
         if isinstance(exc, LscError):
             raise
         raise LscError("the circuit has an unexpected structure: %s" % safe_text(exc, 100))
+    _not_read(stream, circuit)
     _cap_comment_lines(circuit)
     return circuit

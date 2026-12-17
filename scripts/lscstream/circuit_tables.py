@@ -78,6 +78,12 @@ REFUSED_CLASSES: Dict[str, str] = {
     "KeyInputBlock": "a cursor key: its K prefix is not confirmed to be the spec's C",
 }
 
+# Settings the file stores for the whole program, by the field name its class descriptors carry. The converter never reads their values and the spec has no line
+# for them; a file that stores one gets a `Not read` header line naming the field (never a value) and one unknown. Which ones matter to a program (analog
+# outputs at STOP, the analog input mode, network and access settings, the program password, the decimal place of an analog display) is for the reader of
+# the file to check in Soft Comfort: a field listed here says it is stored, not what it holds.
+NOT_READ_FIELDS = ("fAnalogOutputFixedValuesMap", "fAnalogOutputTypesMap", "fAnalogInput2_or_4", "fNetworkInfo", "fPassword", "fDecimalPlace")
+
 # Functions with a retentive setting ("option" in functions.md).
 RETENTIVE_FUNCTIONS = frozenset({
     "ON_DELAY", "OFF_DELAY", "ONOFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY", "EDGE_WIPING_RELAY", "ASYNC_PULSE", "STAIRWAY_SWITCH",

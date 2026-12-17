@@ -52,7 +52,17 @@ The spec has no key for these, so the converter lists them in a `#   B<n> not ca
 
 ### Refused (an error naming the class and block number)
 
-A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-defined function blocks and their connection points, the data log, network inputs and outputs, S outputs and S analog outputs. Cursor keys (`K` blocks): circumstantial evidence pairs `K1`..`K4` with the names `C1`..`C4` of the spec, but no printed circuit confirms it, so they are refused. A block class with no mapping is an error, never skipped.
+A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-defined function blocks and their connection points, the data log, network inputs and outputs, S outputs and S analog outputs. Cursor keys (`K` blocks): circumstantial evidence pairs `K1`..`K4` with the names `C1`..`C4` of the spec, but no printed circuit confirms it, so they are refused. A block class with no mapping is an error, never skipped. So is a block whose number is 0 (the spec's blocks start at 1), and a block that reads from a block that is not in the diagram's block list: the owner is compared by identity, not by number, because a stray block can carry the number of a listed one and the spec would then name the wrong block.
+
+### Unconfirmed mappings (carried, and marked)
+
+The `F` (TD function key) and `S` (shift register bit) sources are written as the spec's `F` and `S`, but no printed circuit confirmed either mapping, unlike the `K` keys they are not refused. Each input or output that reads one is written with a comment (`#   B<n> input <name> reads F1: F1 is a mapping no oracle confirmed`, or `# unconfirmed mapping: Q1 reads F4, ...`) and counts as one unknown. The name a file stores for such a terminal (an `IO F4 ...` line) is not marked.
+
+A connector that carries a parameter is not a terminal. When it is also wired to a source, the connection is not carried: `#   B<n> parameter pin <name> also reads <source>: the connection is not carried`, one unknown.
+
+### Not read (program-wide settings)
+
+The file also stores settings for the whole program that the converter never reads and the spec has no line for. When the file's class descriptors name one of `fAnalogOutputFixedValuesMap`, `fAnalogOutputTypesMap`, `fAnalogInput2_or_4`, `fNetworkInfo`, `fPassword`, `fDecimalPlace` the header says `# Not read (stored in the file, no line for it in the spec): <names>` and the conversion counts one unknown. Only field names are written, never a value, and a listed `fPassword` says the field is stored (every file has it), not that a password is set. What each setting holds is for the reader of the file to check in Soft Comfort. `COUNT_NOT_READ_AS_UNKNOWN` in `circuit.py` decides whether this counts as an unknown: with it, a file that stores any of them is never "complete" and a compare of it is never exit 0.
 
 ### Other choices
 

@@ -70,7 +70,7 @@ class Times(unittest.TestCase):
         i1 = B("InputBlock", 1, prefix="I")
         ai = B("AnalogInputBlock", 2, prefix="AI")
         delayed = B("OnDelayBlock", 1, [In("Trg", i1), In("T", param=timer("HighResolutionSeconds", 1000)), In("T", link=("T", ai))])
-        _, block = block_of(delayed, ai)
+        _, block = block_of(delayed, ai, i1)
         self.assertEqual(block.params, {"T": "1.00s"})
         self.assertIn('parameter "T" is taken from AI2: not carried', block.notes)
 
@@ -204,7 +204,7 @@ class Undecoded(unittest.TestCase):
     def test_another_link_to_a_block_is_reported_and_not_carried(self):
         i1 = B("InputBlock", 1, prefix="I")
         counter = B("CounterBlock", 2, [In("R"), In("Cnt"), In("Dir"), In("Par", param=relay_parameter()), In("Off", link=("Off", i1))])
-        _, block = block_of(counter)
+        _, block = block_of(counter, i1)
         self.assertIn('parameter "Off" is taken from I1: not carried', block.notes)
 
     def test_the_raw_summary_is_bounded_on_an_object_with_many_fields(self):

@@ -115,6 +115,7 @@ class Circuit:
     terminal_comments: Dict[str, str] = field(default_factory=dict)  # terminal token -> the comment under it in the diagram
     notes: List[str] = field(default_factory=list)                # circuit-level comment lines (assumptions, items not carried)
     unknown_items: List[str] = field(default_factory=list)        # as on a Block: the circuit-level items not carried
+    not_read: List[str] = field(default_factory=list)             # names of the program-wide settings the file stores and the converter does not read
 
     def unknown(self, what: str) -> None:
         self.unknown_items.append(what)

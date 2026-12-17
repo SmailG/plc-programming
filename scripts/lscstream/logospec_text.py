@@ -57,6 +57,8 @@ def header_lines(circuit: Circuit, source: str, saver: Optional[str], hardware: 
              "# Text after `file text` is quoted from the file, and so is the name on an IO line: this tool did not write it",
              "# saver %s, device class %s" % (saver or "unknown", safe_text(hardware, 40)),
              "# Assumed mapping: " + "; ".join(GENERATION_ASSUMPTIONS)]
+    if circuit.not_read:
+        lines.append("# Not read (stored in the file, no line for it in the spec): " + ", ".join(circuit.not_read))
     if base is None:
         lines.append("# The base module and the expansion modules are not stored in the file: add the BASE and MODULE lines (the validator reports the missing BASE)")
     lines.append("LOGO " + circuit.generation)
@@ -69,7 +71,7 @@ def header_lines(circuit: Circuit, source: str, saver: Optional[str], hardware: 
 def write_logospec(circuit: Circuit, source: str, saver: Optional[str] = None, hardware: Optional[str] = None,
                    base: Optional[str] = None, modules: Sequence[str] = ()) -> str:
     lines = header_lines(circuit, source, saver, hardware, base, modules)
-    lines += ["# not carried: " + note for note in circuit.notes]
+    lines += ["# " + note for note in circuit.notes]
     lines += ["IO %s %s" % (token, circuit.ios[token]) for token in sorted(circuit.ios, key=_terminal_sort_key)]
     lines += ["# %s file text, comment: %s" % (token, quote_clean(circuit.terminal_comments[token], MAX_SHOWN)) for token in sorted(circuit.terminal_comments, key=_terminal_sort_key)]
     for number in sorted(circuit.blocks):

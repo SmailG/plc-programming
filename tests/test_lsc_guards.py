@@ -194,7 +194,7 @@ class Parameters(unittest.TestCase):
     def test_a_taken_parameter_is_counted_as_unknown(self):
         source = B("AnalogInputBlock", 1, prefix="AI")
         block = B("OnDelayBlock", 2, [In("Trg"), In("Off", link=("Off", source)), In("Par", param=timer("HighResolutionSeconds", 1000))])
-        self.assertEqual(read([block]).blocks[2].unknowns, 1)  # the link; the time and `ret=off` are decoded
+        self.assertEqual(read([source, block]).blocks[2].unknowns, 1)  # the link; the time and `ret=off` are decoded
 
     def test_an_amplifier_whose_offset_is_not_a_number_is_a_placeholder(self):
         sensor = Cls(PKG + "dialog.comp.Measurement$Sensor0to10V", [("I", "fGain", None), ("L", "fOffset", STR)])

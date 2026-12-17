@@ -169,8 +169,9 @@ class Spellings(unittest.TestCase):
         self.assertEqual(run(DESIGN.replace("T=5s", "T=5s ; flag")), ([], []))
 
     def test_a_block_reference_as_a_value_compares_in_any_case(self):
-        block = B("OnDelayBlock", 2, [In("Trg"), In("T", link=("T", B("OnDelayBlock", 4))), In("Par", param=timer("HighResolutionSeconds", 1000))])
-        actual = extract_circuit(parse_stream(circuit_bytes([B("OnDelayBlock", 4), block])))
+        linked = B("OnDelayBlock", 4)
+        block = B("OnDelayBlock", 2, [In("Trg"), In("T", link=("T", linked)), In("Par", param=timer("HighResolutionSeconds", 1000))])
+        actual = extract_circuit(parse_stream(circuit_bytes([linked, block])))
         self.assertEqual(actual.blocks[2].params, {"T": "B4"})
         differences, _ = compare(circuit_from_spec("LOGO 0BA8\nB2 ON_DELAY X ; T=b4 ; ret=off\n")[0], actual)
         self.assertEqual([f.code for f in differences], ["LC001", "LC010"])  # B4 itself is only in the file; T=b4 is the same as T=B4
