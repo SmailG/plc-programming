@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from .findings import error, warning
-from .logo_data import (FUNCTIONS, GLOBAL_ALLOWED, GLOBAL_PARAMS, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_SOURCES,
+from .logo_data import (DISPUTED_INPUTS, FUNCTIONS, GLOBAL_ALLOWED, GLOBAL_PARAMS, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_SOURCES,
                         TIME_VALUE, max_inputs)
 from .logo_parse import REF, Spec
 from .logo_refs import check_ref
@@ -59,18 +59,33 @@ def parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
                 spec.out.append(error("LG007", f"B{number}: {func} needs {key} (for example {key}=5.00s); it is not given", no))
 
 
+def _connections(tokens: list[str]) -> list[str]:
+    """The tokens that are connections: not a bare `X` (open) and not a word that is no connection at all."""
+    return [token[:30] for token in tokens if token.upper() != "X" and REF.match(token)]
+
+
 def input_count_rule(spec: Spec) -> None:
     """LG009: a connection after the last input terminal of the function. Fewer inputs than terminals are fine (an unused input has a default).
 
     The inputs are positional, so a surplus one has no terminal to land on. A bare `X` there is an open input and changes nothing; a token that
-    is no connection at all (`T=5s` where a `;` is missing) is LG005 of its own.
+    is no connection at all (`T=5s` where a `;` is missing) is LG005 of its own. Where the sources disagree on one more terminal
+    (DISPUTED_INPUTS: the message text's P) a connection in that place is a warning, and one past it an error.
     """
     for no, number, func, inputs, _ in spec.blocks:
         limit = max_inputs(func, spec.gen)
         if limit is None or spec.gen not in FUNCTIONS[func]:  # no generation, or a function it lacks (LG004 of its own): nothing to count on
             continue
-        extra = [token[:30] for token in inputs[limit:] if token.upper() != "X" and REF.match(token)]
+        disputed = DISPUTED_INPUTS.get(func, 0)
+        extra = _connections(inputs[limit + disputed:])
         if extra:
-            have = "no input terminal" if limit == 0 else f"{limit} input terminal{'s' * (limit != 1)}"
-            spec.out.append(error("LG009", f"B{number}: {func} has {have} on LOGO! {spec.gen} (the order is in references/functions.md), "
+            total = limit + disputed
+            have = "no input terminal" if total == 0 else f"{total} input terminal{'s' * (total != 1)}"
+            note = " (the last counted only because the sources disagree)" if disputed else ""
+            spec.out.append(error("LG009", f"B{number}: {func} has {have}{note} on LOGO! {spec.gen} (the order is in references/functions.md), "
                                            f"so {', '.join(extra[:3])} {'has' if len(extra) == 1 else 'have'} no terminal to land on", no))
+            continue
+        unsure = _connections(inputs[limit:limit + disputed])
+        if unsure:
+            spec.out.append(warning("LG009", f"B{number}: {func} has {limit} input terminal on LOGO! {spec.gen} in the 06/2023 system manual, but the 04/2011 "
+                                             f"manual and the Soft Comfort help list a second, P: the sources disagree, so {unsure[0]} is not reported as "
+                                             "an error (references/functions.md); check it in Soft Comfort", no))

@@ -37,7 +37,7 @@ class SurplusInputs(unittest.TestCase):
     # function, generation, the number of terminals in the manual
     MANUAL = (("AND", "0BA6", 4), ("NAND_EDGE", "0BA7", 4), ("NOR", "0BA8", 4), ("XOR", "0BA6", 2), ("NOT", "0BA8", 1),
               ("ON_DELAY", "0BA6", 1), ("OFF_DELAY", "0BA7", 2), ("PULSE_RELAY", "0BA6", 3), ("STOPWATCH", "0BA7", 3),
-              ("HOURS_COUNTER", "0BA8", 3), ("MESSAGE", "0BA7", 1), ("AI_MUX", "0BA6", 3), ("PI_CONTROLLER", "0BA8", 3),
+              ("HOURS_COUNTER", "0BA8", 3), ("AI_MUX", "0BA6", 3), ("PI_CONTROLLER", "0BA8", 3),
               ("MAX_MIN", "0BA7", 3), ("AVERAGE", "0BA8", 3), ("INT_TO_FLOAT", "0BA8", 1), ("LATCHING_RELAY", "0BA6", 2))
 
     def test_the_terminals_fit_and_one_more_does_not(self):
@@ -70,6 +70,44 @@ class SurplusInputs(unittest.TestCase):
         for text in ("B1 AND I1\n", "B1 LATCHING_RELAY\n", "B1 OFF_DELAY\n", "B1 STOPWATCH I1\n"):
             with self.subTest(block=text):
                 self.assertEqual(lg009(head("0BA7") + text), [])
+
+
+def lg009_findings(text: str) -> list:
+    return [f for f in check_logo(text) if f.code == "LG009"]
+
+
+class MessageTextPriorityInput(unittest.TestCase):
+    """[M] section 4.4.25, p. 233 and the Soft Comfort help (5.3.6.3, 5.3.6.4) list an input P on the message text; the LOGO! 8 manual 06/2023 does not.
+    The sources disagree, so a second connection is a warning and a third an error."""
+
+    def test_a_second_input_is_a_warning_on_every_generation_and_names_the_disagreement(self):
+        for gen in ("0BA6", "0BA7", "0BA8"):
+            with self.subTest(gen=gen):
+                found = lg009_findings(block_with("MESSAGE", 2, gen))
+                self.assertEqual([(f.severity, f.line) for f in found], [("warning", 3)])
+                self.assertIn("disagree", found[0].message)
+                self.assertIn("I2", found[0].message)
+                self.assertIn("references/functions.md", found[0].message)
+
+    def test_a_third_input_is_an_error_that_counts_the_disputed_terminal(self):
+        for gen in ("0BA6", "0BA7", "0BA8"):
+            with self.subTest(gen=gen):
+                found = lg009_findings(block_with("MESSAGE", 3, gen))
+                self.assertEqual([(f.severity, f.line) for f in found], [("error", 3)])  # one finding: the second input is not reported again
+                self.assertIn("MESSAGE has 2 input terminals", found[0].message)
+                self.assertIn("the last counted only because the sources disagree", found[0].message)
+                self.assertIn("I3 has no terminal to land on", found[0].message)
+                self.assertNotIn("I2", found[0].message)
+
+    def test_the_position_decides_not_the_count(self):
+        self.assertEqual(lg009(head() + "B1 MESSAGE I1 X\n"), [])  # an open second input is nothing
+        found = lg009_findings(head() + "B1 MESSAGE I1 X I4\n")  # the connection is in the third place
+        self.assertEqual([f.severity for f in found], ["error"])
+        self.assertEqual(lg009_findings(head() + "B1 MESSAGE I1\n"), [])
+
+    def test_no_other_function_gets_the_allowance(self):
+        self.assertEqual([f.severity for f in lg009_findings(head() + "B1 NOT I1 I2\n")], ["error"])
+        self.assertEqual([f.severity for f in lg009_findings(head() + "B1 SOFTKEY I1 I2\n")], ["error"])
 
 
 class WhatCountsAsAnInput(unittest.TestCase):

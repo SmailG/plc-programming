@@ -53,7 +53,7 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `AI_AMPLIFIER` | Analog amplifier | Ax; gain, offset (analog output) | no | 12 | 12 | 12 | M 4.4.22, p. 226 |
 | `LATCHING_RELAY` | Latching relay | S, R; no parameters (reset wins) | option | 8 / 1 | 12 / 1 | 12 / 1 | M 4.4.23, p. 228 |
 | `PULSE_RELAY` | Pulse relay | Trg, S, R; priority RS or SR | option | 12 / 1 | 12 / 1 | 12 / 1 | M 4.4.24, p. 229 |
-| `MESSAGE` | Message texts | En; text, priority P, acknowledgement and display settings (P is an open input you configure, not a connection) | no | 8 | 12 | 12 | M 4.4.25, p. 231 |
+| `MESSAGE` | Message texts | En; text, priority P, acknowledgement and display settings (the 04/2011 manual and the Soft Comfort help list the priority P as a second input, the 06/2023 system manual does not: a second connection is an LG009 warning, a third an error) | no | 8 | 12 | 12 | M 4.4.25, p. 231 |
 | `SOFTKEY` | Softkey | En; switch settings | option | 8 / 2 | 12 / 2 | 12 / 2 | M 4.4.26, p. 243 |
 | `SHIFT_REGISTER` | Shift register | In, Trg, Dir, R (0BA8 only); shift register byte index and bit | option | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.27, p. 245 |
 | `AI_MUX` | Analog multiplexer | En, S1, S2; V1 to V4, decimals p | no | 20 | 20 | 20 | M 4.4.28, p. 248 |

@@ -176,6 +176,12 @@ MAX_INPUTS: dict[str, int | dict[str, int]] = {
 }
 
 
+# Terminals the sources disagree on, past the MAX_INPUTS count: the message text's priority input P is an input in [M] section 4.4.25 (p. 233) and in
+# the help (sections 5.3.6.3 and 5.3.6.4, pp. 386 and 392), and a parameter of the block in [S] section 4.4.25 (p. 214). A connection there is
+# a warning, one past it an error. functions.md names the dispute in the function's cell, which test_logo_table.py checks.
+DISPUTED_INPUTS = {"MESSAGE": 1}
+
+
 def max_inputs(function: str, gen: str) -> int | None:
     """The most inputs a block of this function takes on this generation; None for a function the table does not know (UDF)."""
     limit = MAX_INPUTS.get(function)

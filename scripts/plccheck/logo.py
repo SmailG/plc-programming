@@ -16,7 +16,7 @@ that cannot sit on this base, or modules over the generation's connector maximum
 for M and AM on 0BA7 and 0BA8, where a network partner may write them), LG004 a function the generation lacks (a warning for the LOGO! 8.FS4
 functions), LG005 syntax, LG006 blocks that feed each other (recursion), LG007 block parameters (a key twice, a missing or unreadable
 time; an unknown key is a warning), LG008 a block whose output nothing reads (warning), LG009 more inputs on a block line than the
-function has terminals. Soft Comfort's Determine LOGO! stays the authority.
+function has terminals (a warning for the second input of a message text, where the manuals disagree). Soft Comfort's Determine LOGO! stays the authority.
 """
 
 from __future__ import annotations

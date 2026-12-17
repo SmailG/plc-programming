@@ -14,7 +14,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, FUNCTIONS, GLOBAL_PARAMS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_INPUTS,  # noqa: E402
+from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, DISPUTED_INPUTS, FUNCTIONS, GLOBAL_PARAMS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_INPUTS,  # noqa: E402
                                 MAX_REM, MODULES, PARAM_KEYS, REQUIRED_TIMES, SHIFT_BITS, SHIFT_REGISTERS, max_inputs)
 
 REFERENCES = HERE.parent / "skills" / "siemens-logo" / "references"
@@ -129,6 +129,16 @@ class InputTerminals(unittest.TestCase):
                     continue
                 with self.subTest(function=name, gen=gen):
                     self.assertEqual(max_inputs(name, gen), len([t for t, gens in self.terminals(cells[2]) if gen in gens]), cells[2])
+
+    def test_the_terminal_the_sources_disagree_on_is_named_in_the_function_table(self):
+        # MAX_INPUTS keeps the count of the cell before its first `;` (En), so the disputed P is no silent second terminal: the cell says what the checker does with it.
+        self.assertEqual(DISPUTED_INPUTS, {"MESSAGE": 1})
+        for name in DISPUTED_INPUTS:
+            with self.subTest(function=name):
+                cell = FunctionTable.rows()[name][2]
+                self.assertIn("LG009 warning", cell)
+                self.assertIn("a third an error", cell)
+                self.assertEqual(len(self.terminals(cell)), MAX_INPUTS[name])
 
     def test_the_shift_register_is_the_one_function_that_differs_between_generations(self):
         self.assertEqual(sorted(name for name, limit in MAX_INPUTS.items() if isinstance(limit, dict)), ["SHIFT_REGISTER"])

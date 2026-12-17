@@ -108,6 +108,6 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 | LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |
 | LG007 | block parameters: a key given twice, a missing `T` on a timer, a `T`, `TH` or `TL` that is not a time in the manuals' forms (out of range included) or a `T=B<n>` whose block gives no value on that generation (errors); a key the function does not take (warning) |
 | LG008 | a block whose output nothing reads (warning); `X1 = B7` marks one as intentionally open; `MESSAGE` and `SHIFT_REGISTER` are exempt |
-| LG009 | more inputs on a block line than the function has input terminals on that generation (error; fewer is fine: an unused input has a default, and a bare `X` past the last terminal is not counted) |
+| LG009 | more inputs on a block line than the function has input terminals on that generation (error; fewer is fine: an unused input has a default, and a bare `X` past the last terminal is not counted; a second input on `MESSAGE` is a warning because the sources disagree on its priority input `P`) |
 
 A clean result means "structurally plausible". It does not simulate, check which terminal an input lands on (only how many there are), check parameter values other than times, or replace Soft Comfort's memory check. Only the `.logospec` suffix is checked; a spec saved as `.txt` is not.
