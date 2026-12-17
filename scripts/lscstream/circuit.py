@@ -13,25 +13,20 @@ import re
 from typing import Any, Dict, FrozenSet, List, Optional, Set
 
 from . import circuit_params
-from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, quote_clean, quote_text, safe_text
+from .circuit_comments import cap_comment_lines, read_comments, terminal_names
+from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, quote_text, safe_text
 from .circuit_tables import (
     BLOCK_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, NOT_READ_FIELDS, REFUSED_CLASSES, SOURCE_CLASSES,
     TARGET_CLASSES, hardware_simple_name, terminals,
 )
 from .errors import LscError
-from .model import BlockData, ClassDesc, JArray, Obj, Stream
+from .model import ClassDesc, JArray, Obj, Stream
 
 MAX_BLOCK_NUMBER = 9999  # the spec reads at most four digits
 MAX_TITLE = 60
-MAX_COMMENT = 100
 MAX_IDENT = 20  # of a parameter identifier (`T`, `Off`, `P1`)
 MAX_IN_CONNECTORS = 32     # of one block: the sample files' most is 5 (a shift register), so this is over six times it
 MAX_PARAMETER_LINKS = 32   # parameter connections of one block: the most seen is 4
-TEXT_WINDOW = 1000         # characters of a stored text any test reads (blank? a default comment?): a text many entries share is not rescanned
-MAX_COMMENT_LINES = 2000  # comment lines one spec carries (the most one of 128 sample circuits needs is 218); the rest are one counted note
-_TERMINAL_NAME = re.compile(r"(?:I|Q|AI|AQ|M|AM|F|X|S)\d{1,2}", re.A)
-_SOFTWARE_FLAGS = frozenset({"M8"} | {"M%d" % n for n in range(25, 32)})  # named by Soft Comfort itself, in the language of the install
-_DEFAULT_COMMENT = re.compile(r"\(.*\)", re.S)
 _UNCONFIRMED_SOURCE = re.compile(r"[FS]\d+", re.A)  # F (TD function key) and S (shift register bit): mapped, but no oracle confirmed the mapping
 COUNT_NOT_READ_AS_UNKNOWN = True  # a file that stores program-wide settings (NOT_READ_FIELDS) is "with unknowns": the converter does not read them
 
@@ -198,27 +193,6 @@ def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> Dict[s
     return links
 
 
-def hashtable(manager: Any) -> Dict[str, Any]:
-    """The entries of the java.util.Hashtable a manager holds in `fHashtable` (the pairs follow its two counts, as annotation)."""
-    table = manager.get("fHashtable", default=None) if isinstance(manager, Obj) else None
-    pairs: Dict[str, Any] = {}
-    for level in (table.data if isinstance(table, Obj) else []):
-        if level.desc.name == "java.util.Hashtable" and level.annotation is not None:
-            content = [item for item in level.annotation if not isinstance(item, BlockData)]
-            for key, value in zip(content[0::2], content[1::2]):
-                if isinstance(key, str):
-                    pairs[key] = value
-    return pairs
-
-
-def _terminal_names(drawing: Any) -> Dict[str, str]:
-    names = {}
-    for key, value in hashtable(drawing.get("fInputNamesManager", default=None) if isinstance(drawing, Obj) else None).items():
-        if isinstance(value, str) and value[:TEXT_WINDOW].strip() and _TERMINAL_NAME.fullmatch(key) and key not in _SOFTWARE_FLAGS:
-            names[key] = clean_text(value, 80).replace("#", "_")
-    return names
-
-
 def _blocks(stream: Stream, circuit: Circuit) -> None:
     diagram = stream.wiring_diagram()
     targets: Set[str] = set()
@@ -264,47 +238,6 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str], m
     circuit.assigns[target] = Assignment(target, pin.source)
 
 
-def _is_default_comment(text: str) -> bool:
-    """A blank text, or the placeholder Soft Comfort writes in parentheses (`(AND)`). Only the first TEXT_WINDOW characters are read:
-    a longer text is never a placeholder."""
-    head = text[:TEXT_WINDOW].strip()
-    return not head or (len(text) <= TEXT_WINDOW and _DEFAULT_COMMENT.fullmatch(head) is not None)
-
-
-def _comments(drawing: Any, circuit: Circuit) -> None:
-    for key, value in hashtable(drawing.get("fCommentManager", default=None)).items():
-        text = value.get("fText", default=None) if isinstance(value, Obj) else None
-        if not isinstance(text, str) or _is_default_comment(text):
-            continue
-        match = re.fullmatch(r"B(\d{1,4})", key, re.A)
-        if match and int(match.group(1)) in circuit.blocks:
-            circuit.blocks[int(match.group(1))].notes.append("file text, comment: " + quote_clean(text, MAX_COMMENT))
-        elif _TERMINAL_NAME.fullmatch(key):
-            circuit.terminal_comments[key] = clean_text(text, MAX_COMMENT)
-
-
-def _cap_comment_lines(circuit: Circuit) -> None:
-    """Keep at most MAX_COMMENT_LINES comment lines (circuit notes, terminal comments, then block notes by number); say how many were left out.
-
-    The unknown counts are not touched, so a cut note still counts where it was an unknown; the note about the cut counts as one more.
-    """
-    total = len(circuit.notes) + len(circuit.terminal_comments) + sum(len(block.notes) for block in circuit.blocks.values())
-    if total <= MAX_COMMENT_LINES:
-        return
-    room = MAX_COMMENT_LINES
-    del circuit.notes[room:]
-    room -= len(circuit.notes)
-    for token in sorted(circuit.terminal_comments)[room:]:
-        del circuit.terminal_comments[token]
-    room = max(0, room - len(circuit.terminal_comments))
-    for number in sorted(circuit.blocks):
-        notes = circuit.blocks[number].notes
-        del notes[room:]
-        room = max(0, room - len(notes))
-    circuit.unknown("%d more comment lines not shown" % (total - MAX_COMMENT_LINES))
-    circuit.notes.append("not carried: %d more comment lines not shown (at most %d are written)" % (total - MAX_COMMENT_LINES, MAX_COMMENT_LINES))
-
-
 def _not_read(stream: Stream, circuit: Circuit) -> None:
     """Name the program-wide settings the file stores (by the field names of its class descriptors) and the converter does not read."""
     stored = {field.name for handle in stream.handles if isinstance(handle, ClassDesc) for field in handle.fields}
@@ -319,12 +252,12 @@ def extract_circuit(stream: Stream) -> Circuit:
     try:
         _blocks(stream, circuit)
         drawing = stream.items[-1] if stream.items else None
-        circuit.ios.update(_terminal_names(drawing))
-        _comments(drawing, circuit)
+        circuit.ios.update(terminal_names(drawing))
+        read_comments(drawing, circuit)
     except (KeyError, AttributeError, TypeError, IndexError, ValueError) as exc:
         if isinstance(exc, LscError):
             raise
         raise LscError("the circuit has an unexpected structure: %s" % safe_text(exc, 100))
     _not_read(stream, circuit)
-    _cap_comment_lines(circuit)
+    cap_comment_lines(circuit)
     return circuit

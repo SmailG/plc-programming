@@ -111,7 +111,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | input connectors of one block | 32 | `circuit.MAX_IN_CONNECTORS` | 5 |
 | parameter connections of one block | 32 | `circuit.MAX_PARAMETER_LINKS` | 4 |
 | block number | 1 to 9999 | `circuit.MAX_BLOCK_NUMBER` | |
-| comment lines in one spec | 2000, the rest one counted note | `circuit.MAX_COMMENT_LINES` | 218 |
+| comment lines in one spec | 2000, the rest one counted note | `circuit_comments.MAX_COMMENT_LINES` | 218 |
 | raw summary | 10 entries, 60 objects, 500 fields, 3 levels | `circuit_params.RAW_*` | |
 | text from a file | 100 characters in the spec, 120 on the summary, 300 in a message | `logospec_text.MAX_SHOWN`, `lsc_stream.MAX_TEXT`, `MAX_MESSAGE` | |
 | summary rows | 40 classes, 64 members | `lsc_stream.MAX_CLASS_ROWS`, `MAX_MEMBER_ROWS` | |

@@ -160,7 +160,7 @@ class Hashtables(unittest.TestCase):
         return table
 
     def test_only_the_hashtable_levels_own_pairs_are_read(self):
-        from lscstream.circuit import hashtable
+        from lscstream.circuit_comments import hashtable
         stream = one_object(Inst(named("demo.Manager", [("L", "fHashtable", "Ljava/util/Hashtable;")]), fHashtable=self.table_with_a_subclass_annotation()))
         self.assertEqual(hashtable(stream.items[-1]), {"I1": "start"})
 

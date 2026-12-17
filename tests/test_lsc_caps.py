@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import circuit as circuit_module, circuit_params  # noqa: E402
+from lscstream import circuit as circuit_module, circuit_comments as comments_module, circuit_params  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
@@ -36,7 +36,7 @@ def comments_circuit(count: int):
 
 class CommentLines(unittest.TestCase):
     def test_comment_lines_past_the_cap_are_replaced_by_one_counted_note(self):
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 10):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 10):
             circuit = extract_circuit(comments_circuit(25))
         text = write_logospec(circuit, "t.lsc")
         shown = [line for line in text.splitlines() if "file text, comment" in line]
@@ -45,7 +45,7 @@ class CommentLines(unittest.TestCase):
         self.assertEqual(circuit.total_unknowns(), 1)
 
     def test_a_circuit_at_the_cap_loses_nothing_and_counts_no_unknown(self):
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 10):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 10):
             circuit = extract_circuit(comments_circuit(10))
         self.assertEqual(len(circuit.terminal_comments), 10)
         self.assertEqual(circuit.total_unknowns(), 0)
@@ -54,7 +54,7 @@ class CommentLines(unittest.TestCase):
     def test_the_circuit_notes_are_cut_first_and_at_the_cap(self):
         i1 = B("InputBlock", 1, prefix="I")
         outs = [B("OutputBlock", k, [In("1", i1, neg=True)], prefix="Q") for k in range(1, 5)]  # four inverted outputs: four circuit notes
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 2):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 2):
             circuit = extract_circuit(parse_stream(circuit_bytes([i1] + outs)))
         self.assertEqual(len(circuit.notes), 2 + 1)
         self.assertEqual(circuit.total_unknowns(), 4 + 1)
@@ -63,7 +63,7 @@ class CommentLines(unittest.TestCase):
         i1 = B("InputBlock", 1, prefix="I")
         pulses = [B("AsymPulseGeneratorBlock", k, [In("En", i1)]) for k in range(1, 4)]  # TH and TL are `?` with a note each: six block notes
         outs = [B("OutputBlock", k, [In("1", pulses[0])], prefix="Q") for k in (1, 2)]
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 3):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 3):
             circuit = extract_circuit(parse_stream(circuit_bytes([i1] + pulses + outs, comments={"Q1": "a", "Q2": "b"})))
         block_notes = sum(len(b.notes) for b in circuit.blocks.values())
         self.assertEqual((len(circuit.terminal_comments), block_notes, len(circuit.notes)), (2, 1, 1))
@@ -71,7 +71,7 @@ class CommentLines(unittest.TestCase):
     def test_notes_that_carry_an_unknown_keep_their_count_when_their_line_is_cut(self):
         i1 = B("InputBlock", 1, prefix="I")
         blocks = [i1] + [B("MessageBlock", k, [In("En", i1)]) for k in range(1, 8)]
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 3):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 3):
             circuit = extract_circuit(parse_stream(circuit_bytes(blocks)))
         self.assertEqual(circuit.total_unknowns(), 7 + 1)
         self.assertEqual(sum(len(b.notes) for b in circuit.blocks.values()) + len(circuit.notes), 3 + 1)
@@ -154,13 +154,13 @@ class Windows(unittest.TestCase):
         self.assertEqual(self.comment_notes("   "), [])
 
     def test_a_long_text_in_parentheses_is_a_comment_not_a_default_one(self):
-        self.assertEqual(len(self.comment_notes("(" + "x" * circuit_module.TEXT_WINDOW + ")")), 1)
+        self.assertEqual(len(self.comment_notes("(" + "x" * comments_module.TEXT_WINDOW + ")")), 1)
 
     def test_a_text_that_is_blank_only_at_its_start_is_a_comment(self):
         self.assertEqual(len(self.comment_notes(" " * 10 + "x")), 1)
 
     def test_a_text_blank_for_the_whole_window_is_dropped_whatever_follows(self):
-        self.assertEqual(self.comment_notes(" " * circuit_module.TEXT_WINDOW + "x"), [])
+        self.assertEqual(self.comment_notes(" " * comments_module.TEXT_WINDOW + "x"), [])
 
 
 if __name__ == "__main__":

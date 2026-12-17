@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import circuit as circuit_module  # noqa: E402
+from lscstream import circuit_comments as comments_module  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
@@ -72,7 +72,7 @@ class Invariant(unittest.TestCase):
     def test_the_note_that_comment_lines_were_cut_is_listed_too(self):
         i1 = B("InputBlock", 1, prefix="I")
         outs = [B("OutputBlock", n, [In("1", i1)], prefix="Q") for n in range(1, 6)]
-        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 2):
+        with mock.patch.object(comments_module, "MAX_COMMENT_LINES", 2):
             circuit, not_compared = self.check(circuit_bytes([i1] + outs, comments={"Q%d" % n: "c%d" % n for n in range(1, 6)}))
         self.assertEqual(circuit.total_unknowns(), 1)
         self.assertIn("3 more comment lines not shown", not_compared[0].message)
