@@ -56,6 +56,8 @@ def _parameter(spec: Spec, avail: dict[str, int] | None, functions: dict[int, st
         _time_rule(spec, avail, functions, no, number, name, value)
     elif value is None:
         spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not key=value", no))
+    elif re.fullmatch(r"B\d{1,4}", value, re.I | re.A):  # `On=B9`: another block's value, which must exist (a time key checks its own above)
+        check_ref(value, spec, avail, no)
 
 
 def parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
