@@ -109,5 +109,16 @@ class SharedParseBudget(unittest.TestCase):
         self.assertEqual(out.count("saver version"), 2)
 
 
+class ZipMessages(unittest.TestCase):
+    def test_the_message_of_an_unreadable_member_quotes_a_cut_name(self):
+        """zipfile's own message for a local header that disagrees with the directory quotes both names, whole: here 12 kB of file text."""
+        raw = bytearray(zip_of([("x" * 4000 + ".lsc", circuit())]))
+        raw[30] = ord("y")  # the first byte of the name in the local header
+        code, out, _ = run(bytes(raw), "p.mnp")
+        self.assertEqual(code, 2)
+        self.assertIn("damaged: member", out)
+        self.assertLess(max(len(line) for line in out.splitlines()), lsc_stream.MAX_MESSAGE + 40)
+
+
 if __name__ == "__main__":
     unittest.main()
