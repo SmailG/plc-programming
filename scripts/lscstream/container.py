@@ -15,10 +15,12 @@ import io
 import os
 import stat
 import struct
+import warnings
 import zipfile
 import zlib
 from typing import Optional, Tuple
 
+from .circuit_model import quote_text
 from .errors import LscError
 from .byte_reader import CellBudget
 from .reader import MAGIC, MAX_FILE_BYTES, read_objects
@@ -41,6 +43,7 @@ OPENED_METHODS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)  # no other decompre
 MAX_MEMBER_BYTES = MAX_FILE_BYTES
 MAX_MEMBERS_TOTAL = 4 * MAX_MEMBER_BYTES   # inflated bytes one container hands out, over all its members
 SNIFF_BYTES = 64
+NAME_SHOWN = 60                  # characters of a file-chosen entry name in a message
 CIRCUIT_SUFFIXES = (".lsc", ".lld")
 _ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OverflowError, OSError, ValueError)
 
@@ -102,8 +105,7 @@ class Container:
             if self._inflated + info.file_size > MAX_MEMBERS_TOTAL:
                 raise LscError("members read so far and %r together pass %d bytes" % (name, MAX_MEMBERS_TOTAL))
             self._inflated += info.file_size
-            with self._archive.open(info) as stream:
-                content = stream.read(info.file_size)
+            content = _read_entry(self._archive, info, info.file_size)
         except LscError:
             raise
         except KeyError:
@@ -188,14 +190,27 @@ def _open_zip(data: bytes) -> zipfile.ZipFile:
     return zipfile.ZipFile(io.BytesIO(data))
 
 
+def _read_entry(archive: zipfile.ZipFile, info: zipfile.ZipInfo, size: int) -> bytes:
+    """The first `size` bytes of an entry. A warning from zipfile is an error: since Python 3.12 it warns about entries that overlap
+    (a zip bomb shape) and prints the entry's name, whole, to stderr, so the name would reach the terminal uncapped and unescaped."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        try:
+            with archive.open(info) as stream:
+                return stream.read(size)
+        except Warning:
+            raise LscError("zip entries overlap (entry %s shares bytes with another): possible zip bomb, not read" % quote_text(info.filename, NAME_SHOWN))
+
+
 def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Member:
     kind = None
     if info.filename.lower().endswith(CIRCUIT_SUFFIXES):
         if info.compress_type not in OPENED_METHODS:
             return Member(info.filename, info.file_size, UNKNOWN)
         try:
-            with archive.open(info) as stream:
-                kind = classify(stream.read(SNIFF_BYTES)).kind
+            kind = classify(_read_entry(archive, info, SNIFF_BYTES)).kind
+        except LscError:  # overlapping entries: the whole archive is refused, not listed with an unknown member
+            raise
         except _ZIP_READ_ERRORS:
             kind = UNKNOWN
     return Member(info.filename, info.file_size, kind)
