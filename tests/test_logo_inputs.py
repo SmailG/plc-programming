@@ -77,6 +77,9 @@ class WhatCountsAsAnInput(unittest.TestCase):
         self.assertEqual(lg009(head() + "B1 ON_DELAY I1 X X ; T=5s\n"), [])
         self.assertEqual(len(lg009(head() + "B1 ON_DELAY I1 X I2 ; T=5s\n")), 1)  # a connection after the X is a surplus input
 
+    def test_a_lowercase_x_is_open_too(self):
+        self.assertEqual(lg009(head() + "B1 ON_DELAY I1 x x ; T=5s\n"), [])
+
     def test_inverted_inputs_and_constants_count(self):
         self.assertEqual(len(lg009(head() + "B1 NOT I1 !I2\n")), 1)
         self.assertEqual(len(lg009(head() + "B1 NOT I1 Hi\n")), 1)

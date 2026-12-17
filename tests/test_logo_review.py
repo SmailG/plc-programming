@@ -4,6 +4,8 @@ test_logo.py, test_logo_checks.py and test_logo_flags.py."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import os
 import subprocess
@@ -17,6 +19,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from logo_support import HEADER, check_logo, codes, kinds  # noqa: E402
+import plc_validate  # noqa: E402
 from plccheck.logo import logo_summary  # noqa: E402
 
 VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
@@ -204,6 +207,27 @@ class TotalsLine(unittest.TestCase):
         self.assertEqual(sum("totals:" in ln for ln in lines), 2)  # none for the .st file
         self.assertTrue(any("bad.logospec:7: error LG003" in ln for ln in lines))
         self.assertIn("checked", lines[-1])  # the closing summary line is still last
+
+    def test_the_cli_prints_no_totals_line_for_a_file_without_a_generation(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "nogen.logospec"
+            path.write_text("BASE 230RC\nB1 AND I1 X\nQ1 = B1\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, text=True)
+        self.assertIn("error LG005", r.stdout)  # control: the file was read and judged
+        self.assertNotIn("totals", r.stdout)
+        self.assertNotIn("None", r.stdout)
+
+    def test_main_runs_on_a_stdout_that_cannot_be_reconfigured(self):
+        # io.StringIO has no `reconfigure` (a redirected or wrapped stdout can be like it): the escape setting is then skipped, not a crash.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            out = io.StringIO()
+            self.assertFalse(hasattr(out, "reconfigure"))
+            with contextlib.redirect_stdout(out):
+                code = plc_validate.main([str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn("totals:", out.getvalue())
 
     def test_the_hook_output_and_exit_code_are_unchanged(self):
         with tempfile.TemporaryDirectory() as d:

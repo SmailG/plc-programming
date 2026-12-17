@@ -99,6 +99,12 @@ class TimeFollowsABlock(unittest.TestCase):
                     self.assertEqual(len(found), 1)
                     self.assertIn(f"follows a {source}", found[0])
 
+    def test_the_block_number_of_a_time_is_read_in_any_case_and_up_to_four_digits(self):
+        self.assertEqual(lg007(HEADER + "B2 AI_MUX I1\nB1 ON_DELAY I1 ; T=b2\nQ1 = B1\nQ2 = B2\n"), [])  # lowercase b is a block as everywhere else
+        self.assertEqual(len(lg007(HEADER + "B2 AND I1\nB1 ON_DELAY I1 ; T=b2\nQ1 = B1\nQ2 = B2\n")), 1)  # and is judged like B2
+        self.assertEqual(lg007(HEADER + "B1000 AI_MUX I1\nB1 ON_DELAY I1 ; T=B1000\nQ1 = B1\nQ2 = B1000\n"), [])
+        self.assertEqual(len(time_of("B10000")), 1)  # five digits: not a block number, so not a time either
+
     def test_th_and_tl_follow_the_same_list(self):
         self.assertEqual(len(lg007(HEADER + "B2 AND I1 I2\nB1 ONOFF_DELAY I1 ; TH=B2 ; TL=1s\nQ1 = B1\nQ2 = B2\n")), 1)
         self.assertEqual(lg007(HEADER + "B2 AI_MUX I1\nB1 ONOFF_DELAY I1 ; TH=B2 ; TL=B2\nQ1 = B1\n"), [])

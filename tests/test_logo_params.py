@@ -114,7 +114,8 @@ class UnreadBlocks(unittest.TestCase):
 
     def test_every_way_of_reading_a_block_counts(self):
         for reader in ("B2 AND B1 X\nQ1 = B2", "B2 AND !B1 X\nQ1 = B2", "Q1 = B1", "M1 = B1", "X1 = B1", "AQ1 = B1",
-                       "B2 ON_DELAY I1 ; T=B1\nQ1 = B2", "B2 UPDOWN_COUNTER I1 I2 ; On=B1\nQ1 = B2", "B2 AND b1 X\nQ1 = B2", "B2 AND B01 X\nQ1 = B2"):
+                       "B2 ON_DELAY I1 ; T=B1\nQ1 = B2", "B2 UPDOWN_COUNTER I1 I2 ; On=B1\nQ1 = B2", "B2 AND b1 X\nQ1 = B2", "B2 AND B01 X\nQ1 = B2",
+                       "B2 ON_DELAY I1 ; T=b1\nQ1 = B2"):
             with self.subTest(reader=reader):
                 text = "LOGO 0BA6\nBASE 12/24RC\nMODULE AM2 AQ\nB1 AND I1 X\n" + reader + "\n"
                 self.assertEqual(unread(text), [])
@@ -133,6 +134,9 @@ class UnreadBlocks(unittest.TestCase):
     def test_a_shift_register_is_read_through_its_bits(self):
         # functions.md: the S bits are "written only by the shift register function"; a program may read them and never the block output.
         self.assertEqual(unread("LOGO 0BA7\nBASE 230RCE\nB1 SHIFT_REGISTER I1 I2 I3\nB2 AND S1.1 X\nQ1 = B2\n"), [])
+
+    def test_a_softkey_is_no_exception_it_has_an_output_to_wire(self):
+        self.assertEqual(unread(HEADER + "B1 SOFTKEY I1\n"), [("warning", 4)])
 
     def test_a_message_text_may_stay_open_and_no_other_function_may(self):
         self.assertEqual(unread(HEADER + "B1 MESSAGE I1 X\n"), [])
