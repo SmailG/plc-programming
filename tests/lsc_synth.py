@@ -91,6 +91,12 @@ class Enc:
         self.u8(TC_STRING).u16(len(body)).raw(body)
         return self.handle()
 
+    def long_string(self, text: str) -> int:
+        """A TC_LONGSTRING, which a string over 65535 bytes needs."""
+        body = mutf8(text)
+        self.u8(TC_LONGSTRING).raw(struct.pack(">Q", len(body))).raw(body)
+        return self.handle()
+
     def desc_head(self, name: str, fields: Sequence[Tuple[str, str, Optional[str]]] = (), flags: int = SC_SERIALIZABLE,
                   suid: int = 0x0102030405060708, annotation: Callable[["Enc"], object] = None) -> int:
         """A class descriptor up to and including its annotation, not its superclass. `fields` are

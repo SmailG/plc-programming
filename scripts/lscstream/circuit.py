@@ -25,21 +25,44 @@ MAX_BLOCK_NUMBER = 9999  # the spec reads at most four digits
 MAX_TITLE = 60
 MAX_COMMENT = 100
 MAX_IDENT = 20  # of a parameter identifier (`T`, `Off`, `P1`)
+MAX_IN_CONNECTORS = 32     # of one block: the sample files' most is 5 (a shift register), so this is over six times it
+MAX_PARAMETER_LINKS = 32   # parameter connections of one block: the most seen is 4
+TEXT_WINDOW = 1000         # characters of a stored text any test reads (blank? a default comment?): a text many entries share is not rescanned
 MAX_COMMENT_LINES = 2000  # comment lines one spec carries (the most one of 128 sample circuits needs is 218); the rest are one counted note
 _TERMINAL_NAME = re.compile(r"(?:I|Q|AI|AQ|M|AM|F|X|S)\d{1,2}", re.A)
 _SOFTWARE_FLAGS = frozenset({"M8"} | {"M%d" % n for n in range(25, 32)})  # named by Soft Comfort itself, in the language of the install
 _DEFAULT_COMMENT = re.compile(r"\(.*\)", re.S)
 
 
-def vector_items(vector: Any, what: str) -> List[Any]:
-    """The elements of a java.util.Vector (`elementCount` of the `elementData` array); None is empty."""
+def vector_count(vector: Any, what: str) -> int:
+    """The number of elements of a java.util.Vector (its `elementCount`, checked against the array); None is empty."""
     if vector is None:
-        return []
+        return 0
     count = vector.get("elementCount", default=None) if isinstance(vector, Obj) else None
-    data = vector.get("elementData", default=None)
+    data = vector.get("elementData", default=None) if isinstance(vector, Obj) else None
     if not isinstance(count, int) or not isinstance(data, JArray) or not isinstance(data.items, list) or not 0 <= count <= len(data.items):
         raise LscError("%s is not a readable list" % what)
-    return data.items[:count]
+    return count
+
+
+def vector_items(vector: Any, what: str, limit: Optional[int] = None) -> List[Any]:
+    """The elements of a java.util.Vector (`elementCount` of the `elementData` array); None is empty.
+
+    With `limit`, a vector of more elements is an LscUnsupported raised before any element is copied: a vector that many blocks share
+    would otherwise be copied and walked once per block.
+    """
+    count = vector_count(vector, what)
+    if limit is not None and count > limit:
+        raise LscUnsupported("%s has %d entries; the converter reads at most %d" % (what, count, limit))
+    return vector.get("elementData").items[:count] if count else []
+
+
+def in_connectors(source: Obj, where: str) -> List[Any]:
+    """The input connectors of a block; more than MAX_IN_CONNECTORS is refused before any is looked at (an array many blocks share)."""
+    connectors = array_items(source.get("fInConnectors", default=None))
+    if len(connectors) > MAX_IN_CONNECTORS:
+        raise LscUnsupported("%s has %d input connectors; the converter reads at most %d" % (where, len(connectors), MAX_IN_CONNECTORS))
+    return connectors
 
 
 def array_items(array: Any) -> List[Any]:
@@ -103,7 +126,7 @@ def _read_pin(connector: Obj, where: str) -> Pin:
     """Name, source and negation of an input connector. Only the first output of the source is read; more are refused."""
     pin = Pin(safe_text(connector.get("fConnectorName", default=""), 24), None, bool(connector.get("fNegated", default=False)))
     many = connector.get("fPreviousConnectors", default=None)
-    if isinstance(many, Obj) and vector_items(many, "the connections of an input"):
+    if isinstance(many, Obj) and vector_count(many, "the connections of an input"):
         raise LscUnsupported("%s input %s has more than one connection" % (where, pin.name))
     previous = connector.get("fPreviousConnector", default=None)
     if previous is not None:
@@ -125,7 +148,7 @@ def _function_block(source: Obj, function: str, generation: str) -> Block:
     if source.get("fBlockNumberPrefix", default=None) != "B":
         raise LscUnsupported("%s: a function block whose prefix is not B" % where)
     allowed = terminals(function, generation)
-    for connector in array_items(source.get("fInConnectors", default=None)):
+    for connector in in_connectors(source, where):
         if _is_parameter_pin(connector):
             continue
         pin = _read_pin(connector, where)
@@ -144,7 +167,8 @@ def _function_block(source: Obj, function: str, generation: str) -> Block:
 def _parameter_links(source: Obj, where: str) -> Dict[str, str]:
     """Parameters this block takes from another block: parameter identifier (`T`, `Off`, `P1`) -> source token."""
     links: Dict[str, str] = {}
-    for connector in vector_items(source.get("fParameterInConnectors", default=None), "the parameter connections"):
+    what = "%s: the parameter connections" % where
+    for connector in vector_items(source.get("fParameterInConnectors", default=None), what, MAX_PARAMETER_LINKS):
         previous = connector.get("fPreviousConnector", default=None) if isinstance(connector, Obj) else None
         if previous is None:
             continue
@@ -170,7 +194,7 @@ def hashtable(manager: Any) -> Dict[str, Any]:
 def _terminal_names(drawing: Any) -> Dict[str, str]:
     names = {}
     for key, value in hashtable(drawing.get("fInputNamesManager", default=None) if isinstance(drawing, Obj) else None).items():
-        if isinstance(value, str) and value.strip() and _TERMINAL_NAME.fullmatch(key) and key not in _SOFTWARE_FLAGS:
+        if isinstance(value, str) and value[:TEXT_WINDOW].strip() and _TERMINAL_NAME.fullmatch(key) and key not in _SOFTWARE_FLAGS:
             names[key] = clean_text(value, 80).replace("#", "_")
     return names
 
@@ -199,7 +223,7 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str]) -
     if source.get("fBlockNumberPrefix", default=None) != SOURCE_CLASSES[simple][0]:
         raise LscUnsupported("%s: a prefix that does not belong to the class" % where)
     target = "%s%d" % (prefix, _number(source))
-    pins = [c for c in array_items(source.get("fInConnectors", default=None)) if not _is_parameter_pin(c)]
+    pins = [c for c in in_connectors(source, where) if not _is_parameter_pin(c)]
     if len(pins) != 1:
         raise LscUnsupported("%s has %d inputs, expected one" % (where, len(pins)))
     pin = _read_pin(pins[0], where)
@@ -215,10 +239,17 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str]) -
     circuit.assigns[target] = Assignment(target, pin.source)
 
 
+def _is_default_comment(text: str) -> bool:
+    """A blank text, or the placeholder Soft Comfort writes in parentheses (`(AND)`). Only the first TEXT_WINDOW characters are read:
+    a longer text is never a placeholder."""
+    head = text[:TEXT_WINDOW].strip()
+    return not head or (len(text) <= TEXT_WINDOW and _DEFAULT_COMMENT.fullmatch(head) is not None)
+
+
 def _comments(drawing: Any, circuit: Circuit) -> None:
     for key, value in hashtable(drawing.get("fCommentManager", default=None)).items():
         text = value.get("fText", default=None) if isinstance(value, Obj) else None
-        if not isinstance(text, str) or not text.strip() or _DEFAULT_COMMENT.fullmatch(text.strip()):
+        if not isinstance(text, str) or _is_default_comment(text):
             continue
         match = re.fullmatch(r"B(\d{1,4})", key, re.A)
         if match and int(match.group(1)) in circuit.blocks:

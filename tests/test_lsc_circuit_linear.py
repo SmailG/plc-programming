@@ -17,15 +17,20 @@ sys.path.insert(0, str(HERE))
 from linear_support import LinearTime  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
+from lscstream.circuit_model import LscUnsupported  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
 from lsc_circuit_synth import B, In, circuit_bytes, relay_parameter, timer  # noqa: E402
 
 
-def convert(stream):
+def convert(stream, refusal_ok=False):
     def run():
-        return write_logospec(extract_circuit(stream), "t.lsc")
+        try:
+            return write_logospec(extract_circuit(stream), "t.lsc")
+        except LscUnsupported:
+            if not refusal_ok:
+                raise
     return run
 
 
@@ -50,7 +55,7 @@ class LinearConversion(LinearTime):
     def test_one_block_with_a_very_long_list_of_parameter_connectors(self):
         def make(n):
             gate = B("PulseRelayBlock", 1, [In("Trg"), In("S"), In("R")] + [In("Par%d" % k, param=relay_parameter()) for k in range(n)])
-            return convert(parse_stream(circuit_bytes([gate])))
+            return convert(parse_stream(circuit_bytes([gate])), refusal_ok=True)  # past the connector cap it is a refusal, at the first one
         self.assert_linear(make, 500, 2000)
 
     def test_comparing_a_chain_with_a_designed_spec_of_the_same_size(self):

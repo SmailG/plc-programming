@@ -42,6 +42,8 @@ MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
 RAW_NODES = 60                # objects looked at for one raw summary
 RAW_DEPTH = 3
 RAW_ENTRIES = 10
+RAW_FIELDS = 500              # fields looked at for one raw summary, whatever they are: a parameter object that many blocks share is walked once per block
+RAW_NAME_LOOK = 100           # characters of a field name the deny tests read
 RAW_NAME_CHARS = 24           # of a field name, and RAW_PATH_CHARS of the whole path to it
 RAW_PATH_CHARS = 48
 RAW_STRING_CHARS = 24         # a string value longer than this is reported by its length only
@@ -102,18 +104,22 @@ def raw_values(root: Any) -> str:
     found: List[str] = []
     queue = collections.deque([("", root, 0)])
     seen = {id(root)}
-    looked = 0
-    while queue and looked < RAW_NODES:
+    looked = fields = 0
+    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES and fields < RAW_FIELDS:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):
-            if name in _SKIP_FIELDS or "ataVersion" in name or _SECRET_NAME.search(name):
+            fields += 1
+            if fields > RAW_FIELDS or len(found) >= RAW_ENTRIES:
+                break
+            head = name[:RAW_NAME_LOOK]  # a name can be 64 KB long and many objects share it
+            if name in _SKIP_FIELDS or "ataVersion" in head or _SECRET_NAME.search(head):
                 continue
             where = safe_text(path + safe_text(name, RAW_NAME_CHARS), RAW_PATH_CHARS)
             if isinstance(value, Obj) and depth < RAW_DEPTH and id(value) not in seen:
                 seen.add(id(value))
                 queue.append((where + ".", value, depth + 1))
-            elif isinstance(value, (bool, int, float, str)) and len(found) < RAW_ENTRIES:
+            elif isinstance(value, (bool, int, float, str)):
                 found.append(_raw_entry(where, value))
     return ", ".join(found)
 
@@ -137,6 +143,19 @@ def parameter_objects(block: Obj) -> List[Tuple[str, Obj]]:
     return found
 
 
+class _Raws:
+    """`raw_values` of each parameter object a block shows, computed once however many keys or notes ask for it."""
+
+    def __init__(self) -> None:
+        self._done: Dict[int, str] = {}
+
+    def of(self, parameter: Any) -> str:
+        key = id(parameter)
+        if key not in self._done:
+            self._done[key] = raw_values(parameter)
+        return self._done[key]
+
+
 def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) -> None:
     """Fill the block's parameters, retentive setting, notes and unknowns from the file's block object.
 
@@ -145,6 +164,7 @@ def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) ->
     any other link is reported and not carried.
     """
     links = links or {}
+    raws = _Raws()
     pars = parameter_objects(source)
     first = pars[0][1] if pars else None
     keys = PARAM_KEYS.get(block.function, ())
@@ -154,24 +174,24 @@ def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) ->
         else:
             _time(block, first)
     elif block.function == "AI_AMPLIFIER" and first is not None:
-        _amplifier(block, first)
+        _amplifier(block, first, raws)
     else:
         for key in keys:
-            _unknown_param(block, key, first)
+            _unknown_param(block, key, first, raws)
     _retention(block, first)
     for ident, token in sorted(links.items()):
         block.unknowns += 1
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
     if block.function in NOT_CARRIED:
         block.unknowns += 1
-        block.notes.append("not carried (the spec has no key): %s; raw: %s" % (
-            NOT_CARRIED[block.function], "; ".join(raw_values(p) for _, p in pars[:3] if raw_values(p)) or "none"))
+        shown = [raw for raw in (raws.of(p) for _, p in pars[:3]) if raw]
+        block.notes.append("not carried (the spec has no key): %s; raw: %s" % (NOT_CARRIED[block.function], "; ".join(shown) or "none"))
 
 
-def _unknown_param(block: Block, key: str, parameter: Optional[Obj]) -> None:
+def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: _Raws) -> None:
     block.params[key] = PLACEHOLDER
     block.unknowns += 1
-    block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raw_values(parameter) if parameter is not None else "none"))
+    block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raws.of(parameter) if parameter is not None else "none"))
 
 
 def _time(block: Block, parameter: Obj) -> None:
@@ -187,7 +207,7 @@ def _time(block: Block, parameter: Obj) -> None:
         block.params["T"] = text
 
 
-def _amplifier(block: Block, parameter: Obj) -> None:
+def _amplifier(block: Block, parameter: Obj, raws: _Raws) -> None:
     sensor = parameter.follow("fMeasurement", "fSensor")
     kind = sensor.class_name.rsplit(".", 1)[-1] if isinstance(sensor, Obj) else "none"
     gain = format_gain(sensor.get("fGain", default=None)) if isinstance(sensor, Obj) else None
@@ -196,7 +216,7 @@ def _amplifier(block: Block, parameter: Obj) -> None:
         for key in ("gain", "offset"):
             block.params[key] = PLACEHOLDER
         block.unknowns += 2
-        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (quote_text(kind, 60), raw_values(sensor)))
+        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (quote_text(kind, 60), raws.of(sensor)))
         return
     block.params["gain"], block.params["offset"] = gain, str(offset)
 

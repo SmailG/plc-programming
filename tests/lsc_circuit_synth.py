@@ -41,8 +41,14 @@ class Inst:
 
 
 class Arr:
-    def __init__(self, name: str, items: Sequence[Any]):
-        self.name, self.items = name, list(items)
+    """An array. `shared=True`: written once, and every later reference to the same object is a back reference."""
+
+    def __init__(self, name: str, items: Sequence[Any], shared: bool = False):
+        self.name, self.items, self.shared = name, list(items), shared
+
+
+class Shared(str):
+    """A string that is written once however many fields hold it (a Java serializer writes one string object once)."""
 
 
 class Graph:
@@ -83,10 +89,19 @@ class Graph:
         e = self.e
         if v is None:
             e.null()
+        elif isinstance(v, Shared):
+            if id(v) in self.handles:
+                e.ref(self.handles[id(v)])
+            else:
+                self.handles[id(v)] = e.long_string(str(v))
         elif isinstance(v, str):
             e.string(v)
+        elif isinstance(v, Arr) and v.shared and id(v) in self.handles:
+            e.ref(self.handles[id(v)])
         elif isinstance(v, Arr):
-            e.array(lambda en: en.classdesc(v.name), len(v.items))
+            handle = e.array(lambda en: en.classdesc(v.name), len(v.items))
+            if v.shared:
+                self.handles[id(v)] = handle
             for item in v.items:
                 self.ref_or_write(item)
         elif id(v) in self.handles:

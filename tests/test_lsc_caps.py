@@ -15,12 +15,16 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import circuit as circuit_module  # noqa: E402
+from lscstream import circuit as circuit_module, circuit_params  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
-from lsc_circuit_synth import B, In, circuit_bytes  # noqa: E402
+from lscstream.circuit_model import LscUnsupported  # noqa: E402
+
+from lsc_circuit_synth import (  # noqa: E402
+    B, PARAMETER_ANALOG_IN, PARAMETER_ITEM, PKG, VECTOR, Arr, Cls, In, Inst, circuit_bytes, relay_parameter,
+)
 
 
 def comments_circuit(count: int):
@@ -54,6 +58,92 @@ class CommentLines(unittest.TestCase):
             circuit = extract_circuit(parse_stream(circuit_bytes(blocks)))
         self.assertEqual(circuit.total_unknowns(), 7 + 1)
         self.assertEqual(sum(len(b.notes) for b in circuit.blocks.values()) + len(circuit.notes), 3 + 1)
+
+
+class ConnectorCaps(unittest.TestCase):
+    def read(self, block):
+        return extract_circuit(parse_stream(circuit_bytes([B("InputBlock", 1, prefix="I"), block])))
+
+    def pulse_relay_with(self, parameter_pins: int):
+        return B("PulseRelayBlock", 1, [In("Trg"), In("S"), In("R")] + [In("Par%d" % k, param=relay_parameter()) for k in range(parameter_pins)])
+
+    def test_a_block_with_more_in_connectors_than_the_cap_is_refused_naming_the_block_and_the_count(self):
+        with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
+            with self.assertRaises(LscUnsupported) as caught:
+                self.read(self.pulse_relay_with(6))
+        self.assertIn("PulseRelayBlock B1 has 9 input connectors; the converter reads at most 8", caught.exception.reason)
+
+    def test_a_block_with_exactly_the_cap_is_read(self):
+        with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
+            self.assertEqual(self.read(self.pulse_relay_with(5)).blocks[1].function, "PULSE_RELAY")
+
+    def test_an_output_with_more_in_connectors_than_the_cap_is_refused_too(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        out = B("OutputBlock", 1, [In("1", i1)] + [In("Par%d" % k, param=relay_parameter()) for k in range(9)], prefix="Q")
+        with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
+            with self.assertRaises(LscUnsupported) as caught:
+                extract_circuit(parse_stream(circuit_bytes([i1, out])))
+        self.assertIn("OutputBlock Q1 has 10 input connectors", caught.exception.reason)
+
+    def links(self, count: int):
+        items = [Inst(PARAMETER_ANALOG_IN, fPreviousConnector=None, parameterItem=Inst(PARAMETER_ITEM, fIdentifier="P%d" % k)) for k in range(count)]
+        vector = Inst(VECTOR, elementCount=count, elementData=Arr("[Ljava/lang/Object;", items))
+        block = B("OnDelayBlock", 1, [In("Trg")])
+        block.inst.values["fParameterInConnectors"] = vector
+        return block
+
+    def test_a_block_with_more_parameter_connections_than_the_cap_is_refused(self):
+        with mock.patch.object(circuit_module, "MAX_PARAMETER_LINKS", 4):
+            with self.assertRaises(LscUnsupported) as caught:
+                self.read(self.links(5))
+        self.assertIn("OnDelayBlock B1: the parameter connections has 5 entries; the converter reads at most 4", caught.exception.reason)
+        with mock.patch.object(circuit_module, "MAX_PARAMETER_LINKS", 4):
+            self.assertEqual(self.read(self.links(4)).blocks[1].function, "ON_DELAY")
+
+
+class RawSummary(unittest.TestCase):
+    def convert_wide(self, fields: int):
+        cls = Cls(PKG + "Wide", [("I", "f%d" % k, None) for k in range(fields)])
+        param = Inst(cls, **{"f%d" % k: k for k in range(fields)})
+        blocks = [B("InputBlock", 1, prefix="I"), B("OnOffDelayBlock", 1, [In("Trg"), In("Par", param=param)])]
+        return extract_circuit(parse_stream(circuit_bytes(blocks))).blocks[1]
+
+    def test_the_summary_stops_at_ten_entries(self):
+        note = self.convert_wide(50).notes[0]
+        self.assertIn("f9=9", note)
+        self.assertNotIn("f10=10", note)
+
+    def test_the_summary_stops_at_the_field_budget(self):
+        with mock.patch.object(circuit_params, "RAW_FIELDS", 4):
+            note = self.convert_wide(50).notes[0]
+        self.assertIn("raw: f0=0, f1=1, f2=2, f3=3", note)
+        self.assertNotIn("f4=4", note)
+
+    def test_the_raw_summary_of_one_parameter_is_computed_once_for_all_its_keys(self):
+        with mock.patch.object(circuit_params, "raw_values", wraps=circuit_params.raw_values) as spy:
+            block = self.convert_wide(5)
+        self.assertEqual((len(circuit_params.PARAM_KEYS["ONOFF_DELAY"]), spy.call_count), (2, 1))
+        self.assertEqual(len(block.notes), 3)  # TH, TL and the retentive setting
+
+
+class Windows(unittest.TestCase):
+    def comment_notes(self, text: str):
+        i1 = B("InputBlock", 1, prefix="I")
+        circuit = extract_circuit(parse_stream(circuit_bytes([i1, B("NotBlock", 1, [In("1", i1)])], comments={"B1": text})))
+        return circuit.blocks[1].notes
+
+    def test_a_default_comment_in_parentheses_or_a_blank_one_is_dropped(self):
+        self.assertEqual(self.comment_notes("(AND)"), [])
+        self.assertEqual(self.comment_notes("   "), [])
+
+    def test_a_long_text_in_parentheses_is_a_comment_not_a_default_one(self):
+        self.assertEqual(len(self.comment_notes("(" + "x" * circuit_module.TEXT_WINDOW + ")")), 1)
+
+    def test_a_text_that_is_blank_only_at_its_start_is_a_comment(self):
+        self.assertEqual(len(self.comment_notes(" " * 10 + "x")), 1)
+
+    def test_a_text_blank_for_the_whole_window_is_dropped_whatever_follows(self):
+        self.assertEqual(self.comment_notes(" " * circuit_module.TEXT_WINDOW + "x"), [])
 
 
 if __name__ == "__main__":
