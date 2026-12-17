@@ -1,6 +1,6 @@
 # Communication
 
-Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Manual 06/2023, A5E33039675-AL; **[H]** LOGO!Soft Comfort V8.4 Online Help 06/2023.
+Sources: **[M]** LOGO! manual 04/2011, A5E03556174-01; **[S]** LOGO! 8 System Manual 06/2023, A5E33039675-AL; **[H]** LOGO!Soft Comfort V8.4 Online Help 06/2023; **[M9]** LOGO! 9 System Manual 04/2026, A5E55100103-AA.
 
 ## LOGO! 0BA6
 
@@ -49,7 +49,7 @@ On 0BA7 and later the digital and analog flags are also among the data a base mo
 
 ## LOGO! 9
 
-Unverified: no manual in hand. Do not extend the 0BA8 table or connection counts to it. Ask which LOGO! 9 documentation applies.
+The LOGO! 9 System Manual 04/2026 ([M9]) is in hand; its limits, flags and network connectors are in [generations-and-hardware.md](generations-and-hardware.md), LOGO! 9. Network connectors: NI1-NI512, NAI1-NAI128, NFAI1-NFAI16, NQ1-NQ480, NAQ1-NAQ128, NFAQ1-NFAQ16, configured in Soft Comfort ([M9] p. 130); "You can configure the LOGO! 9 network only from LOGO!Soft Comfort V9.0 or later versions" ([M9] p. 89). Its Modbus and S7 address tables were not read: do not extend the 0BA8 table above to it.
 
 ## Community resources (third-party, not verified by Siemens)
 

@@ -1,7 +1,7 @@
 ---
 name: siemens-logo
 description: >-
-  Siemens LOGO! small controllers (0BA6, 0BA7, LOGO! 8 / 0BA8; LOGO! 9 only as a pointer):
+  Siemens LOGO! small controllers (0BA6, 0BA7, LOGO! 8 / 0BA8; LOGO! 9 facts only, no validator support):
   design, write, review and debug FBD circuit programs for LOGO! Basic and expansion modules
   (230RC, 12/24RC, DM8/DM16, AM2), function blocks and memory limits, retentivity, relay outputs,
   and LOGO!Soft Comfort. Delivers a plain-text circuit spec (.logospec) the user enters in
@@ -28,12 +28,12 @@ are all `LOGO 0BA8` in a spec ([S] preface, p. 3; [H] §1.8, p. 27). When Modbus
 
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
-| Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 ([M]; [H] §1.5; the help's §5.6.2.2 says 8000) / 250 | 400 / 8500 / 250 | unverified |
-| Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | unverified |
-| Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | unverified: ask |
+| Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 ([M]; [H] §1.5; the help's §5.6.2.2 says 8000) / 250 | 400 / 8500 / 250 | 800 / 12000 / 1024 ([M9] p. 110) |
+| Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | "Interfaces for Ethernet communication" ([M9] p. 14); Modbus unverified |
+| Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | Soft Comfort V9.0 or later; no circuit editing on the device ([M9] pp. 89, 126) |
 
 Detail and sources: [references/generations-and-hardware.md](references/generations-and-hardware.md). The 0BA6/0BA7 manual (04/2011) covers both generations, so
-every fact names its generation. If the user's device or Soft Comfort version is newer than the references (LOGO! 9, a later LOGO! 8 revision), say what is unverified and ask.
+every fact names its generation. **The validator does not accept `LOGO 9`** (the memory table of [M9] pp. 110-112 is not transcribed, so its memory check could not run; LG005 says so): design for LOGO! 9 only from the LOGO! 9 section of the generations reference and check memory by hand. If the user's device or Soft Comfort version is newer than the references (a later LOGO! 8 revision, a later LOGO! 9 one), say what is unverified and ask.
 
 ## Procedure
 

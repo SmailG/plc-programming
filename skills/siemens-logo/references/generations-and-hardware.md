@@ -16,27 +16,36 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
-| Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
-| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130, preface p. 5 and the worked example p. 134 ("Memory space limits in LOGO! 0BA7 8400"), and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 only ([H] itself gives both; the manual of the device wins) | 8500 [S] p. 128; [H] p. 451 | unverified |
-| Program bytes the validator uses | 3800 | 8400 (the device manual's figure; a spec of 8001 to 8400 bytes is not reported, see the row above) | 8500 | unverified |
-| Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
-| Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | unverified |
-| Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |
-| Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | unverified |
-| Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | unverified |
-| I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] ch. 1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 65 | unverified |
-| Cursor keys | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [S] §4.1, p. 136 | unverified |
-| TD / TDE function keys | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [S] §4.1, p. 136 | unverified |
-| Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | unverified |
-| Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | unverified |
-| Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | unverified |
-| Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | unverified |
-| UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | unverified |
-| Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | unverified |
+| Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | 800 [M9] pp. 6, 110 |
+| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130, preface p. 5 and the worked example p. 134 ("Memory space limits in LOGO! 0BA7 8400"), and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 only ([H] itself gives both; the manual of the device wins) | 8500 [S] p. 128; [H] p. 451 | 12000 [M9] p. 110 |
+| Program bytes the validator uses | 3800 | 8400 (the device manual's figure; a spec of 8001 to 8400 bytes is not reported, see the row above) | 8500 | none: `LOGO 9` is not accepted (see below) |
+| Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | 1024 bytes [M9] p. 110 |
+| Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | M1 to M128 [M9] p. 128 |
+| Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | AM1 to AM128, and float flags FAM1 to FAM32 [M9] p. 128 |
+| Open connectors | X1 to X16 | X1 to X64 | X1 to X64 | X1 to X128 [M9] p. 130 ("128 open connectors") |
+| Shift register bits | S1 to S8 | S1.1 to S4.8 | S1.1 to S4.8 | S1.1 to S4.8 [M9] p. 129 |
+| I / AI / Q / AQ | I1-I24, AI1-AI8, Q1-Q16, AQ1-AQ2 [M] ch. 1, p. 16 | same | I1-I24, AI1-AI8, Q1-Q20, AQ1-AQ8 [S] §3.2, p. 65 | I1-I64, AI1-AI16, Q1-Q60, AQ1-AQ16 [M9] p. 71 (also p. 34); p. 127 says "Eight analog outputs are available", which conflicts: p. 34 and p. 71 give 16 |
+| Cursor keys | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [M] §4.1, p. 140 | C1 to C4 [S] §4.1, p. 136 | C1 to C4 [M9] p. 71 |
+| TD / TDE function keys | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [S] §4.1, p. 136 | F1 to F4 [M9] p. 71 |
+| Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | 512 / 128 / 480 / 128, plus 16 float inputs (NFAI) and 16 float outputs (NFAQ), configured in Soft Comfort [M9] p. 130 |
+| Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | "Interfaces for Ethernet communication" on LOGO! 9 [M9] p. 14 |
+| Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | on a PC in Soft Comfort V9.0 or later, then downloaded; the BM screen cannot create or edit a circuit diagram [M9] pp. 23, 126; the transport is unverified |
+| Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | micro SD card [M9] ch. 4 ("Using memory cards", 4.4, p. 8) |
+| UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | yes ([M9] p. 126 lists "UDF" and "L: A Data Log function block") |
+| Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | LOGO! TDE, 6ED1055-4MH08-0BA3 [M9] p. 324 |
 
-A test (`tests/test_logo_table.py`) reads the two tables below and the generation table's rows for blocks, bytes, REM, flags, open connectors, shift register bits, terminals, network I/O, cursor keys and function keys, and compares each cell with the validator's data, so a change to one without the other fails. The Ethernet, programming, program card, UDF and display rows are not compared. Function availability per generation is in [functions.md](functions.md). LOGO! 9 (reported released in 2026) is **unverified**
-in every respect here: no manual was available. Ask which LOGO! 9 documentation applies and read it; do not extend the
-0BA8 numbers to it.
+A test (`tests/test_logo_table.py`) reads the two tables below and the generation table's rows for blocks, bytes, REM, flags, open connectors, shift register bits, terminals, network I/O, cursor keys and function keys, and compares the 0BA6, 0BA7 and 0BA8 cells with the validator's data, so a change to one without the other fails. The Ethernet, programming, program card, UDF and display rows are not compared, and neither is the LOGO! 9 column. Function availability per generation is in [functions.md](functions.md).
+
+## LOGO! 9
+
+Facts from the LOGO! 9 System Manual 04/2026 [M9] and the 04/2026 help [H26]:
+
+- **Series.** "The manual applies to devices of LOGO! 9 6ED1052-xxx08-0BA3 series." and "LOGO! 9 device series are incompatible with any previous device series" ([M9] p. 5). Order numbers: base modules 6ED1052-1MD08-0BA3 (12/24RCE), -1CC08- (24CE), -1HB08- (24RCE), -1FB08- (230RCE) and the display-less "o" versions -2xxxx; DM8 230R 6ED1055-1FB00-0BA3, DM8 12/24R 6ED1055-1MB00-0BA3; AM4 AIAQ 6ED1055-1MF00-0BA3; TDE 6ED1055-4MH08-0BA3 ([M9] p. 324).
+- **Limits.** "LOGO! 9: 12000 bytes, 800 blocks, 1024 REM" ([M9] p. 110; the help agrees, [H26] §5.6.2.2, p. 527). Maximum I/O: "a maximum of 64 digital inputs, 16 analog inputs, 60 digital outputs, and 16 analog outputs" ([M9] p. 34). [M9] p. 127 says "Eight analog outputs are available, namely AQ1, AQ2, ..." while pp. 16, 34 and 71 give AQ1 to AQ16; the manual contradicts itself, so ask which applies on the device.
+- **Flags and connectors.** "128 digital flags M1 to M128, 128 analog flags AM1 to AM128, and 32 float analog flags FAM1 to FAM32" ([M9] p. 128); "128 open connectors" and the network connectors NI1-NI512, NAI1-NAI128, NFAI1-NFAI16, NQ1-NQ480, NAQ1-NAQ128, NFAQ1-NFAQ16 ([M9] p. 130).
+- **Functions.** The special-function list has "Float mathematics instruction (Page 230)", "LCD Message (Page 197)", "Float/Integer Converter" and "Integer/Float Converter" and no "Message texts" entry ([M9] p. 145; 0BA8's message text is `MESSAGE` in [functions.md](functions.md)). Its memory table has its own per-function costs ([M9] pp. 110-112, e.g. "LCD Message 9 -"); they are not transcribed here.
+- **Programming.** "LOGO! 9 BM (and later versions) doesn't support creating or editing a circuit diagram on the BM screen", but supports setting parameters in STOP or RUN ([M9] p. 126). "You can configure the LOGO! 9 network only from LOGO!Soft Comfort V9.0 or later versions" ([M9] p. 89); network projects of V9.0 or later devices are saved as `.wnp` ([H26] p. 59).
+- **The validator does not accept `LOGO 9` yet.** Its memory check needs a per-function cost table, and the table of [M9] pp. 110-112 is not transcribed; with a made-up one the totals would be wrong, so a `LOGO 9` header is an LG005 error that says so. Until the table is transcribed, check a LOGO! 9 design by hand against M9 and Soft Comfort's Determine LOGO! for memory. Do not extend the 0BA8 costs to it.
 
 ## Base and expansion modules the validator knows
 

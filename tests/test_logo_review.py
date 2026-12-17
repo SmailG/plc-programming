@@ -409,6 +409,23 @@ class BlockNumbers(unittest.TestCase):
         self.assertGreater(len(numbers), 10)  # the check saw the block lines
 
 
+class Logo9IsNotAccepted(unittest.TestCase):
+    """`LOGO 9` is refused (LG005) with the reason: the memory table of the LOGO! 9 System Manual 04/2026 (pp. 110-112) is not transcribed."""
+
+    def test_the_header_is_refused_and_the_message_says_why_and_where_to_read_more(self):
+        found = raw_check_logo("LOGO 9\nBASE 230RCE\nB1 AND I1 X\nQ1 = B1\n")
+        refused = [f for f in found if f.code == "LG005"]
+        self.assertEqual(len(refused), 1)
+        self.assertIn("LOGO! 9 is not accepted yet", refused[0].message)
+        self.assertIn("memory table", refused[0].message)
+        self.assertIn("is not transcribed here, so the memory check could not run", refused[0].message)
+        self.assertIn("generations-and-hardware.md", refused[0].message)
+
+    def test_another_unknown_generation_gets_the_same_message_listing_the_ones_accepted(self):  # control: the list is still there
+        found = [f for f in raw_check_logo("LOGO 0BA5\nBASE 230RCE\nB1 AND I1 X\nQ1 = B1\n") if f.code == "LG005"]
+        self.assertIn("0BA6, 0BA7, 0BA8", found[0].message)
+
+
 class NewChecksAreLinear(LinearTime):
     """The parameter, module-total and unread-block checks are set lookups: no rescan per word, module or block."""
 

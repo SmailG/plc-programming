@@ -89,7 +89,8 @@ def _header(spec: Spec, key: str, value: str, no: int) -> None:
         spec.gen = value.upper()
     else:
         spec.out.append(error("LG005", f"generation {value!r} is not covered; use one of {', '.join(GENERATIONS)} "
-                                       "(LOGO! 9 has no source in this plugin: ask the user)", no))
+                                       "(LOGO! 9 is not accepted yet: its memory table, LOGO! 9 System Manual p. 110, "
+                                       "is not transcribed here, so the memory check could not run; see references/generations-and-hardware.md)", no))
 
 
 def _field_tokens(text: str) -> list[str]:
