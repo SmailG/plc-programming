@@ -65,7 +65,7 @@ class Lg001Resources(unittest.TestCase):
 
     def test_program_memory_limit_per_generation(self):
         # An analog ramp costs 36 bytes on 0BA6 and 40 on 0BA7 and 0BA8, so each limit is hit before the block limit.
-        for gen, base, fits in (("0BA6", "230RC", 105), ("0BA7", "230RCE", 200), ("0BA8", "230RCE", 212)):
+        for gen, base, fits in (("0BA6", "230RC", 105), ("0BA7", "230RCE", 210), ("0BA8", "230RCE", 212)):
             with self.subTest(gen=gen):
                 head = f"LOGO {gen}\nBASE {base}\n"
                 self.assertEqual(codes(head + blocks("AI_RAMP", fits)), [])
@@ -73,10 +73,11 @@ class Lg001Resources(unittest.TestCase):
                 self.assertEqual([(f.code, f.line) for f in found], [("LG001", fits + 3)])
                 self.assertIn("program memory", found[0].message)
 
-    def test_0ba7_message_names_both_documented_limits(self):
-        message = check_logo("LOGO 0BA7\nBASE 230RCE\n" + blocks("AI_RAMP", 201))[0].message
-        self.assertIn("8400", message)
-        self.assertIn("8000", message)
+    def test_0ba7_takes_the_manuals_8400_bytes_not_the_helps_8000(self):
+        # 201 analog ramps are 8040 bytes: over the help's 8000, under the manual's 8400, so the manual's figure lets them pass.
+        head = "LOGO 0BA7\nBASE 230RCE\n"
+        self.assertEqual(codes(head + blocks("AI_RAMP", 201)), [])
+        self.assertIn("over the 8400 of LOGO! 0BA7", check_logo(head + blocks("AI_RAMP", 211))[0].message)
 
     def test_retentive_memory_counts_only_retentive_blocks(self):
         # Edge-triggered wiping relay: 4 bytes of REM when retentive. 62 fit in 250, 63 do not.

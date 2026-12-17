@@ -15,8 +15,8 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
 | Blocks | 200 [M] §3.9, p. 130 | 400 [M] §3.9, p. 130 | 400 [S] §3.10, p. 128 | unverified |
-| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130 and preface, p. 5, and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 ([H] itself gives both) | 8500 [S] p. 128; [H] p. 451 | unverified |
-| Program bytes the validator uses | 3800 | 8000 (the lower of the two figures above) | 8500 | unverified |
+| Program bytes | 3800 [M] p. 130; [H] §5.6.2.2, p. 451 | 8400 [M] p. 130, preface p. 5 and the worked example p. 134 ("Memory space limits in LOGO! 0BA7 8400"), and [H] §1.5, p. 23; **8000** [H] §5.6.2.2, p. 451 only ([H] itself gives both; the manual of the device wins) | 8500 [S] p. 128; [H] p. 451 | unverified |
+| Program bytes the validator uses | 3800 | 8400 (the device manual's figure; a spec of 8001 to 8400 bytes is not reported, see the row above) | 8500 | unverified |
 | Retentive memory (REM) | 250 bytes [M] p. 130 | 250 [M] | 250 [S] | unverified |
 | Digital flags | M1 to M27 [M] §4.1, p. 139 | M1 to M27 [M] §4.1 | M1 to M64 [S] §3.2, p. 65 | unverified |
 | Analog flags | AM1 to AM6 | AM1 to AM16 | AM1 to AM64 | unverified |

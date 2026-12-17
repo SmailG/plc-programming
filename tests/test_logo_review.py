@@ -200,7 +200,7 @@ class TotalsLine(unittest.TestCase):
 
     def test_a_udf_is_named_as_left_out_and_no_generation_gives_no_line(self):
         line = logo_summary("LOGO 0BA7\nBASE 230RCE\nB1 UDF I1 X\nB2 AND I1 X\n")
-        self.assertIn("program memory 12/8000", line)
+        self.assertIn("program memory 12/8400", line)
         self.assertIn("1 UDF block not counted", line)
         self.assertIsNone(logo_summary("BASE 230RC\nB1 AND I1 X\n"))  # no LOGO line: no limit to compare with
 

@@ -282,10 +282,18 @@ class MemoryLimitsAtTheByte(unittest.TestCase):
         self.assertEqual([(f.code, f.line) for f in found], [("LG001", 219)])
         self.assertIn("8512", found[0].message)
 
+    def test_0ba7_program_memory_is_exactly_8400_bytes(self):
+        head = "LOGO 0BA7\nBASE 230RCE\n"
+        fits = numbered(("AI_RAMP", 210))  # 210 * 40 = 8400
+        self.assertEqual(codes(head + fits), [])
+        found = check_logo(head + fits + "B211 AND X\n")
+        self.assertEqual([(f.code, f.line) for f in found], [("LG001", 213)])
+        self.assertIn("8412", found[0].message)
+
     def test_the_limit_plus_four_bytes_is_over_on_0ba7_and_0ba8(self):
         # One over each limit by the smallest step (4 bytes), made from mixed costs so a wrong per-function cost shows.
         for gen, parts, total, shown in (("0BA8", (("AI_RAMP", 211), ("AND", 4), ("OFF_DELAY", 1)), 8504, "8504"),
-                                         ("0BA7", (("AI_RAMP", 199), ("AND", 3), ("NOT", 1)), 8004, "8004")):
+                                         ("0BA7", (("AI_RAMP", 209), ("AND", 3), ("NOT", 1)), 8404, "8404")):
             with self.subTest(gen=gen):
                 self.assertEqual(sum(FUNCTIONS[f][gen][0] * c for f, c in parts), total)
                 head = f"LOGO {gen}\nBASE 230RCE\n"

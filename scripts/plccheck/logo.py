@@ -198,9 +198,7 @@ def _resource_rules(spec: Spec) -> tuple[int, int, int, int]:
                                          ("shift registers", shifts, SHIFT_REGISTERS[gen], "registers")):
             if value > limit and what not in reported:
                 reported.add(what)
-                note = (" (manual 04/2011 and help section 1.5 say 8400, help section 5.6.2.2 says 8000)"
-                        if gen == "0BA7" and what == "program memory" else "")
-                spec.out.append(error("LG001", f"{what} reach {value} {unit} at B{number}, over the {limit} of LOGO! {gen}{note}", no))
+                spec.out.append(error("LG001", f"{what} reach {value} {unit} at B{number}, over the {limit} of LOGO! {gen}", no))
     return len(spec.blocks), prog, rem, udfs
 
 

@@ -9,17 +9,18 @@ import re
 
 GENERATIONS = ("0BA6", "0BA7", "0BA8")
 # Sources: 0BA6 and 0BA7 Siemens LOGO! manual 04/2011 A5E03556174-01 section 3.9 (limits, memory
-# tables), 0BA8 LOGO! 8 system manual 06/2023 A5E33039675-AL section 3.10. The 0BA7 byte limit is
-# 8400 in the manual (p. 130, preface p. 5) and in the LOGO!Soft Comfort V8.4 online help 06/2023
-# section 1.5 (p. 23), but 8000 in the same help's section 5.6.2.2 (p. 451): the help itself gives both.
-# The lower figure is used so that a spec that passes here fits under either.
+# tables), 0BA8 LOGO! 8 system manual 06/2023 A5E33039675-AL section 3.10. The 0BA7 byte limit is 8400 in the
+# device manual (preface p. 5, section 3.9 pp. 130 and 134) and in the LOGO!Soft Comfort V8.4 online help 06/2023 section 1.5 (p. 23);
+# the help's section 5.6.2.2 (p. 451) says 8000. The manual of the device wins over the one line of a software help that
+# contradicts its own section 1.5, so 8400 is used; a spec between 8000 and 8400 bytes is therefore not reported
+# (Determine LOGO! decides).
 # Where the help's combined 0BA7/0BA8 memory table (section 5.6.2.1, "0BA7 and 0BA8", pp. 447-448) is larger than the
 # 0BA7 cost in the 2011 manual, or lists REM bytes the manuals do not (analog watchdog: 3, all generations,
 # 0BA6 table pp. 448-449), the larger figure is used:
 # the check must not pass a spec the larger figure would reject. Rows: weekly timer, astronomical clock,
 # stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, max/min, average value.
 MAX_BLOCKS = {"0BA6": 200, "0BA7": 400, "0BA8": 400}
-MAX_BYTES = {"0BA6": 3800, "0BA7": 8000, "0BA8": 8500}
+MAX_BYTES = {"0BA6": 3800, "0BA7": 8400, "0BA8": 8500}
 MAX_REM = 250
 # Connector counts per generation: manual 04/2011 sections 2.1 and 4.1, system manual 06/2023
 # sections 3.1 (p. 64) and 3.2 (p. 65), help section 5.1.1.7 (p. 272: open connectors X, 16 on 0BA6 and 64 on 0BA7 and 0BA8).

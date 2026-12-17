@@ -68,9 +68,9 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
 
 The CLI (not the hook, not `--json`) also prints one line per `.logospec` after its findings, also when there are none: `LOGO! 0BA6 totals: blocks 16/200, program memory 176/3800 bytes, REM 0/250 bytes (estimate; compare Tools -> Determine LOGO!)`, the sums LG001 holds to the limits (a `UDF` block is named as left out), to compare with Determine LOGO!.
 
-Limits it uses: blocks 200 (0BA6) and 400 (0BA7, 0BA8); program bytes 3800, 8000 and 8500; REM 250. The 0BA7
-byte limit is 8400 in the 04/2011 manual and in the Soft Comfort help section 1.5 (p. 23), but 8000 in the same help's section 5.6.2.2 (p. 451): the help itself gives both
-([generations-and-hardware.md](generations-and-hardware.md)); the lower figure is used so a passing spec fits under either. Always-retentive functions (`HOURS_COUNTER`, `PI_CONTROLLER`) count their REM bytes
+Limits it uses: blocks 200 (0BA6) and 400 (0BA7, 0BA8); program bytes 3800, 8400 and 8500; REM 250. The 0BA7
+byte limit is 8400 in the 04/2011 manual (preface p. 5, §3.9 pp. 130 and 134) and in the Soft Comfort help section 1.5 (p. 23), but 8000 in the same help's section 5.6.2.2 (p. 451): the help itself gives both
+([generations-and-hardware.md](generations-and-hardware.md)). The manual of the device wins, so 8400 is used and a spec of 8001 to 8400 bytes on a 0BA7 is **not** reported; Determine LOGO! decides. Always-retentive functions (`HOURS_COUNTER`, `PI_CONTROLLER`) count their REM bytes
 without `ret=on`. The REM sum can still read **low**: the manual's own sample counts the stairway switch's REM bytes (total 6) although only one block of the sample is marked retentive, so
 Rem cost is not always tied to the retentive setting in the way this rule assumes ([M] §3.9, p. 134; unverified). Check Determine LOGO!.
 
