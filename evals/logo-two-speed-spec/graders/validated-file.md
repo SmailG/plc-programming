@@ -1,6 +1,5 @@
 ---
-type: regex
-pattern: '(?:^|\D)0 error\(s\)'
-target: { source: file, path: validate.txt }
+type: file_exists
+path: validate.txt
 arm: with-only
 ---

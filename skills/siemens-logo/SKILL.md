@@ -43,7 +43,7 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
 3. **Write the spec** from [assets/circuit-spec-template.logospec](assets/circuit-spec-template.logospec) (a finished one: [assets/two-speed-motor.logospec](assets/two-speed-motor.logospec)).
    Function names, terminals and byte costs: [references/functions.md](references/functions.md).
 4. **Validate** (below), fix every finding, and report the result as structural only.
-5. **Hand over:** the spec, the Soft Comfort steps (enter in FBD, simulate, check Tools, Determine LOGO! (F2) for memory, download), and the test plan including power loss and power return.
+5. **Hand over:** the spec, said plainly to be a text file the technician enters by hand and not a Soft Comfort file, the Soft Comfort steps (enter in FBD, simulate, check Tools, Determine LOGO! (F2) for memory, download), and the test plan including power loss and power return.
 
 **The user already has a program (review or debug).** This skill does not read `.lsc` or the other Soft Comfort files ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so:
 
@@ -60,7 +60,7 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
 - **One generation, named in the file.** Do not mix limits or functions across generations. A function missing on the user's generation (for example UDF, astronomical clock, stopwatch,
   analog filter, max/min, average value on 0BA6) is a finding, not a workaround.
 - **Each output or flag has one writer.** A spec line `Q1 = B5` takes one source; a second writer is almost always a logic error, and the validator rejects it (LG002).
-- **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device (a LOGO! 8 base also needs LOGO! 8 expansion modules, trap 12).
+- **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device (a LOGO! 8 base also needs LOGO! 8 expansion modules, trap 12; Modbus TCP only from 8.FS4, so tell the user to check the FS number, [references/communication.md](references/communication.md)).
 - **Safety stays outside LOGO!** See [references/outputs-and-safety.md](references/outputs-and-safety.md): the e-stop is wired through safety-rated devices; LOGO! may read an auxiliary
   contact of the safety contactor as a status input, to light a lamp, report to another system, and as a no-restart gate ("a convenience of the program, not part of the stop chain"). It must not release or defeat the stop. No Siemens document in hand gives LOGO! a SIL or PL rating, and the manual's safety section ([M] pp. 30-31) is generic; treat LOGO! as a standard
   controller and keep every safety function hardwired. A limit switch the program reads is operational only; an over-travel limit switch is wired into the contactor circuit outside LOGO!, like the e-stop
