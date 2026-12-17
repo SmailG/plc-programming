@@ -375,7 +375,7 @@ class UnreadBlocks(unittest.TestCase):
 
 class DataLogIsOutsideTheSpec(unittest.TestCase):
     """A data log is its own element L (one per circuit program, input En, 0BA7 and later: help 04/2026 sections 5.4.1, p. 497, and 5.6.3.1, p. 529;
-    LOGO! 8 manual 06/2023 section 3.9.3, p. 116 and section 5.1, p. 132), configured in Soft Comfort. The spec has no grammar for it."""
+    LOGO! 8 manual 06/2023 section 3.9.3, p. 116 and the chapter 4 introduction, p. 132), configured in Soft Comfort. The spec has no grammar for it."""
 
     def test_a_data_log_block_is_refused_with_the_reason_and_gets_no_wire_it_advice(self):
         for name in ("DATA_LOG", "datalog", "Data-Log"):

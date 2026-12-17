@@ -194,7 +194,7 @@ PARAM_KEYS = {
     "UPDOWN_COUNTER": ("On", "Off", "StartVal"), "THRESHOLD_TRIGGER": ("On", "Off", "G_T"),
     "AI_THRESHOLD": ("gain", "offset", "On", "Off"), "AI_COMPARATOR": ("gain", "offset", "On", "Off"),
     "AI_DIFFERENCE": ("gain", "offset", "On"), "AI_WATCHDOG": ("gain", "offset"),
-    "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset"),
+    "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset", "T"),
 }
 GLOBAL_PARAMS = ("T", "TH", "TL", "On", "Off", "G_T", "gain", "offset", "StartVal", "longitude", "latitude")
 PARAM_ALLOWED = {name: frozenset({key.lower() for key in keys} | {"ret"}) for name, keys in PARAM_KEYS.items()}

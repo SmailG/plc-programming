@@ -30,7 +30,7 @@ are all `LOGO 0BA8` in a spec ([S] preface, p. 3; [H] §1.8, p. 27). When Modbus
 |---|---|---|---|---|
 | Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 ([M]; [H] §1.5; the help's §5.6.2.2 says 8000) / 250 | 400 / 8500 / 250 | 800 / 12000 / 1024 ([M9] p. 110) |
 | Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | "Interfaces for Ethernet communication" ([M9] p. 14); Modbus unverified |
-| Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | Soft Comfort V9.0 or later; no circuit editing on the device ([M9] pp. 89, 126) |
+| Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | Soft Comfort V9.0 or later, then downloaded; no circuit editing on the device ([M9] pp. 23, 126) |
 
 Detail and sources: [references/generations-and-hardware.md](references/generations-and-hardware.md). The 0BA6/0BA7 manual (04/2011) covers both generations, so
 every fact names its generation. **The validator does not accept `LOGO 9`** (the memory table of [M9] pp. 110-112 is not transcribed, so its memory check could not run; LG005 says so): design for LOGO! 9 only from the LOGO! 9 section of the generations reference and check memory by hand. If the user's device or Soft Comfort version is newer than the references (a later LOGO! 8 revision, a later LOGO! 9 one), say what is unverified and ask.
@@ -92,7 +92,7 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
 - [references/functions.md](references/functions.md): every basic and special function with terminals, retentivity, per-generation memory cost; flags and connectors.
 - [references/design-patterns.md](references/design-patterns.md): how a program runs, latching, hold-to-run, two-speed interlock, handshake, retentivity, block economy.
 - [references/outputs-and-safety.md](references/outputs-and-safety.md): relay data for 230RC and DM8 230R, service-life curves, wiring rules, the safety boundary.
-- [references/communication.md](references/communication.md): what each generation can talk to, the 0BA8 Modbus address table, and third-party community projects (unverified by Siemens).
+- [references/communication.md](references/communication.md): what each generation can talk to, the 0BA8 Modbus address table, and a third-party project's documentation (unverified by Siemens).
 
 ## Validate
 

@@ -65,7 +65,7 @@ class ParameterTable(unittest.TestCase):
         "UPDOWN_COUNTER": {"On", "Off", "StartVal"}, "THRESHOLD_TRIGGER": {"On", "Off", "G_T"},
         "AI_THRESHOLD": {"gain", "offset", "On", "Off"}, "AI_COMPARATOR": {"gain", "offset", "On", "Off"},
         "AI_DIFFERENCE": {"gain", "offset", "On"}, "AI_WATCHDOG": {"gain", "offset"},
-        "AI_AMPLIFIER": {"gain", "offset"}, "PWM": {"gain", "offset"},
+        "AI_AMPLIFIER": {"gain", "offset"}, "PWM": {"gain", "offset", "T"},
     }
 
     @staticmethod

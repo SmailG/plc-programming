@@ -53,6 +53,6 @@ The LOGO! 9 System Manual 04/2026 ([M9]) is in hand; its limits, flags and netwo
 
 ## Community resources (third-party, not verified by Siemens)
 
-Not Siemens documents and not checked here; read their licences and test on a spare device before relying on them.
+Not Siemens documents; read their licences and test on a spare device before relying on them.
 
-- `github.com/brickpool/logo` (third-party, read on 2026-12-17; not a Siemens document; its licence is not recorded here, check it before reuse): it documents the PG serial protocol of the LOGO! 0BA4 to 0BA6 (read and write commands for a byte and for a block, start and stop) and a memory layout for the 0BA5. It documents **no 0BA6 address map and no program download sequence**, and its library API reads I, Q and M and writes only the clock. So it is not a ready route to monitor or program a 0BA6: an address map for the 0BA6 would still have to come from elsewhere. Writing or run/stop control on a running machine is a separate risk; decide with the user.
+- `github.com/brickpool/logo` (third-party, read on 2026-12-17; not a Siemens document; its licence is not recorded here, check it before reuse): it documents the PG serial protocol of the LOGO! 0BA4 to 0BA6 (read and write commands for a byte and for a block, start and stop) and a memory layout for the 0BA5. It documents **no 0BA6 address map and no program download sequence**, and its library API reads I, Q and M and writes only the clock. Writing or run/stop control on a running machine is a separate risk; decide with the user.

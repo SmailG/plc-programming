@@ -30,7 +30,7 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 | Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | 512 / 128 / 480 / 128, plus 16 float inputs (NFAI) and 16 float outputs (NFAQ), configured in Soft Comfort [M9] p. 130 |
 | Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | "Interfaces for Ethernet communication" on LOGO! 9 [M9] p. 14 |
 | Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | on a PC in Soft Comfort V9.0 or later, then downloaded; the BM screen cannot create or edit a circuit diagram [M9] pp. 23, 126; the transport is unverified |
-| Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | micro SD card [M9] ch. 4 ("Using memory cards", 4.4, p. 8) |
+| Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | micro SD card ("Interface for a micro SD card", [M9] p. 14) |
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | yes ([M9] p. 126 lists "UDF" and "L: A Data Log function block") |
 | Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | LOGO! TDE, 6ED1055-4MH08-0BA3 [M9] p. 324 |
 
@@ -41,9 +41,9 @@ A test (`tests/test_logo_table.py`) reads the two tables below and the generatio
 Facts from the LOGO! 9 System Manual 04/2026 [M9] and the 04/2026 help [H26]:
 
 - **Series.** "The manual applies to devices of LOGO! 9 6ED1052-xxx08-0BA3 series." and "LOGO! 9 device series are incompatible with any previous device series" ([M9] p. 5). Order numbers: base modules 6ED1052-1MD08-0BA3 (12/24RCE), -1CC08- (24CE), -1HB08- (24RCE), -1FB08- (230RCE) and the display-less "o" versions -2xxxx; DM8 230R 6ED1055-1FB00-0BA3, DM8 12/24R 6ED1055-1MB00-0BA3; AM4 AIAQ 6ED1055-1MF00-0BA3; TDE 6ED1055-4MH08-0BA3 ([M9] p. 324).
-- **Limits.** "LOGO! 9: 12000 bytes, 800 blocks, 1024 REM" ([M9] p. 110; the help agrees, [H26] §5.6.2.2, p. 527). Maximum I/O: "a maximum of 64 digital inputs, 16 analog inputs, 60 digital outputs, and 16 analog outputs" ([M9] p. 34). [M9] p. 127 says "Eight analog outputs are available, namely AQ1, AQ2, ..." while pp. 16, 34 and 71 give AQ1 to AQ16; the manual contradicts itself, so ask which applies on the device.
+- **Limits.** the table row "LOGO! 9  12000  800  1024" under Bytes, Blocks, REM ([M9] p. 110; the help agrees, [H26] §5.6.2.2, p. 527). Maximum I/O: "a maximum of 64 digital inputs, 16 analog inputs, 60 digital outputs, and 16 analog outputs" ([M9] p. 34). [M9] p. 127 says "Eight analog outputs are available, namely AQ1, AQ2, ..." while pp. 16, 34 and 71 give AQ1 to AQ16; the manual contradicts itself, so ask which applies on the device.
 - **Flags and connectors.** "128 digital flags M1 to M128, 128 analog flags AM1 to AM128, and 32 float analog flags FAM1 to FAM32" ([M9] p. 128); "128 open connectors" and the network connectors NI1-NI512, NAI1-NAI128, NFAI1-NFAI16, NQ1-NQ480, NAQ1-NAQ128, NFAQ1-NFAQ16 ([M9] p. 130).
-- **Functions.** The special-function list has "Float mathematics instruction (Page 230)", "LCD Message (Page 197)", "Float/Integer Converter" and "Integer/Float Converter" and no "Message texts" entry ([M9] p. 145; 0BA8's message text is `MESSAGE` in [functions.md](functions.md)). Its memory table has its own per-function costs ([M9] pp. 110-112, e.g. "LCD Message 9 -"); they are not transcribed here.
+- **Functions.** The special-function list has "Float mathematics instruction (Page 230)", "LCD Message (Page 197)", "Float/Integer Converter" and "Integer/Float Converter" and no "Message texts" entry (the extract of [M9] has no such heading; the list is on p. 145; 0BA8's message text is `MESSAGE` in [functions.md](functions.md)). Its memory table has its own per-function costs ([M9] pp. 110-112, e.g. "LCD Message 9 -"); they are not transcribed here.
 - **Programming.** "LOGO! 9 BM (and later versions) doesn't support creating or editing a circuit diagram on the BM screen", but supports setting parameters in STOP or RUN ([M9] p. 126). "You can configure the LOGO! 9 network only from LOGO!Soft Comfort V9.0 or later versions" ([M9] p. 89); network projects of V9.0 or later devices are saved as `.wnp` ([H26] p. 59).
 - **The validator does not accept `LOGO 9` yet.** Its memory check needs a per-function cost table, and the table of [M9] pp. 110-112 is not transcribed; with a made-up one the totals would be wrong, so a `LOGO 9` header is an LG005 error that says so. Until the table is transcribed, check a LOGO! 9 design by hand against M9 and Soft Comfort's Determine LOGO! for memory. Do not extend the 0BA8 costs to it.
 
@@ -127,19 +127,19 @@ configure two or four, and modules added later continue the numbering after them
 
 ## File types
 
-Soft Comfort opens and saves the file types below ([H26] = LOGO!Soft Comfort V9.0 Online Help 04/2026: §2.8.1.2 File -> Open, pp. 59-60; §2.8.1.6 File -> Save As, p. 62; the 06/2023 help [H] has the same list at pp. 53-57):
+Soft Comfort opens and saves the file types below (from the 04/2026 help [H26]: §2.8.1.2 File -> Open, pp. 58-60; §2.8.1.5 File -> Save, pp. 61-62; §2.8.1.6 File -> Save As, pp. 62-63; the 06/2023 help [H] lists the same types except `.wnp` at pp. 53-54 and 57):
 
 | Extension | What the help says it is |
 |---|---|
 | `.lsc` | "LOGO!Soft Comfort File FBD (*.lsc)" [H26] p. 59; the default for FBD programs, p. 62 |
 | `.lld` | "LOGO!Soft Comfort File LAD (*.lld)" [H26] p. 59; the default for LAD programs, p. 62 |
 | `.lma` | "LOGO! UDF File" [H26] p. 59 (printed `*.Ima` in the help); the default for UDF programs, p. 62 (UDF blocks exist from 0BA7, see the table above) |
-| `.lgo` | "LOGO!Soft Standard File (*.lgo)", "the older LOGO!Soft version" format ([H26] p. 62): "LOGO!Soft Comfort does not save graphical information about block positions when you save your program" and exporting a program with functions Soft Standard lacks gives an error. "LOGO! 0BA8 and later versions do not support the .lgo type of files" ([H26] p. 60) |
+| `.lgo` | "LOGO!Soft Standard File (*.lgo)", the format of "an older LOGO!Soft version" ([H26] p. 62): "LOGO!Soft Comfort does not save graphical information about block positions when you save your program" and exporting a program with functions Soft Standard lacks gives an error. "LOGO! 0BA8 and later versions do not support the .lgo type of files" ([H26] p. 60) |
 | `.bin` | "Binary dump", "only for FBD programs to be saved on an SD card" ([H26] p. 62). Nothing about its layout is documented in the sources used here |
 | `.lnp`, `.mnp`, `.snp`, `.wnp` | "LSC Network Project File" ([H26] p. 59), by device: `.lnp` for LOGO! V8.0 or earlier devices, `.mnp` for V8.2 or Modbus devices, `.snp` for V8.3 or V8.4 devices, `.wnp` for V9.0 or later devices, a LOGO! 9 TDE, or a project with User Defined Web Projects ([H26] p. 59) |
-| `.pdf`, `.jpg`, `.bmp` | pictures of the circuit program; they hold no logic ([H26] p. 59; [H] p. 58) |
+| `.pdf`, `.jpg`, `.bmp` | pictures of the circuit program: "such files do not contain logic elements; you cannot reopen them in LOGO!Soft Comfort" ([H26] p. 63; [H] p. 58) |
 
-Encryption: "Circuit diagrams saved in LOGO!Soft Comfort V8.3 or later versions are encrypted." and "Network projects saved as (*.snp) or (*.wnp) file are encrypted." ([H26] §2.8.1.5, p. 62).
+Encryption: "Circuit diagrams saved in LOGO!Soft Comfort V8.3 or later versions are encrypted." and "Network projects saved as (*.snp) or (*.wnp) file are encrypted." ([H26] p. 62, in the note of §2.8.1.5).
 Automation: no command line, batch or scripting interface for Soft Comfort was found in the 06/2023 and 04/2026 helps (a search of both for command line, script, batch, automation and API found nothing about driving the program); that is a search result, not a statement that none exists.
 
 This skill therefore does not write a Soft Comfort file and does not read one; it describes no file's internal layout. The deliverable is a text circuit spec that the technician enters by hand ([circuit-spec-format.md](circuit-spec-format.md)).

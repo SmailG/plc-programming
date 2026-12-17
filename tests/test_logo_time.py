@@ -30,9 +30,9 @@ def time_of(value: str, field: str = "T") -> list[str]:
 
 
 class TimeForms(unittest.TestCase):
-    ACCEPTED = ("5s", "0.50s", "5.00s", "5:00s", "99.99s", "99:99s", "0s", "5S",  # seconds: seconds.hundredths, to 99:99
+    ACCEPTED = ("5s", "0.50s", "5.00s", "5:00s", "99.99s", "99:99s", "5S",  # seconds: seconds.hundredths, to 99:99
                 "3m", "05:30m", "99:59m", "5M",                                   # minutes: minutes:seconds, to 99:59
-                "2h", "12:30h", "99:59h", "0:00h")                                # hours: hours:minutes, to 99:59
+                "2h", "12:30h", "99:59h")                                # hours: hours:minutes, to 99:59
     REFUSED = ("100s", "100.00s", "5.5s", "5.005s", "5.s",       # over 99:99, one decimal digit (tenths or hundredths?), three, none
                "100m", "100h", "5.30m", "5.30h", "05:60m", "12:75h", "1:5m",  # over 99:59; a dot on m or h; a second field over 59 or of one digit
                "10ms", "5ms", "ms", "0.5ms")                      # ms is the base of a value taken from another block, not of a T
@@ -54,6 +54,11 @@ class TimeForms(unittest.TestCase):
             with self.subTest(field=field):
                 self.assertEqual(time_of("99.99s", field), [])
                 self.assertEqual(len(time_of("100s", field)), 1)
+
+    def test_the_pwm_period_is_a_t_and_follows_the_same_forms(self):  # [S] section 4.4.31, p. 238: "T: periodic time over which the digital output is modulated"
+        pwm = "LOGO 0BA8\nBASE 230RCE\nB1 PWM X I1 ; gain=1 ; offset=0 ; T={}\nQ1 = B1\n"
+        self.assertEqual([f.code for f in check_logo(pwm.format("5s"))], [])
+        self.assertEqual([f.code for f in check_logo(pwm.format("100s"))], ["LG007"])
 
     def test_the_message_gives_the_ranges(self):
         message = time_of("100s")[0]

@@ -59,7 +59,7 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `AI_MUX` | Analog multiplexer | En, S1, S2; V1 to V4, decimals p | no | 20 | 20 | 20 | M 4.4.28, p. 248 |
 | `AI_RAMP` | Analog ramp | En, Sel, St; Level 1, Level 2, MaxL, StSp, Rate | no | 36 | 40 | 40 | M 4.4.29, p. 251 |
 | `PI_CONTROLLER` | PI controller | A/M, R, PV; SP, KC, TI, Dir, Mq, Min, Max, A, B, p | always | 40 / 2 | 44 / 2 | 44 / 2 | M 4.4.30, p. 256 |
-| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, T (periodic time; no key) | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
+| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, T (periodic time) | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
 | `MATH` | Mathematic instruction | En; operands, operators | no | 20 | 24 | 24 | M 4.4.32, p. 265 |
 | `MATH_ERROR` | Mathematic instruction error detection | En, R; MathBN, error | no | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.33, p. 268 |
 | `AI_FILTER` | Analog filter | Ax; sample count | no | none | 16 | 20 | M 4.4.34, p. 271 |
