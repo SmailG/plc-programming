@@ -5,6 +5,8 @@ Sources, cited in square brackets with section and printed page:
 - **[M]** Siemens, *LOGO!* manual, 04/2011, A5E03556174-01. Covers 0BA6 **and** 0BA7; every fact below names its generation.
 - **[S]** Siemens, *LOGO! 8 System Manual*, 06/2023, A5E33039675-AL (0BA8 and the LOGO! 8.FS4 to 8.4 revisions).
 - **[H]** *LOGO!Soft Comfort V8.4 Online Help*, Operating Instructions, 06/2023 (covers 0BA0 to 0BA8).
+- **[H26]** *LOGO!Soft Comfort V9.0 Online Help*, Operating Instructions, 04/2026 (printed pages differ from [H]).
+- **[M9]** Siemens, *LOGO! System Manual*, 04/2026, A5E55100103-AA (LOGO! 9).
 
 Where the table says "unverified" no document in hand states it: **ask the user** (or the current Siemens documentation)
 rather than assume. For 0BA6 and 0BA7 the generation is the last four characters of the order number, for example
@@ -116,20 +118,24 @@ configure two or four, and modules added later continue the numbering after them
 
 ## File types
 
-Soft Comfort ([H] §2.8.1.2 File -> Open, pp. 53-54; §2.8.1.5 and §2.8.1.6 File -> Save, Save As, pp. 56-57) reads and writes:
+Soft Comfort opens and saves the file types below ([H26] = LOGO!Soft Comfort V9.0 Online Help 04/2026: §2.8.1.2 File -> Open, pp. 59-60; §2.8.1.6 File -> Save As, p. 62; the 06/2023 help [H] has the same list at pp. 53-57):
 
 | Extension | What the help says it is |
 |---|---|
-| `.lsc` | LOGO!Soft Comfort file, FBD circuit program (the default for FBD) |
-| `.lld` | LOGO!Soft Comfort file, LAD circuit program |
-| `.lma` | LOGO! UDF file (UDF blocks exist from 0BA7, see the table above) |
-| `.lgo` | LOGO!Soft Standard file, the older program format; Soft Comfort can import it and export to it, and reports an error if the program uses functions Soft Standard lacks. Block positions are not saved in it |
-| `.bin` | "Binary dump", for FBD programs to be saved on an SD card (help, p. 57). Anything beyond that sentence about its layout is **unverified** |
-| `.lnp`, `.mnp`, `.snp` | network project files: `.lnp` when the project has LOGO! Soft Comfort V8.0 or earlier devices, `.mnp` with V8.2 or Modbus devices, `.snp` with V8.3 or later devices ([H] p. 54). Circuit diagrams saved by V8.3 or later and `.snp` projects are **encrypted** ([H] §2.8.1.5, p. 57; §1.5, p. 17) |
-| `.pdf`, `.jpg`, `.bmp` | pictures of the circuit program; they hold no logic and cannot be reopened ([H] p. 58) |
+| `.lsc` | "LOGO!Soft Comfort File FBD (*.lsc)" [H26] p. 59; the default for FBD programs, p. 62 |
+| `.lld` | "LOGO!Soft Comfort File LAD (*.lld)" [H26] p. 59; the default for LAD programs, p. 62 |
+| `.lma` | "LOGO! UDF File" [H26] p. 59 (printed `*.Ima` in the help); the default for UDF programs, p. 62 (UDF blocks exist from 0BA7, see the table above) |
+| `.lgo` | "LOGO!Soft Standard File (*.lgo)", "the older LOGO!Soft version" format ([H26] p. 62): "LOGO!Soft Comfort does not save graphical information about block positions when you save your program" and exporting a program with functions Soft Standard lacks gives an error. "LOGO! 0BA8 and later versions do not support the .lgo type of files" ([H26] p. 60) |
+| `.bin` | "Binary dump", "only for FBD programs to be saved on an SD card" ([H26] p. 62). Nothing about its layout is documented in the sources used here |
+| `.lnp`, `.mnp`, `.snp`, `.wnp` | "LSC Network Project File" ([H26] p. 59), by device: `.lnp` for LOGO! V8.0 or earlier devices, `.mnp` for V8.2 or Modbus devices, `.snp` for V8.3 or V8.4 devices, `.wnp` for V9.0 or later devices, a LOGO! 9 TDE, or a project with User Defined Web Projects ([H26] p. 59) |
+| `.pdf`, `.jpg`, `.bmp` | pictures of the circuit program; they hold no logic ([H26] p. 59; [H] p. 58) |
 
-None of these formats is documented for third-party writing in the sources used here (and the newer ones are encrypted), so this skill does not read or write them. It delivers
-a text circuit spec for the user to enter in Soft Comfort ([circuit-spec-format.md](circuit-spec-format.md)).
+Encryption: "Circuit diagrams saved in LOGO!Soft Comfort V8.3 or later versions are encrypted." and "Network projects saved as (*.snp) or (*.wnp) file are encrypted." ([H26] §2.8.1.5, p. 62).
+Automation: no command line, batch or scripting interface for Soft Comfort was found in the 06/2023 and 04/2026 helps (a search of both for command line, script, batch, automation and API found nothing about driving the program); that is a search result, not a statement that none exists.
+
+This skill therefore does not write a Soft Comfort file and does not read one; it describes no file's internal layout. The deliverable is a text circuit spec that the technician enters by hand ([circuit-spec-format.md](circuit-spec-format.md)).
+
+**Connector names** can be imported: in Edit -> Input/output Names, "you can click the Import button to import a .CSV file from your PC containing the terminal name information to LOGO!Soft Comfort" and the Export button saves the name records as a .CSV file ([H26] §2.8.2.17, p. 85; [H] p. 73). The help does not document the column layout, so ask the technician to export a file from their own Soft Comfort first and fill that template with the names from the spec's `IO` lines.
 
 ## Status and replacement
 

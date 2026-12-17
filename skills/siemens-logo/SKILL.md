@@ -11,10 +11,13 @@ description: >-
 
 # Siemens LOGO!
 
-LOGO! programs live in `.lsc` files (and `.lld`, `.lma`, project files) that only LOGO!Soft Comfort writes; no format description for third-party writing is
-in the sources behind this skill. `.lgo` is the older LOGO!Soft Standard format that Soft Comfort imports and exports ([H] p. 57); Soft Comfort V8.3 and later encrypts the circuit diagrams
-and `.snp` projects it saves ([H] pp. 17, 57). **You cannot produce an importable file.** Deliver a **circuit spec**: an I/O list and a numbered block list
-([references/circuit-spec-format.md](references/circuit-spec-format.md)) that the user enters in Soft Comfort (FBD) and simulates there.
+Source labels in square brackets, with section and printed page, are keyed in [references/generations-and-hardware.md](references/generations-and-hardware.md): [M] LOGO! manual 04/2011, [S] LOGO! 8 System Manual 06/2023, [M9] LOGO! 9 System Manual 04/2026, [H] Soft Comfort help 06/2023, [H26] Soft Comfort help 04/2026.
+
+LOGO! programs live in `.lsc` files (and `.lld`, `.lma`, `.lgo`, `.bin` and the network project files `.lnp`, `.mnp`, `.snp`, `.wnp`) that only LOGO!Soft Comfort writes. "Circuit diagrams saved in LOGO!Soft Comfort V8.3 or later versions are encrypted"
+([H26] p. 62), `.lgo` is the older LOGO!Soft Standard format, keeps no block positions and is not supported by 0BA8 and later ([H26] pp. 60, 62), and no command line or scripting interface is described in the 2023 and 2026 helps (none found, not proof that none exists).
+**This skill does not write a Soft Comfort file; the deliverable is a spec that the technician enters by hand.** Deliver a **circuit spec**: an I/O list and a numbered block list
+([references/circuit-spec-format.md](references/circuit-spec-format.md)) that the user enters in Soft Comfort (FBD) and simulates there. Connector names can be imported from a CSV in Edit -> Input/output Names ([H26] §2.8.2.17, p. 85); the column layout is not documented,
+so ask the technician to export one from their own Soft Comfort first and fill that template from the `IO` lines. File details: [references/generations-and-hardware.md](references/generations-and-hardware.md), File types.
 Say so plainly. Never call any file an `.lsc` and never call a spec "safe".
 
 ## First: ask for the device
