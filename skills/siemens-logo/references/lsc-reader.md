@@ -11,10 +11,10 @@ python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 
 | Mode | Exit | Meaning |
 |---|---|---|
-| convert | 0 | converted completely: no `?` and nothing left out |
-| convert | 1 | converted with unknowns: at least one `?` or one item listed as not carried (the summary on stderr gives the count) |
+| convert | 0 | converted completely: every block, connection, parameter and assignment the spec can express was read (no `?`, nothing listed as not carried). The program-wide settings of the file are outside this: they are named in the `Not read` header line, below, and never change the exit code |
+| convert | 1 | converted with unknowns: at least one `?` or one item listed as not carried (the summary on stderr gives the count). The `Not read` header line alone is not an unknown |
 | convert | 2 | refused or unreadable: encrypted, a zip, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover. The message names the reason; nothing is printed on stdout |
-| compare | 0 | identical, and nothing was left uncompared |
+| compare | 0 | identical: every block, connection, parameter and assignment the spec can express was matched, and nothing was left uncompared. The program-wide settings are outside this: every compare prints one fixed note that they are not read and not compared |
 | compare | 1 | differences found, one line each, then a count |
 | compare | 2 | could not compare: the file is refused, or the designed spec cannot be read or has an error the validator reports (an inverted output source, a key or an assignment written twice, a missing `LOGO` or `BASE` line); the errors are printed, its warnings do not stop the compare |
 | compare | 3 | no difference found, but items were not compared (see below): **this is not "identical"** |
@@ -62,7 +62,7 @@ A connector that carries a parameter is not a terminal. When it is also wired to
 
 ### Not read (program-wide settings)
 
-The file also stores settings for the whole program that the converter never reads and the spec has no line for. When the file's class descriptors name one of `fAnalogOutputFixedValuesMap`, `fAnalogOutputTypesMap`, `fAnalogInput2_or_4`, `fNetworkInfo`, `fPassword`, `fDecimalPlace` the header says `# Not read (stored in the file, no line for it in the spec): <names>` and the conversion counts one unknown. Only field names are written, never a value, and a listed `fPassword` says the field is stored (every file has it), not that a password is set. What each setting holds is for the reader of the file to check in Soft Comfort. `COUNT_NOT_READ_AS_UNKNOWN` in `circuit.py` decides whether this counts as an unknown: with it, a file that stores any of them is never "complete" and a compare of it is never exit 0.
+The file also stores settings for the whole program that the converter never reads and the spec has no line for. When the file's class descriptors name one of `fAnalogOutputFixedValuesMap`, `fAnalogOutputTypesMap`, `fAnalogInput2_or_4`, `fNetworkInfo`, `fPassword`, `fDecimalPlace` the header says `# Not read (stored in the file, no line for it in the spec): <names>`. That line is not an unknown: it is not counted in the summary, it does not make the convert exit 1, and it is not an item of a compare (no LC090). Only field names are written, never a value, and a listed `fPassword` says the field is stored (every file has it), not that a password is set. What each setting holds is for the reader of the file to check in Soft Comfort. A compare prints one fixed line, whatever the file stores, naming all six fields and saying they are not read and not compared; it comes before the count line and does not change the exit code. Exit 0 therefore speaks for the blocks, connections, parameters and assignments only, and the settings are always named beside it.
 
 ### Other choices
 
@@ -121,4 +121,4 @@ Work is bounded as well as size: a shared object is walked once however many blo
 
 ## Local corpus (observation)
 
-On 138 public sample files (10 saved encrypted, one a zip project, the rest plain) the converter refused 60 (36 ladder, 14 containing a refused class, 10 on a device class without a generation) and converted 68 with unknowns. Of those, 16 converted completely before the program-wide settings were counted as one unknown (`Not read`, above): the other 52 had unknowns of their own. The validator reports on the converted plain files only the missing BASE line, `?` warnings, LG008 warnings, LG003 warnings and duplicate-name warnings. A file compared with its own converted spec reports no difference and as many items not compared as the conversion has unknowns, on every converted plain file. These numbers describe that corpus, not the files in general.
+On 138 public sample files (10 saved encrypted, one a zip project, the rest plain) the converter refused 60 (36 ladder, 14 containing a refused class, 10 on a device class without a generation) and converted 68 (the 67 plain files and the circuit inside the zip project): 16 completely and 52 with unknowns of their own. The program-wide settings (`Not read`, above) are in neither count. The validator reports on the converted plain files only the missing BASE line, `?` warnings, LG008 warnings, LG003 warnings and duplicate-name warnings. A file compared with its own converted spec reports no difference and as many items not compared as the conversion has unknowns, on every converted plain file. These numbers describe that corpus, not the files in general.

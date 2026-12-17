@@ -8,7 +8,7 @@ match the two graphs. A block number on one side with no counterpart is reported
 Everything the converter could not carry out of the file is "not compared" and listed apart from the differences: each
 placeholder (`?`) and each item it wrote as a comment (a parameter it has no key for, a link between blocks, an inverted output
 source), under its block, once. A design's own `?` against a value the file holds is listed too. So a count of 0 not compared
-means that nothing was left out, and the count of a file against its own converted spec is the conversion's count of unknowns.
+means that nothing the spec can express was left out (the program-wide settings are outside it: `lsc_to_logospec.py` prints one fixed note about them), and the count of a file against its own converted spec is the conversion's count of unknowns.
 """
 
 from __future__ import annotations

@@ -4,15 +4,18 @@
     lsc_to_logospec.py FILE.lsc [-o OUT.logospec] [--base 230RC] [--module "DM8 230R"]...
     lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 
-Convert: the spec goes to stdout (or OUT), a summary to stderr. Exit 0 the circuit was converted completely, 1 it was converted with
-unknowns (a `?` for a parameter that is not decoded, or a `#` comment for something the spec cannot carry), 2 refused or unreadable
-(encrypted, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover).
-The base module and expansion modules are not stored in the files read so far: give them with --base and --module, or the spec has
-no BASE line and the validator reports that.
+Convert: the spec goes to stdout (or OUT), a summary to stderr. Exit 0 every block, connection, parameter and assignment the spec can
+express was read, 1 it was converted with unknowns (a `?` for a parameter that is not decoded, or a `#` comment for something the spec
+cannot carry), 2 refused or unreadable (encrypted, not an LSC file, damaged, a ladder program, a block class with no mapping, a device
+class the spec does not cover). The base module and expansion modules are not stored in the files read so far: give them with --base and
+--module, or the spec has no BASE line and the validator reports that. The program-wide settings a file stores are named in a
+`# Not read` header line and are not an unknown: they are outside the exit codes.
 
-Compare: one line per difference between the design and the file, by block number, then a count. Exit 0 identical and nothing left
-uncompared, 1 differences, 3 no difference found but items not compared (everything the converter could not carry out of the file,
-listed under its block: this is NOT "identical"), 2 could not compare (the file is refused, or the design cannot be read or has an error the validator reports, which are printed).
+Compare: one line per difference between the design and the file, by block number, then a count. Exit 0 identical (everything the spec
+can express matched) and nothing left uncompared, 1 differences, 3 no difference found but items not compared (everything the converter
+could not carry out of the file, listed under its block: this is NOT "identical"), 2 could not compare (the file is refused, or the
+design cannot be read or has an error the validator reports, which are printed). One fixed note, printed every time before the count,
+says the program-wide settings are not read and not compared; they are no part of any exit code.
 
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """
@@ -31,6 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_compare import circuit_from_spec, compare, design_errors  # noqa: E402
 from lscstream.circuit_model import Circuit, LscUnsupported, safe_text  # noqa: E402
+from lscstream.circuit_tables import NOT_READ_FIELDS  # noqa: E402
 from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file, read_regular  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
@@ -40,6 +44,8 @@ EXIT_OK, EXIT_UNKNOWNS, EXIT_REFUSED = 0, 1, 2
 EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
 MAX_SPEC_BYTES = 4 * 1024 * 1024
 MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
+SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code"
+                 % ", ".join(NOT_READ_FIELDS))
 MAX_LINE = 400  # of one line printed from a finding or a message
 CIRCUIT_SUFFIXES = (".lsc", ".lld", ".mnp")  # an output with one of these names is refused: it would pass for a circuit file
 _MODULE_NAME = re.compile(r"[ -~]{1,60}")  # printable ASCII only, which is what the names of the spec are (`230RC`, `DM8 230R`, `LOGO! 24CE`)
@@ -90,6 +96,7 @@ def run_compare(args: argparse.Namespace) -> int:
         print("not compared (items the file holds that the spec cannot carry, and a ? in the design):")
         for finding in not_compared:
             print(safe_text(finding.format(args.compare), MAX_LINE))
+    print(SETTINGS_NOTE)
     print("%d difference(s), %d item(s) not compared; compared by block number only" % (len(differences), len(not_compared)))
     if differences:
         return EXIT_DIFFERENT

@@ -22,6 +22,7 @@ sys.path.insert(0, str(HERE))
 import lsc_to_logospec  # noqa: E402
 from plccheck.logo import check_logo  # noqa: E402
 
+from lscstream.circuit_tables import NOT_READ_FIELDS  # noqa: E402
 from lsc_circuit_synth import B, Cls, In, Inst, circuit_bytes, relay_parameter, timer  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, Enc  # noqa: E402
 from test_lsc_zip import zip_with  # noqa: E402
@@ -30,6 +31,14 @@ from test_lsc_stream import encrypted_bytes  # noqa: E402
 
 def complete_circuit() -> bytes:
     i1 = B("InputBlock", 1, prefix="I")
+    gate = B("NotBlock", 1, [In("1", i1)])
+    return circuit_bytes([i1, gate, B("OutputBlock", 1, [In("1", gate)], prefix="Q")])
+
+
+def circuit_with_settings(*names: str) -> bytes:
+    """A complete circuit whose file also stores program-wide settings: the field names are in the class descriptors, as in every real file."""
+    i1 = B("InputBlock", 1, prefix="I")
+    i1.inst.cls = Cls(i1.inst.cls.name, [("I", name, None) for name in names], i1.inst.cls.parent)
     gate = B("NotBlock", 1, [In("1", i1)])
     return circuit_bytes([i1, gate, B("OutputBlock", 1, [In("1", gate)], prefix="Q")])
 
@@ -247,6 +256,48 @@ class Compare(unittest.TestCase):
             spec.write_bytes(b"\xff\xfe\x00bad")
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(lsc_to_logospec.main([str(path), "--compare", str(spec)]), 2)
+
+
+class ProgramWideSettings(unittest.TestCase):
+    """Settings the file stores for the whole program are named and never read: outside both exit codes, not an unknown and not an item not compared."""
+
+    def test_a_file_that_stores_them_converts_with_exit_0_and_names_them_in_the_header(self):
+        code, out, err = run(circuit_with_settings("fPassword", "fDecimalPlace"), ["--base", "12/24RCE"])
+        self.assertEqual(code, 0)
+        self.assertIn("# Not read (stored in the file, no line for it in the spec): fPassword, fDecimalPlace", out)
+        self.assertIn("0 unknowns", err)
+
+    def test_a_file_that_stores_them_compared_with_its_own_spec_is_exit_0(self):
+        data = circuit_with_settings("fPassword", "fNetworkInfo")
+        _, spec, _ = run(data, ["--base", "12/24RCE"])
+        code, out, _ = run(data, designed=spec)
+        self.assertEqual(code, 0)
+        self.assertIn("0 difference(s), 0 item(s) not compared", out)
+        self.assertNotIn("not compared (", out)
+
+    def test_a_compare_always_prints_one_line_that_names_every_setting_it_does_not_read(self):
+        for data in (complete_circuit(), circuit_with_settings("fPassword")):
+            with self.subTest(stores_one=data != complete_circuit()):
+                _, out, _ = run(data, designed=Compare.DESIGN)
+                notes = [line for line in out.splitlines() if "program-wide settings" in line]
+                self.assertEqual(len(notes), 1)
+                self.assertTrue(all(name in notes[0] for name in NOT_READ_FIELDS), notes[0])
+                self.assertIn("not read and not compared", notes[0])
+                self.assertNotIn("LC090", notes[0])
+
+    def test_the_line_comes_before_the_count_and_does_not_change_the_exit_code_of_a_difference(self):
+        code, out, _ = run(circuit_with_settings("fPassword"), designed=Compare.DESIGN.replace("NOT I1", "NOT I2"))
+        self.assertEqual(code, 1)
+        lines = out.rstrip().splitlines()
+        self.assertIn("program-wide settings", lines[-2])
+        self.assertTrue(lines[-1].endswith("1 difference(s), 0 item(s) not compared; compared by block number only"))
+
+    def test_a_real_unknown_still_makes_exit_3_beside_the_settings(self):
+        data = circuit_with_unknowns()
+        _, spec, _ = run(data, ["--base", "12/24RCE"])
+        code, out, _ = run(data, designed=spec)
+        self.assertEqual(code, 3)
+        self.assertIn("program-wide settings", out)
 
 
 if __name__ == "__main__":

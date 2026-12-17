@@ -6,13 +6,11 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
-from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import circuit as circuit_module  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_model import LscUnsupported  # noqa: E402
 from lscstream.circuit_tables import NOT_READ_FIELDS  # noqa: E402
@@ -121,10 +119,10 @@ class SettingsNotRead(unittest.TestCase):
         stream.handles.append(desc)
         return stream
 
-    def test_the_settings_a_file_stores_are_named_once_in_the_header_and_count_as_one_unknown(self):
+    def test_the_settings_a_file_stores_are_named_once_in_the_header_and_are_not_an_unknown(self):
         circuit = extract_circuit(self.stream("fPassword", "fAnalogInput2_or_4", "fSomethingElse"))
         self.assertEqual(circuit.not_read, ["fAnalogInput2_or_4", "fPassword"])  # the table's order, and only the ones the file has
-        self.assertEqual(circuit.total_unknowns(), 1)
+        self.assertEqual((circuit.total_unknowns(), circuit.unknown_items), (0, []))
         text = write_logospec(circuit, "c.lsc", base="12/24RCE")
         self.assertIn("# Not read (stored in the file, no line for it in the spec): fAnalogInput2_or_4, fPassword", text)
         self.assertEqual(sum(1 for line in text.splitlines() if "Not read" in line), 1)
@@ -143,11 +141,6 @@ class SettingsNotRead(unittest.TestCase):
         text = write_logospec(extract_circuit(self.stream("fPassword")), "c.lsc", base="12/24RCE")
         self.assertIn("fPassword", text)
         self.assertEqual([line for line in text.splitlines() if "fPassword" in line], [line for line in text.splitlines() if "Not read" in line])
-
-    def test_one_constant_decides_whether_it_counts(self):
-        with mock.patch.object(circuit_module, "COUNT_NOT_READ_AS_UNKNOWN", False):
-            circuit = extract_circuit(self.stream("fPassword"))
-        self.assertEqual((circuit.not_read, circuit.total_unknowns()), (["fPassword"], 0))
 
 
 if __name__ == "__main__":

@@ -28,7 +28,6 @@ MAX_IDENT = 20  # of a parameter identifier (`T`, `Off`, `P1`)
 MAX_IN_CONNECTORS = 32     # of one block: the sample files' most is 5 (a shift register), so this is over six times it
 MAX_PARAMETER_LINKS = 32   # parameter connections of one block: the most seen is 4
 _UNCONFIRMED_SOURCE = re.compile(r"[FS]\d+", re.A)  # F (TD function key) and S (shift register bit): mapped, but no oracle confirmed the mapping
-COUNT_NOT_READ_AS_UNKNOWN = True  # a file that stores program-wide settings (NOT_READ_FIELDS) is "with unknowns": the converter does not read them
 
 
 def vector_count(vector: Any, what: str) -> int:
@@ -239,11 +238,10 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str], m
 
 
 def _not_read(stream: Stream, circuit: Circuit) -> None:
-    """Name the program-wide settings the file stores (by the field names of its class descriptors) and the converter does not read."""
+    """Name the program-wide settings the file stores (by the field names of its class descriptors) and the converter does not read. They are named,
+    never an unknown: every real file stores some, and they are outside what the exit codes speak for."""
     stored = {field.name for handle in stream.handles if isinstance(handle, ClassDesc) for field in handle.fields}
     circuit.not_read = [name for name in NOT_READ_FIELDS if name in stored]
-    if circuit.not_read and COUNT_NOT_READ_AS_UNKNOWN:
-        circuit.unknown("settings not read: " + ", ".join(circuit.not_read))
 
 
 def extract_circuit(stream: Stream) -> Circuit:
