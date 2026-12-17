@@ -16,10 +16,10 @@ python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 | convert | 2 | refused or unreadable: encrypted, a zip, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover. The message names the reason; nothing is printed on stdout |
 | compare | 0 | identical: every block, connection, parameter and assignment the spec can express was matched, and nothing was left uncompared. The program-wide settings are outside this: every compare prints one fixed note that they are not read and not compared |
 | compare | 1 | differences found, one line each, then a count |
-| compare | 2 | could not compare: the file is refused, or the designed spec cannot be read or has an error the validator reports (an inverted output source, a key or an assignment written twice, a missing `LOGO` or `BASE` line); the errors are printed, its warnings do not stop the compare |
+| compare | 2 | could not compare: the file is refused, or the designed spec cannot be read or has any error the validator reports in the design, for example an inverted output source, a key or an assignment written twice, a missing `LOGO` or `BASE` line, an output the hardware does not have (Q5 to Q8 without the `MODULE` line: LG003), a `?` as an input source (LG005) or inputs past the function's terminals (LG009); the errors are printed, its warnings do not stop the compare |
 | compare | 3 | no difference found, but items were not compared (see below): **this is not "identical"** |
 
-The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.
+The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A design handed to `--compare` goes through the same validator first, so it needs the right `BASE` and `MODULE` lines before it can be compared. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.
 
 ## What is read
 
@@ -81,7 +81,7 @@ The file also stores settings for the whole program that the converter never rea
 |---|---|
 | LC001 | block on one side only |
 | LC002 | function differs (inputs and parameters of that block are then not compared) |
-| LC003 | an input reads another source, one side leaves it open, or the design connects inputs past the function's terminals |
+| LC003 | an input reads another source, or one side leaves it open. A design that connects inputs past the function's terminals never gets here from the command line: the validator reports LG009 and the compare exits 2 (only the Python API reaches that LC003 line) |
 | LC004 | same source, negation differs |
 | LC005 | a parameter differs or is on one side only (times compare as durations, gain and offset as numbers) |
 | LC006 | retentive setting differs (a missing `ret` is `off` on both sides) |
@@ -91,7 +91,7 @@ The file also stores settings for the whole program that the converter never rea
 | LC011 | generation differs |
 | LC090 | warning: an item not compared, listed under its block (`B3 gain=?`) or as `circuit:` |
 
-Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a note that comment lines were left out) and a `?` in the design against a value the file holds. A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
+Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a note that comment lines were left out) and a `?` parameter in the design against a value the file holds (a `?` as an input source is a validator error: the compare is refused with exit 2). A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
 
 ## Limits
 
