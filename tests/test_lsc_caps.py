@@ -142,6 +142,27 @@ class RawSummary(unittest.TestCase):
         self.assertEqual((len(circuit_params.PARAM_KEYS["ONOFF_DELAY"]), spy.call_count), (2, 1))
         self.assertEqual(len(block.notes), 3)  # TH, TL and the retentive setting
 
+    def test_a_parameter_object_that_many_blocks_hold_is_summarised_once_for_the_whole_circuit(self):
+        shared = [Inst(Cls(PKG + "Shared%d" % j, [("I", "v", None)]), v=j) for j in range(3)]
+        blocks = [B("MessageBlock", k, [In("P%d" % j, param=shared[j]) for j in range(3)]) for k in range(1, 7)]
+        with mock.patch.object(circuit_params, "raw_values", wraps=circuit_params.raw_values) as spy:
+            circuit = extract_circuit(parse_stream(circuit_bytes(blocks)))
+        self.assertEqual(spy.call_count, 3)  # six blocks, three objects
+        notes = [block.notes[-1] for block in circuit.blocks.values()]
+        self.assertEqual(len(notes), 6)
+        self.assertEqual(len(set(notes)), 1)
+        self.assertIn("raw: v=0; v=1; v=2", notes[0])
+
+    def test_a_field_that_is_not_shown_costs_no_text_work(self):
+        def text_calls(fields: int) -> int:
+            cls = Cls(PKG + "Hollow", [("L", "f%d" % k, "Ljava/lang/Object;") for k in range(fields)])
+            blocks = [B("InputBlock", 1, prefix="I"), B("OnOffDelayBlock", 1, [In("Trg"), In("Par", param=Inst(cls, **{"f%d" % k: None for k in range(fields)}))])]
+            stream = parse_stream(circuit_bytes(blocks))
+            with mock.patch.object(circuit_params, "safe_text", wraps=circuit_params.safe_text) as spy:
+                extract_circuit(stream)
+            return spy.call_count
+        self.assertEqual(text_calls(400), text_calls(8))
+
 
 class Windows(unittest.TestCase):
     def comment_notes(self, text: str):

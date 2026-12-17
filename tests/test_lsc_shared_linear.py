@@ -75,6 +75,15 @@ class SharedObjects(LinearTime):
             return convert(circuit_bytes(blocks))
         self.assert_linear(make, SMALL, BIG)
 
+    def test_blocks_sharing_three_wide_parameter_objects_that_the_raw_summary_cuts(self):
+        def make(n):
+            fields = 600  # more than circuit_params.RAW_FIELDS, so every summary stops at its budget
+            cls = Cls(PKG + "Hollow", [("L", "f%d" % k, "Ljava/lang/Object;") for k in range(fields)])
+            shared = [Inst(cls, **{"f%d" % k: None for k in range(fields)}) for _ in range(3)]
+            blocks = [B("MessageBlock", k, [In("P%d" % j, param=shared[j]) for j in range(3)]) for k in range(1, n + 1)]
+            return convert(circuit_bytes(blocks))
+        self.assert_linear(make, SMALL, BIG)
+
     def test_blocks_sharing_one_long_title(self):
         def make(n):
             title = Shared("t" * (500 * n))

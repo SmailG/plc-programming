@@ -44,7 +44,7 @@ MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
 RAW_NODES = 60                # objects looked at for one raw summary
 RAW_DEPTH = 3
 RAW_ENTRIES = 10
-RAW_FIELDS = 500              # fields looked at for one raw summary, whatever they are: a parameter object that many blocks share is walked once per block
+RAW_FIELDS = 500              # fields looked at for one raw summary, whatever they are (a parameter object that many blocks share is summarised once per circuit)
 RAW_NAME_LOOK = 100           # characters of a field name the deny tests read
 RAW_NAME_CHARS = 24           # of a field name, and RAW_PATH_CHARS of the whole path to it
 RAW_PATH_CHARS = 48
@@ -117,13 +117,17 @@ def raw_values(root: Any) -> str:
             head = name[:RAW_NAME_LOOK]  # a name can be 64 KB long and many objects share it
             if name in _SKIP_FIELDS or "ataVersion" in head or _SECRET_NAME.search(head):
                 continue
-            where = safe_text(path + safe_text(name, RAW_NAME_CHARS), RAW_PATH_CHARS)
             if isinstance(value, Obj) and depth < RAW_DEPTH and id(value) not in seen:
                 seen.add(id(value))
-                queue.append((where + ".", value, depth + 1))
+                queue.append((_field_path(path, name) + ".", value, depth + 1))
             elif isinstance(value, (bool, int, float, str)):
-                found.append(_raw_entry(where, value))
+                found.append(_raw_entry(_field_path(path, name), value))
     return ", ".join(found)
+
+
+def _field_path(path: str, name: str) -> str:
+    """The path to a field, cut; built for a field that is shown or entered only, since the most of a wide object's fields are neither."""
+    return safe_text(path + safe_text(name, RAW_NAME_CHARS), RAW_PATH_CHARS)
 
 
 def _children(node: Any):
@@ -145,8 +149,9 @@ def parameter_objects(block: Obj) -> List[Tuple[str, Obj]]:
     return found
 
 
-class _Raws:
-    """`raw_values` of each parameter object a block shows, computed once however many keys or notes ask for it."""
+class Raws:
+    """`raw_values` of each parameter object a circuit shows, computed once however many keys, notes or blocks ask for it. One per circuit:
+    the objects stay alive as long as the stream does, so an `id` names one of them."""
 
     def __init__(self) -> None:
         self._done: Dict[int, str] = {}
@@ -158,15 +163,14 @@ class _Raws:
         return self._done[key]
 
 
-def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) -> None:
+def decode(block: Block, source: Obj, raws: Raws, links: Optional[Dict[str, str]] = None) -> None:
     """Fill the block's parameters, retentive setting, notes and unknowns from the file's block object.
 
     `links` are the parameters the file takes from another block (parameter identifier -> source token). Only a time of
     STAIRWAY_SWITCH, ON_DELAY or OFF_DELAY taken from a block is written (`T=B4`, as the README beside a sample describes it);
-    any other link is reported and not carried.
+    any other link is reported and not carried. `raws` is the circuit's cache of raw summaries.
     """
     links = links or {}
-    raws = _Raws()
     pars = parameter_objects(source)
     first = pars[0][1] if pars else None
     keys = PARAM_KEYS.get(block.function, ())
@@ -190,7 +194,7 @@ def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) ->
         block.notes.append("not carried (the spec has no key): %s; raw: %s" % (NOT_CARRIED[block.function], "; ".join(shown) or "none"))
 
 
-def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: _Raws) -> None:
+def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: Raws) -> None:
     block.params[key] = PLACEHOLDER
     block.unknown("%s=?" % key)
     block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raws.of(parameter) if parameter is not None else "none"))
@@ -223,7 +227,7 @@ def _agrees_with_range(sensor: Obj, stored_gain: Any, offset: Any) -> bool:
     return low * 100 == internal_low * stored_gain + offset * 100 and high * 100 == internal_high * stored_gain + offset * 100
 
 
-def _amplifier(block: Block, parameter: Obj, raws: _Raws) -> None:
+def _amplifier(block: Block, parameter: Obj, raws: Raws) -> None:
     sensor = parameter.follow("fMeasurement", "fSensor")
     kind = sensor.class_name.rsplit(".", 1)[-1] if isinstance(sensor, Obj) else "none"
     stored_gain = sensor.get("fGain", default=None) if isinstance(sensor, Obj) else None

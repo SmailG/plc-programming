@@ -154,7 +154,7 @@ def _connected_parameter_pin(block: Block, connector: Obj, where: str, members: 
         block.notes.append("parameter pin %s also reads %s: the connection is not carried" % (quote_text(pin.name, 24), pin.source))
 
 
-def _function_block(source: Obj, function: str, generation: str, members: FrozenSet[int]) -> Block:
+def _function_block(source: Obj, function: str, generation: str, members: FrozenSet[int], raws: circuit_params.Raws) -> Block:
     where = _label(source)
     block = Block(_number(source), function)
     if source.get("fBlockNumberPrefix", default=None) != "B":
@@ -174,7 +174,7 @@ def _function_block(source: Obj, function: str, generation: str, members: Frozen
         _unconfirmed(block, pin)
     title = source.get("fUserDefinedName", default="")
     block.title = clean_text(title, MAX_TITLE) if isinstance(title, str) else ""
-    circuit_params.decode(block, source, _parameter_links(source, where, members))
+    circuit_params.decode(block, source, raws, _parameter_links(source, where, members))
     return block
 
 
@@ -197,12 +197,13 @@ def _blocks(stream: Stream, circuit: Circuit) -> None:
     targets: Set[str] = set()
     items = vector_items(diagram.get("fBlockVector", default=None), "the block list")
     members = frozenset(id(item) for item in items)
+    raws = circuit_params.Raws()  # a parameter object many blocks hold is summarised once, not once per block
     for source in items:
         if not isinstance(source, Obj):
             raise LscUnsupported("the block list holds something that is not a block")
         simple = _in_package(source, BLOCK_PKG)
         if simple in FUNCTION_OF_CLASS:
-            block = _function_block(source, FUNCTION_OF_CLASS[simple], circuit.generation, members)
+            block = _function_block(source, FUNCTION_OF_CLASS[simple], circuit.generation, members, raws)
             if block.number in circuit.blocks:
                 raise LscUnsupported("block B%d is in the file twice" % block.number)
             circuit.blocks[block.number] = block
