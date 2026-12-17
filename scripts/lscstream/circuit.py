@@ -13,7 +13,7 @@ import re
 from typing import Any, Dict, List, Optional, Set
 
 from . import circuit_params
-from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, safe_text
+from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, quote_clean, safe_text
 from .circuit_tables import (
     BLOCK_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, REFUSED_CLASSES, SOURCE_CLASSES,
     TARGET_CLASSES, hardware_simple_name, terminals,
@@ -23,6 +23,9 @@ from .model import BlockData, JArray, Obj, Stream
 
 MAX_BLOCK_NUMBER = 9999  # the spec reads at most four digits
 MAX_TITLE = 60
+MAX_COMMENT = 100
+MAX_IDENT = 20  # of a parameter identifier (`T`, `Off`, `P1`)
+MAX_COMMENT_LINES = 2000  # comment lines one spec carries (the most one of 128 sample circuits needs is 218); the rest are one counted note
 _TERMINAL_NAME = re.compile(r"(?:I|Q|AI|AQ|M|AM|F|X|S)\d{1,2}", re.A)
 _SOFTWARE_FLAGS = frozenset({"M8"} | {"M%d" % n for n in range(25, 32)})  # named by Soft Comfort itself, in the language of the install
 _DEFAULT_COMMENT = re.compile(r"\(.*\)", re.S)
@@ -146,8 +149,8 @@ def _parameter_links(source: Obj, where: str) -> Dict[str, str]:
         if previous is None:
             continue
         item = connector.get("parameterItem", default=None)
-        ident = safe_text(item.get("fIdentifier", default="?"), 20) if isinstance(item, Obj) else "?"
-        links[ident] = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, ident))
+        ident = str(item.get("fIdentifier", default="?"))[:MAX_IDENT] if isinstance(item, Obj) else "?"
+        links[ident] = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, safe_text(ident, MAX_IDENT)))
     return links
 
 
@@ -219,9 +222,31 @@ def _comments(drawing: Any, circuit: Circuit) -> None:
             continue
         match = re.fullmatch(r"B(\d{1,4})", key, re.A)
         if match and int(match.group(1)) in circuit.blocks:
-            circuit.blocks[int(match.group(1))].notes.append("comment: " + clean_text(text, 100))
+            circuit.blocks[int(match.group(1))].notes.append("file text, comment: " + quote_clean(text, MAX_COMMENT))
         elif _TERMINAL_NAME.fullmatch(key):
-            circuit.terminal_comments[key] = clean_text(text, 100)
+            circuit.terminal_comments[key] = clean_text(text, MAX_COMMENT)
+
+
+def _cap_comment_lines(circuit: Circuit) -> None:
+    """Keep at most MAX_COMMENT_LINES comment lines (circuit notes, terminal comments, then block notes by number); say how many were left out.
+
+    The unknown counts are not touched, so a cut note still counts where it was an unknown; the note about the cut counts as one more.
+    """
+    total = len(circuit.notes) + len(circuit.terminal_comments) + sum(len(block.notes) for block in circuit.blocks.values())
+    if total <= MAX_COMMENT_LINES:
+        return
+    room = MAX_COMMENT_LINES
+    del circuit.notes[room:]
+    room -= len(circuit.notes)
+    for token in sorted(circuit.terminal_comments)[room:]:
+        del circuit.terminal_comments[token]
+    room = max(0, room - len(circuit.terminal_comments))
+    for number in sorted(circuit.blocks):
+        notes = circuit.blocks[number].notes
+        del notes[room:]
+        room = max(0, room - len(notes))
+    circuit.unknowns += 1
+    circuit.notes.append("%d more comment lines not shown (at most %d are written)" % (total - MAX_COMMENT_LINES, MAX_COMMENT_LINES))
 
 
 def extract_circuit(stream: Stream) -> Circuit:
@@ -236,4 +261,5 @@ def extract_circuit(stream: Stream) -> Circuit:
         if isinstance(exc, LscError):
             raise
         raise LscError("the circuit has an unexpected structure: %s" % safe_text(exc, 100))
+    _cap_comment_lines(circuit)
     return circuit

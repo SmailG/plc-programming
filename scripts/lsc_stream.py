@@ -13,37 +13,42 @@ later). They are recognised by their first block and reported; nothing here trie
 rest are Java Object Serialization streams, observed on public sample files and not documented by
 Siemens. This is the container layer: it does not read circuits out of the stream.
 
-Strings stored in the file (block texts, names, the stored password field) are never printed. The
-only text from a file that is, is class names, the version's build time and zip member names, with
-control characters and non-ASCII escaped.
+The only text from a file that is printed is class names, the saving program's version fields (major, minor, build,
+build time), the zip member names and the messages that quote them. Each is escaped (anything but printable ASCII
+becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters; the class list shows 40 rows and the member list 64,
+each with a count of the rest. Block texts, names, comments and the stored password field are never printed.
 
-Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, or a zip member
-that was not a plain circuit), 2 usage or a file that is unreadable or damaged.
+Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, a zip member that was not a plain
+circuit, or circuit members past the 64 summarised), 2 usage or a file that is unreadable or damaged.
 Standard library only; Python 3.9 or later.
 """
 
 from __future__ import annotations
 
 import argparse
-import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from lscstream.circuit_model import quote_text, safe_text  # noqa: E402
 from lscstream.container import (  # noqa: E402
     ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
 )
 from lscstream.errors import LscError  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
-_UNPRINTABLE = re.compile(r"[^\x20-\x7e]")
+MAX_TEXT = 120        # characters of one string from a file
+MAX_MESSAGE = 300     # characters of an error message that quotes one
+MAX_VERSION_FIELD = 40
+MAX_CLASS_ROWS = 40   # rows of the class histogram
+MAX_MEMBER_ROWS = 64  # members listed, and circuit members summarised
 
 
-def _text(value: object) -> str:
-    """Text that came from a file, safe for a terminal and for line-based reading: escaped, no quotes."""
-    return _UNPRINTABLE.sub(lambda match: match.group().encode("unicode_escape").decode("ascii"), str(value))
+def _text(value: object, limit: int = MAX_TEXT) -> str:
+    """Text that came from a file, safe for a terminal and for line-based reading: escaped, cut."""
+    return safe_text(value, limit)
 
 
 def _header_line(info: Container) -> str:
@@ -61,17 +66,17 @@ def summarize_stream(data: bytes, indent: str = "") -> Tuple[List[str], int]:
         lines.append(ENCRYPTED_NOTE)
         return [indent + line for line in lines], EXIT_NOT_READ
     if info.kind != PLAIN:
-        lines.append("not a circuit file: " + info.reason)
+        lines.append("not a circuit file: " + _text(info.reason, MAX_MESSAGE))
         return [indent + line for line in lines], EXIT_FATAL
     try:
         stream = parse_stream(data)
     except LscError as exc:
         leftover = len(data) - (exc.offset or 0)
-        lines += ["damaged: %s" % _text(exc), "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]
+        lines += ["damaged: %s" % _text(exc, MAX_MESSAGE), "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]
         return [indent + line for line in lines], EXIT_FATAL
     version = stream.saver_version()
     lines.append("saver version: " + ("none in the file" if version is None else "%s.%s.%s built %s" % tuple(
-        _text(version.get(name, default="?")) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
+        _text(version.get(name, default="?"), MAX_VERSION_FIELD) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
     diagram = stream.wiring_diagram()
     lines.append("wiring diagram: %s" % ("none" if diagram is None else _text(diagram.class_name)))
     hardware = stream.hardware_class()
@@ -79,28 +84,35 @@ def summarize_stream(data: bytes, indent: str = "") -> Tuple[List[str], int]:
     histogram = stream.histogram()
     lines.append("objects: %d instances of %d classes, %d handles" % (sum(histogram.values()), len(histogram), len(stream.handles)))
     lines.append("leftover bytes: %d" % (stream.size - stream.end_offset))
-    lines += ["  %6d %s" % (count, _text(name)) for name, count in sorted(histogram.items(), key=lambda kv: (-kv[1], kv[0]))]
+    ranked = sorted(histogram.items(), key=lambda kv: (-kv[1], kv[0]))
+    lines += ["  %6d %s" % (count, _text(name)) for name, count in ranked[:MAX_CLASS_ROWS]]
+    if len(ranked) > MAX_CLASS_ROWS:
+        lines.append("  ... and %d more classes (%d instances)" % (len(ranked) - MAX_CLASS_ROWS, sum(count for _, count in ranked[MAX_CLASS_ROWS:])))
     return [indent + line for line in lines], EXIT_OK
 
 
 def summarize_zip(data: bytes, info: Container) -> Tuple[List[str], int]:
     lines = ["kind: zip", "size: %d bytes" % len(data), "members: %d" % len(info.members)]
     code = EXIT_OK
-    for member in info.members:
-        lines.append("member '%s': %d bytes, %s" % (_text(member.name), member.size, member.kind or "not a circuit file"))
-    for member in info.members:
-        if member.kind is None:
-            continue
-        lines.append("--- member '%s'" % _text(member.name))
+    for member in info.members[:MAX_MEMBER_ROWS]:
+        lines.append("member %s: %d bytes, %s" % (quote_text(member.name, MAX_TEXT), member.size, member.kind or "not a circuit file"))
+    if len(info.members) > MAX_MEMBER_ROWS:
+        lines.append("... and %d more members" % (len(info.members) - MAX_MEMBER_ROWS))
+    circuits = [member for member in info.members if member.kind is not None]
+    for member in circuits[:MAX_MEMBER_ROWS]:
+        lines.append("--- member %s" % quote_text(member.name, MAX_TEXT))
         try:
             inner = info.read_member(member.name)
         except LscError as exc:
-            lines.append("  damaged: %s" % _text(exc))
+            lines.append("  damaged: %s" % _text(exc, MAX_MESSAGE))
             code = max(code, EXIT_FATAL)
             continue
         inner_lines, inner_code = summarize_stream(inner, "  ")
         lines += inner_lines
         code = max(code, inner_code)
+    if len(circuits) > MAX_MEMBER_ROWS:
+        lines.append("%d more circuit members not summarised" % (len(circuits) - MAX_MEMBER_ROWS))
+        code = max(code, EXIT_NOT_READ)
     return lines, code
 
 
@@ -120,7 +132,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         lines, code = summarize(args.file)
     except LscError as exc:
-        print("lsc_stream: %s" % _text(exc), file=sys.stderr)
+        print("lsc_stream: %s" % _text(exc, MAX_MESSAGE), file=sys.stderr)
         return EXIT_FATAL
     print("\n".join(lines))
     return code

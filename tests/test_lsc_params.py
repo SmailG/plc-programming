@@ -56,7 +56,7 @@ class Times(unittest.TestCase):
             with self.subTest((unit, millis)):
                 circuit, block = block_of(delay("OnDelayBlock", unit, millis))
                 self.assertEqual(block.params, {"T": "?"})
-                self.assertIn("%s %d ms" % (unit, millis), block.notes[0])
+                self.assertIn('"%s" %d ms' % (unit, millis), block.notes[0])
                 self.assertGreaterEqual(block.unknowns, 1)
 
     def test_a_time_taken_from_another_block_is_written_as_that_block(self):
@@ -72,7 +72,7 @@ class Times(unittest.TestCase):
         delayed = B("OnDelayBlock", 1, [In("Trg", i1), In("T", param=timer("HighResolutionSeconds", 1000)), In("T", link=("T", ai))])
         _, block = block_of(delayed, ai)
         self.assertEqual(block.params, {"T": "1.00s"})
-        self.assertIn("parameter T is taken from AI2: not carried", block.notes)
+        self.assertIn('parameter "T" is taken from AI2: not carried', block.notes)
 
     def test_time_parsing_reads_every_form_the_spec_allows_and_nothing_else(self):
         cases = {"5s": 5000, "5.00s": 5000, "5.5s": 5500, "5:00s": 5000, "0.5s": 500, "05:30m": 330000, "5m": 300000, "12:30h": 45000000, "2h": 7200000,
@@ -150,7 +150,7 @@ class Undecoded(unittest.TestCase):
         pulse = B("AsymPulseGeneratorBlock", 1, [In("En"), In("Inv"), In("Par", param=timer("Minutes", 1800000, False))])
         circuit, block = block_of(pulse)
         self.assertEqual((block.params, block.retentive), ({"TH": "?", "TL": "?"}, "off"))
-        self.assertIn("fTimer.fParamTimeUnit=Minutes", block.notes[0])
+        self.assertIn('fTimer.fParamTimeUnit="Minutes"', block.notes[0])
         self.assertIn("fTime=1800000", block.notes[0])
         self.assertEqual(block.unknowns, 2)
 
@@ -176,7 +176,7 @@ class Undecoded(unittest.TestCase):
         i1 = B("InputBlock", 1, prefix="I")
         counter = B("CounterBlock", 2, [In("R"), In("Cnt"), In("Dir"), In("Par", param=relay_parameter()), In("Off", link=("Off", i1))])
         _, block = block_of(counter)
-        self.assertIn("parameter Off is taken from I1: not carried", block.notes)
+        self.assertIn('parameter "Off" is taken from I1: not carried', block.notes)
 
     def test_the_raw_summary_is_bounded_on_an_object_with_many_fields(self):
         from lscstream.circuit_params import RAW_ENTRIES, raw_values

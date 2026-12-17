@@ -13,7 +13,7 @@ import collections
 import re
 from typing import Any, Dict, List, Optional, Tuple
 
-from .circuit_model import PLACEHOLDER, Block, safe_text
+from .circuit_model import PLACEHOLDER, Block, quote_text, safe_text
 from .circuit_tables import RETENTIVE_FUNCTIONS
 from .model import JArray, Obj
 
@@ -42,7 +42,11 @@ MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
 RAW_NODES = 60                # objects looked at for one raw summary
 RAW_DEPTH = 3
 RAW_ENTRIES = 10
+RAW_NAME_CHARS = 24           # of a field name, and RAW_PATH_CHARS of the whole path to it
+RAW_PATH_CHARS = 48
+RAW_STRING_CHARS = 24         # a string value longer than this is reported by its length only
 _SKIP_FIELDS = frozenset({"fOwner", "fWiringDiagram", "fHardware", "fBlock", "blockParameter", "fSimulationParameter", "drawing"})
+_SECRET_NAME = re.compile(r"pass|psw|pwd|secret|key", re.I)  # a field that may hold a credential is neither shown nor entered
 
 # logo_data.TIME_VALUE, split by unit: seconds read `.` and `:` as hundredths, minutes and hours read `:` only and the field after it is under 60.
 _SECONDS = re.compile(r"(\d{1,2})(?:\.(\d{1,2})|:(\d{2}))?s", re.I | re.A)
@@ -83,8 +87,18 @@ def format_gain(stored: Any) -> Optional[str]:
     return text + "0" if text.endswith(".") else text
 
 
+def _raw_entry(where: str, value: Any) -> str:
+    if isinstance(value, str):
+        return "%s=%s" % (where, quote_text(value, RAW_STRING_CHARS) if len(value) <= RAW_STRING_CHARS else "<text of %d characters>" % len(value))
+    return "%s=%s" % (where, safe_text(value, 24))
+
+
 def raw_values(root: Any) -> str:
-    """The scalar fields stored in an object, a few levels deep, for a comment. Bounded, breadth first, no recursion."""
+    """The scalar fields stored in an object, a few levels deep, for a comment. Bounded, breadth first, no recursion.
+
+    Only numbers, flags and short strings are shown (a string by its length when long), a field whose name looks like a credential is
+    neither shown nor entered, and a field name and the path to it are cut, so the stored names cannot lengthen or forge a line.
+    """
     found: List[str] = []
     queue = collections.deque([("", root, 0)])
     seen = {id(root)}
@@ -93,14 +107,14 @@ def raw_values(root: Any) -> str:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):
-            if name in _SKIP_FIELDS or "ataVersion" in name:
+            if name in _SKIP_FIELDS or "ataVersion" in name or _SECRET_NAME.search(name):
                 continue
-            where = path + name
+            where = safe_text(path + safe_text(name, RAW_NAME_CHARS), RAW_PATH_CHARS)
             if isinstance(value, Obj) and depth < RAW_DEPTH and id(value) not in seen:
                 seen.add(id(value))
                 queue.append((where + ".", value, depth + 1))
             elif isinstance(value, (bool, int, float, str)) and len(found) < RAW_ENTRIES:
-                found.append("%s=%s" % (where, safe_text(value, 24)))
+                found.append(_raw_entry(where, value))
     return ", ".join(found)
 
 
@@ -147,7 +161,7 @@ def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) ->
     _retention(block, first)
     for ident, token in sorted(links.items()):
         block.unknowns += 1
-        block.notes.append("parameter %s is taken from %s: not carried" % (safe_text(ident, 20), token))
+        block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
     if block.function in NOT_CARRIED:
         block.unknowns += 1
         block.notes.append("not carried (the spec has no key): %s; raw: %s" % (
@@ -168,7 +182,7 @@ def _time(block: Block, parameter: Obj) -> None:
     if text is None:
         block.params["T"] = PLACEHOLDER
         block.unknowns += 1
-        block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (safe_text(name), safe_text(millis, 24)))
+        block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (quote_text(name, 60), safe_text(millis, 24)))
     else:
         block.params["T"] = text
 
@@ -182,7 +196,7 @@ def _amplifier(block: Block, parameter: Obj) -> None:
         for key in ("gain", "offset"):
             block.params[key] = PLACEHOLDER
         block.unknowns += 2
-        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (safe_text(kind), raw_values(sensor)))
+        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (quote_text(kind, 60), raw_values(sensor)))
         return
     block.params["gain"], block.params["offset"] = gain, str(offset)
 

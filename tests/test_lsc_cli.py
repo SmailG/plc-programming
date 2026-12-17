@@ -162,9 +162,9 @@ class Zip(unittest.TestCase):
         code, out, _ = run(self.zip_of([("1/a.lsc", circuit()), ("n.xml", b"<x/>")]), name="p.mnp")
         self.assertEqual(code, 0)
         self.assertIn("kind: zip", out)
-        self.assertIn("member '1/a.lsc': %d bytes, plain" % len(circuit()), out)
-        self.assertIn("member 'n.xml': 4 bytes, not a circuit file", out)
-        self.assertIn("--- member '1/a.lsc'\n  kind: plain", out)
+        self.assertIn('member "1/a.lsc": %d bytes, plain' % len(circuit()), out)
+        self.assertIn('member "n.xml": 4 bytes, not a circuit file', out)
+        self.assertIn('--- member "1/a.lsc"\n  kind: plain', out)
         self.assertIn("  hardware class: demo.hw.Board", out)
 
     def test_an_encrypted_member_exits_1_and_a_damaged_one_2(self):

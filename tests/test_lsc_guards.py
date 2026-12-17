@@ -132,7 +132,7 @@ class Text(unittest.TestCase):
         self.assertEqual(circuit.blocks[1].notes, [])
         self.assertEqual(circuit.terminal_comments, {"I1": "a b"})
         circuit = read([i1, block], comments={"B1": "x\ny"})
-        self.assertEqual(circuit.blocks[1].notes, ["comment: x y"])
+        self.assertEqual(circuit.blocks[1].notes, ['file text, comment: "x y"'])
 
     def test_the_spec_text_has_no_line_a_file_string_could_add(self):
         i1 = inp()

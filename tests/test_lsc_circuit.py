@@ -90,10 +90,10 @@ class Structure(unittest.TestCase):
         i1 = inp()
         gate = B("AndBlock", 1, [In("1", i1)], title="Door")
         out = text([i1, gate], comments={"B1": "(AND)", "I1": "Push button"})
-        self.assertIn("B1 AND I1  # Door", out)
-        self.assertIn("# I1 comment: Push button", out)
-        self.assertNotIn("comment: (AND)", out)
-        self.assertIn("comment: seen", text([i1, gate], comments={"B1": "seen"}))
+        self.assertIn('B1 AND I1  # file text, title: "Door"', out)
+        self.assertIn('# I1 file text, comment: "Push button"', out)
+        self.assertNotIn("(AND)", out)
+        self.assertIn('file text, comment: "seen"', text([i1, gate], comments={"B1": "seen"}))
 
     def test_terminal_names_become_io_lines_without_the_flags_the_software_names_itself(self):
         out = text([inp()], names={"I1": "Start", "Q1": "", "M8": "Initialization Flag", "M27": "x", "M3": "Pump  run", "I2": "a#b"})

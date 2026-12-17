@@ -10,10 +10,11 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Sequence
 
-from .circuit_model import Block, Circuit, safe_text
+from .circuit_model import Block, Circuit, quote_clean, safe_text
 from .circuit_params import PARAM_KEYS
 from .circuit_tables import GENERATION_ASSUMPTIONS, terminals
 
+MAX_SHOWN = 100  # of one piece of file text in a comment, as stored (a title 60, a comment 100)
 _TERMINAL_ORDER = re.compile(r"([A-Z]+)(\d+)", re.A)
 
 
@@ -47,12 +48,13 @@ def field_words(block: Block) -> List[str]:
 def block_line(block: Block, generation: str) -> str:
     head = " ".join(["B%d" % block.number, block.function] + input_tokens(block, generation))
     line = " ; ".join([head] + field_words(block))
-    return line + ("  # " + block.title if block.title else "")
+    return line + ("  # file text, title: " + quote_clean(block.title, MAX_SHOWN) if block.title else "")
 
 
 def header_lines(circuit: Circuit, source: str, saver: Optional[str], hardware: Optional[str], base: Optional[str],
                  modules: Sequence[str]) -> List[str]:
     lines = ["# Converted by scripts/lsc_to_logospec.py from %s" % safe_text(source, 100),
+             "# Text after `file text` is quoted from the file, and so is the name on an IO line: this tool did not write it",
              "# saver %s, device class %s" % (saver or "unknown", safe_text(hardware, 40)),
              "# Assumed mapping: " + "; ".join(GENERATION_ASSUMPTIONS)]
     if base is None:
@@ -69,7 +71,7 @@ def write_logospec(circuit: Circuit, source: str, saver: Optional[str] = None, h
     lines = header_lines(circuit, source, saver, hardware, base, modules)
     lines += ["# not carried: " + note for note in circuit.notes]
     lines += ["IO %s %s" % (token, circuit.ios[token]) for token in sorted(circuit.ios, key=_terminal_sort_key)]
-    lines += ["# %s comment: %s" % (token, circuit.terminal_comments[token]) for token in sorted(circuit.terminal_comments, key=_terminal_sort_key)]
+    lines += ["# %s file text, comment: %s" % (token, quote_clean(circuit.terminal_comments[token], MAX_SHOWN)) for token in sorted(circuit.terminal_comments, key=_terminal_sort_key)]
     for number in sorted(circuit.blocks):
         block = circuit.blocks[number]
         lines.append(block_line(block, circuit.generation))

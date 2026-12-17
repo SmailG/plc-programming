@@ -22,7 +22,7 @@ The spec starts with a `LOGO <generation>` line. The base module and the expansi
 
 ## What is read
 
-Plain files are a Java object serialization stream ([lsc_stream.py](../../../scripts/lsc_stream.py) shows the container; it prints no string stored in a file). Blocks are written with the file's own block numbers, in numeric order; each input is written in the function's terminal order from [functions.md](functions.md), `X` for an open terminal, a leading `!` for a negated one. The terminal table is pinned to `functions.md` by `tests/test_lsc_circuit_tables.py`. A connector name the table does not know for that function is an error naming it.
+Plain files are a Java object serialization stream ([lsc_stream.py](../../../scripts/lsc_stream.py) shows the container; the only file text it prints is class names, version fields and zip member names, escaped and cut). Blocks are written with the file's own block numbers, in numeric order; each input is written in the function's terminal order from [functions.md](functions.md), `X` for an open terminal, a leading `!` for a negated one. The terminal table is pinned to `functions.md` by `tests/test_lsc_circuit_tables.py`. A connector name the table does not know for that function is an error naming it.
 
 | Generation written | From the stored device class | Status |
 |---|---|---|
@@ -56,7 +56,8 @@ A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-define
 ### Other choices
 
 - A terminal name stored in the file becomes an `IO` line; the names of the software default flags (`M8`, `M25` to `M31`) are skipped. No oracle shows the name table (the printed circuits seen leave the label column empty), so the `IO` lines are inferred and the comment under a terminal in the diagram is written as `# I1 comment: ...`, never as a name.
-- A block title becomes `#  title` on the block line; text from a file is cleaned of control characters and `#`, so it cannot start another spec line.
+- File text in the spec is marked and quoted. A block title becomes `# file text, title: "..."` on the block line, a comment under a block or terminal `# file text, comment: "..."`, and a stored string in a raw summary is quoted (`fMode="RS"`); `"` and `\` inside are escaped, control characters are blanks, and at most 100 characters are kept. The name on an `IO` line cannot be quoted (the spec reads the rest of the line): it is cleaned of control characters and `#` and cut at 80. A header line says so. At most 2000 comment lines are written; the rest are one `# not carried: N more comment lines not shown` note, which counts as an unknown.
+- A raw summary shows numbers, flags and strings up to 24 characters (longer ones by their length), at most 10 fields. A field whose name contains `pass`, `psw`, `pwd`, `secret` or `key` is never shown, nor entered.
 - An inverted source on an output (`Q1` reads `!B3`) is not expressible (`Q1 = !B3` is LG005): it is a `# not carried:` comment and the output has no line.
 - An input negated but not connected is written `!X`.
 - Only the first output connector of a block is read: an input that reads from any other output, or an input with more than one connection, is refused.

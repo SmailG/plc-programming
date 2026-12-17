@@ -6,14 +6,13 @@ and written as spec text (logospec_text.py). Inputs are held by connector name, 
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from .errors import LscError
 
 PLACEHOLDER = "?"
-_UNPRINTABLE = re.compile(r"[^\x20-\x7e]")
+CLEAN_WINDOW = 8  # clean_text looks at this many times `limit` characters of its input, so a huge string costs the same as a short one
 
 
 class LscUnsupported(LscError):
@@ -21,17 +20,53 @@ class LscUnsupported(LscError):
     a ladder program, a block class with no mapping, a connector the table does not know."""
 
 
+def _escaped(ch: str, quoted: bool) -> str:
+    if quoted and ch in '"\\':
+        return "\\" + ch
+    if " " <= ch <= "~":
+        return ch
+    return ch.encode("unicode_escape").decode("ascii")
+
+
+def _render(value: object, limit: int, quoted: bool) -> str:
+    """The first `limit` characters of the text, escaped; a cut or a text whose escapes do not fit ends in `...`. The slice comes
+    first, so the work does not grow with the string."""
+    text = str(value)
+    pieces = [_escaped(ch, quoted) for ch in text[:limit]]
+    if len(text) <= limit and sum(map(len, pieces)) <= limit:
+        return "".join(pieces)
+    shown, used = [], 0
+    for piece in pieces:
+        if used + len(piece) > limit - 3:
+            break
+        shown.append(piece)
+        used += len(piece)
+    return "".join(shown) + "..."
+
+
 def safe_text(value: object, limit: int = 80) -> str:
-    """Text that came from a file, safe for a terminal and for line-based reading: escaped, at most `limit` characters."""
-    text = _UNPRINTABLE.sub(lambda m: m.group().encode("unicode_escape").decode("ascii"), str(value))
-    return text if len(text) <= limit else text[:limit - 3] + "..."
+    """The one helper for text that came from a file and goes to a terminal, a message or a spec comment: every character outside
+    printable ASCII is escaped (`\\n`, `\\x1b`, `\\u2028`), at most `limit` characters long."""
+    return _render(value, limit, False)
+
+
+def quote_text(value: object, limit: int = 80) -> str:
+    """`safe_text` in double quotes, with `"` and `\\` escaped, so file text inside a comment cannot be mistaken for the words around it."""
+    return '"' + _render(value, limit, True) + '"'
 
 
 def clean_text(value: object, limit: int = 80) -> str:
-    """Text from a file for a comment or a name in the spec: printable characters only (any other becomes a blank, so a title
+    """Text from a file for a name in the spec or a quoted comment: printable characters only (any other becomes a blank, so a title
     cannot end its line and start another), blanks collapsed, at most `limit` characters."""
-    text = " ".join("".join(ch if ch.isprintable() else " " for ch in str(value)).split())
-    return text if len(text) <= limit else text[:limit - 3] + "..."
+    text = str(value)
+    window = text[:limit * CLEAN_WINDOW]
+    cleaned = " ".join("".join(ch if ch.isprintable() else " " for ch in window).split())
+    return cleaned if len(cleaned) <= limit and len(window) == len(text) else cleaned[:limit - 3] + "..."
+
+
+def quote_clean(value: object, limit: int = 80) -> str:
+    """`clean_text` in double quotes with `"` and `\\` escaped: printable text from a file (accents and all) marked as the file's."""
+    return '"' + clean_text(value, limit).replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
 @dataclass
