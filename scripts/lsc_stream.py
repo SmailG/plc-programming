@@ -37,7 +37,7 @@ from lscstream.container import (  # noqa: E402
     ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
 )
 from lscstream.errors import LscError  # noqa: E402
-from lscstream.reader import CellBudget  # noqa: E402
+from lscstream.byte_reader import CellBudget  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
 MAX_TEXT = 120        # characters of one string from a file

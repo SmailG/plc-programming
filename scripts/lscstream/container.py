@@ -20,7 +20,8 @@ import zlib
 from typing import Optional, Tuple
 
 from .errors import LscError
-from .reader import MAGIC, MAX_FILE_BYTES, CellBudget, read_objects
+from .byte_reader import CellBudget
+from .reader import MAGIC, MAX_FILE_BYTES, read_objects
 from .model import Stream
 
 PLAIN = "plain"

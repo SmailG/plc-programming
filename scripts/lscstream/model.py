@@ -190,7 +190,7 @@ class Stream:
     header: the four ints of the first block (saver major, saver minor, a zoom-like value, number of
         figure objects). items: every top-level content after that block. handles: every object the
         stream numbered, in stream order (strings, descriptors, instances, arrays). end_offset: how far
-        the parser got; it equals `size` for a stream that parsed. cells: the stored values the parser built (reader.MAX_CELLS bounds it).
+        the parser got; it equals `size` for a stream that parsed. cells: the stored values the parser built (byte_reader.MAX_CELLS bounds it).
     """
 
     __slots__ = ("header", "items", "handles", "end_offset", "size", "cells")
