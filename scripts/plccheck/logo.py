@@ -15,7 +15,8 @@ for M8, the device's start-up flag), LG003 a connection to a block or terminal t
 that cannot sit on this base, or modules over the generation's connector maximum), a flag that is read and never written (only a warning
 for M and AM on 0BA7 and 0BA8, where a network partner may write them), LG004 a function the generation lacks (a warning for the LOGO! 8.FS4
 functions), LG005 syntax, LG006 blocks that feed each other (recursion), LG007 block parameters (a key twice, a missing or unreadable
-time; an unknown key is a warning), LG008 a block whose output nothing reads (warning). Soft Comfort's Determine LOGO! stays the authority.
+time; an unknown key is a warning), LG008 a block whose output nothing reads (warning), LG009 more inputs on a block line than the
+function has terminals. Soft Comfort's Determine LOGO! stays the authority.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from __future__ import annotations
 import re
 
 from .findings import Finding, error, warning
-from .logo_blocks import parameter_rules
+from .logo_blocks import input_count_rule, parameter_rules
 from .logo_data import (ALWAYS_RETENTIVE, BASES, CONSTANTS, FS4_FUNCTIONS, FUNCTIONS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM, MODULE_KINDS,
                         MODULES, NEEDS_WRITER, NETWORKED, OUTPUT_MAY_STAY_OPEN, PARTNER_WRITABLE, SHIFT_REGISTERS,
                         SYSTEM_FLAGS, WRITABLE)
@@ -99,6 +100,7 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
 def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     _io_rules(spec, avail)
     parameter_rules(spec, avail)
+    input_count_rule(spec)
     written: dict[str, int] = {}
     reads: list[tuple[int, str]] = []
     for no, _, _, inputs, _ in spec.blocks:

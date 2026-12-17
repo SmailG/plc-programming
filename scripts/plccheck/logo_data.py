@@ -156,6 +156,32 @@ def _parse_functions() -> dict[str, dict[str, tuple[int | None, int]]]:
 FUNCTIONS = _parse_functions()
 
 
+# Input terminals per function: how many connections a block line can carry before its first `;`. The maximum, because the manuals give an
+# unused input a default (below): the number before the first `;` of the "Inputs; parameters" cell of functions.md, which test_logo_table.py
+# compares. An int is the same on every generation; a dict gives the generations where it differs (the shift register's reset input R is in the
+# LOGO! 8 manual, [S] section 4.4.27, p. 226, and the help's 8.FS4 shift register, section 5.3.6.9; the 0BA6/0BA7 manual, section 4.4.27,
+# p. 245, and the help's "0BA7 to 0BA8" one, section 5.3.6.10, have In, Trg, Dir). A UDF is left out: its terminals depend on its contents.
+# Unused inputs: "Unused logical inputs of special functions default to logical "0"" ([M] section 4.3.1, p. 150; [S] p. 144), "At an unused
+# block input (x): x = 1" for AND and NAND and 0 for OR, NOR and XOR ([M] section 4.2, pp. 143-149), so there is no minimum.
+MAX_INPUTS: dict[str, int | dict[str, int]] = {
+    **{name: 4 for name in ("AND", "AND_EDGE", "NAND", "NAND_EDGE", "OR", "NOR")}, "XOR": 2, "NOT": 1,
+    **{name: 0 for name in ("WEEKLY_TIMER", "YEARLY_TIMER", "ASTRO_CLOCK", "FLOAT_TO_INT")},
+    **{name: 1 for name in ("ON_DELAY", "ONOFF_DELAY", "WIPING_RELAY", "RANDOM_GENERATOR", "STAIRWAY_SWITCH", "THRESHOLD_TRIGGER",
+                            "AI_THRESHOLD", "AI_DIFFERENCE", "AI_AMPLIFIER", "MESSAGE", "SOFTKEY", "MATH", "AI_FILTER", "INT_TO_FLOAT")},
+    **{name: 2 for name in ("OFF_DELAY", "RET_ON_DELAY", "EDGE_WIPING_RELAY", "ASYNC_PULSE", "MULTI_SWITCH", "AI_COMPARATOR",
+                            "AI_WATCHDOG", "LATCHING_RELAY", "PWM", "MATH_ERROR")},
+    **{name: 3 for name in ("STOPWATCH", "UPDOWN_COUNTER", "HOURS_COUNTER", "PULSE_RELAY", "AI_MUX", "AI_RAMP", "PI_CONTROLLER", "MAX_MIN",
+                            "AVERAGE")},
+    "SHIFT_REGISTER": {"0BA6": 3, "0BA7": 3, "0BA8": 4},
+}
+
+
+def max_inputs(function: str, gen: str) -> int | None:
+    """The most inputs a block of this function takes on this generation; None for a function the table does not know (UDF)."""
+    limit = MAX_INPUTS.get(function)
+    return limit.get(gen) if isinstance(limit, dict) else limit
+
+
 # Block parameters (the `;` fields of a block line). `ret` is the one every function may carry. The names are the ones functions.md
 # lists per function in its "Inputs; parameters" column; test_logo_table.py checks each of them is in that cell. A function whose cell
 # says "see section", "and others" or names no key is left out of PARAM_KEYS and takes GLOBAL_PARAMS, the union of the documented

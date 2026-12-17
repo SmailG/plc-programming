@@ -15,22 +15,22 @@ The validator counts them for a block with `ret=on`, and always for the function
 
 | Column | Meaning |
 |---|---|
-| Inputs; parameters | Terminals in the order a block line lists them (`X` for one left open); parameters after `;` are never connections. `Par`, `No` and `P` are not connected ([M] §4.3.1, p. 151). |
+| Inputs; parameters | **Before the first `;`: the terminals in the order a block line lists them** (`X` for one left open; `none` = the function has no input terminal; gates number theirs, as the logic tables do); after it, the parameters, which are never connections. A block line may give fewer inputs than the function has terminals, never more (LG009, see "Input counts" below). `Par`, `No` (cam) and `P` (priority) are not connected ([M] §4.3.1, p. 151; [S] §4.3.1, p. 144). Terminals are from the "Wiring" tables of [M] §4.4 and [S] §4.4 (the page is in the Source column), the gates' from their logic tables ([M] §4.2, pp. 143-149 and [S] §4.2, pp. 138-143: four input columns for AND, NAND, OR and NOR, "1 2 Q" for XOR, "1 Q" for NOT; [H] §5.2.1, p. 336 for the AND). The edge variants have no logic table: their four are from the note that four inputs are available for logic operations, which points at the list of all basic functions ([M] p. 77, referring to p. 142; [S] p. 68, referring to p. 136). |
 | Retentive | `option`: a retentive setting exists ([H] §5.6.1 marks these "r"); `always`: weekly timer, yearly timer, hours counter, PI controller ([M] §4.3.4, p. 153; [S] §4.3.4, p. 146); `no`. Default is not retentive ([M] §4.3.4). |
 | Bytes | program bytes, then " / REM bytes" if any. |
 
 | Name in spec | Soft Comfort name | Inputs; parameters | Retentive | 0BA6 bytes | 0BA7 bytes | 0BA8 bytes | Source |
 |---|---|---|---|---|---|---|---|
-| `AND` | AND | 4 inputs; an open input counts as 1 | no | 12 | 12 | 12 | M 4.2.1, p. 143 |
-| `AND_EDGE` | AND with edge evaluation | 4 inputs; 1 only if all inputs are 1 and one was 0 in the previous cycle | no | 12 | 12 | 12 | M 4.2.2, p. 144 |
-| `NAND` | NAND | 4 inputs; open = 1 | no | 12 | 12 | 12 | M 4.2.3, p. 145 |
-| `NAND_EDGE` | NAND with edge evaluation | 4 inputs; 1 only if one input is 0 and all were 1 in the previous cycle | no | 12 | 12 | 12 | M 4.2.4, p. 146 |
-| `OR` | OR | 4 inputs; open = 0 | no | 12 | 12 | 12 | M 4.2.5, p. 147 |
-| `NOR` | NOR | 4 inputs; open = 0 | no | 12 | 12 | 12 | M 4.2.6, p. 148 |
-| `XOR` | XOR | 2 inputs | no | 8 | 8 | 8 | M 4.2.7, p. 149 |
-| `NOT` | NOT | 1 input | no | 4 | 8 | 8 | M 4.2.8, p. 149 |
+| `AND` | AND | 1, 2, 3, 4; an open input counts as 1 | no | 12 | 12 | 12 | M 4.2.1, p. 143 |
+| `AND_EDGE` | AND with edge evaluation | 1, 2, 3, 4; 1 only if all inputs are 1 and one was 0 in the previous cycle | no | 12 | 12 | 12 | M 4.2.2, p. 144 |
+| `NAND` | NAND | 1, 2, 3, 4; open = 1 | no | 12 | 12 | 12 | M 4.2.3, p. 145 |
+| `NAND_EDGE` | NAND with edge evaluation | 1, 2, 3, 4; 1 only if one input is 0 and all were 1 in the previous cycle | no | 12 | 12 | 12 | M 4.2.4, p. 146 |
+| `OR` | OR | 1, 2, 3, 4; open = 0 | no | 12 | 12 | 12 | M 4.2.5, p. 147 |
+| `NOR` | NOR | 1, 2, 3, 4; open = 0 | no | 12 | 12 | 12 | M 4.2.6, p. 148 |
+| `XOR` | XOR | 1, 2; no parameters | no | 8 | 8 | 8 | M 4.2.7, p. 149 |
+| `NOT` | NOT | 1; no parameters | no | 4 | 8 | 8 | M 4.2.8, p. 149 |
 | `ON_DELAY` | On-delay | Trg; T | option | 8 / 3 | 12 / 3 | 12 / 3 | M 4.4.1, p. 160 |
-| `OFF_DELAY` | Off-delay | Trg, R; see section. Q rises with Trg, falls T after Trg falls | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.2, p. 164 |
+| `OFF_DELAY` | Off-delay | Trg, R; T. Q rises with Trg, falls T after Trg falls | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.2, p. 164 |
 | `ONOFF_DELAY` | On-/Off-delay | Trg; TH, TL | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.3, p. 166 |
 | `RET_ON_DELAY` | Retentive on-delay | Trg, R; T | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.4, p. 168 |
 | `WIPING_RELAY` | Wiping relay (pulse output) | Trg; T | option | 8 / 3 | 12 / 3 | 12 / 3 | M 4.4.5, p. 170 |
@@ -39,39 +39,40 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `RANDOM_GENERATOR` | Random generator | En; TH, TL | no | 12 | 16 | 16 | M 4.4.8, p. 177 |
 | `STAIRWAY_SWITCH` | Stairway lighting switch | Trg; T and pre-warning | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.9, p. 179 |
 | `MULTI_SWITCH` | Multiple function switch | Trg, R; T and pre-warning | option | 16 / 3 | 20 / 3 | 20 / 3 | M 4.4.10, p. 182 |
-| `WEEKLY_TIMER` | Weekly timer | none (cams) | always | 20 | 22 | 24 | M 4.4.11, p. 185 |
-| `YEARLY_TIMER` | Yearly timer | none (cam) | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
+| `WEEKLY_TIMER` | Weekly timer | none; cams | always | 20 | 22 | 24 | M 4.4.11, p. 185 |
+| `YEARLY_TIMER` | Yearly timer | none; cam | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
 | `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 20 | 40 | M 4.4.13, p. 195 |
-| `STOPWATCH` | Stopwatch | En, Lap, R; see section | option | none | 28 / 17 | 28 / 19 | M 4.4.14, p. 198 |
+| `STOPWATCH` | Stopwatch | En, Lap, R; timebase TB (10 ms, s, m or h) | option | none | 28 / 17 | 28 / 19 | M 4.4.14, p. 198 |
 | `UPDOWN_COUNTER` | Up/down counter | R, Cnt, Dir; On, Off thresholds, start value | option | 28 / 5 | 32 / 5 | 32 / 5 | M 4.4.15, p. 201 |
-| `HOURS_COUNTER` | Hours counter | R, Ral and others; see section | always | 28 / 9 | 36 / 9 | 36 / 13 | M 4.4.16, p. 205 |
+| `HOURS_COUNTER` | Hours counter | R, En, Ral; MI (maintenance interval), OT (operating time offset), Q to 0 setting | always | 28 / 9 | 36 / 9 | 36 / 13 | M 4.4.16, p. 205 |
 | `THRESHOLD_TRIGGER` | Threshold trigger | Fre; On, Off, G_T | no | 16 | 16 | 20 | M 4.4.17, p. 210 |
 | `AI_THRESHOLD` | Analog threshold trigger | Ax; gain, offset, On, Off | no | 16 | 20 | 20 | M 4.4.18, p. 213 |
 | `AI_DIFFERENCE` | Analog differential trigger | Ax; gain, offset, On, difference | no | 16 | 20 | 20 | M 4.4.19, p. 216 |
 | `AI_COMPARATOR` | Analog comparator | Ax, Ay; gain, offset, On, Off | no | 24 | 24 | 24 | M 4.4.20, p. 218 |
 | `AI_WATCHDOG` | Analog watchdog | En, Ax; gain, offset, band | option | 20 / 3 | 24 / 3 | 24 / 3 | M 4.4.21, p. 223 |
 | `AI_AMPLIFIER` | Analog amplifier | Ax; gain, offset (analog output) | no | 12 | 12 | 12 | M 4.4.22, p. 226 |
-| `LATCHING_RELAY` | Latching relay | S, R (reset wins) | option | 8 / 1 | 12 / 1 | 12 / 1 | M 4.4.23, p. 228 |
-| `PULSE_RELAY` | Pulse relay | see section | option | 12 / 1 | 12 / 1 | 12 / 1 | M 4.4.24, p. 229 |
-| `MESSAGE` | Message texts | see section | no | 8 | 12 | 12 | M 4.4.25, p. 231 |
+| `LATCHING_RELAY` | Latching relay | S, R; no parameters (reset wins) | option | 8 / 1 | 12 / 1 | 12 / 1 | M 4.4.23, p. 228 |
+| `PULSE_RELAY` | Pulse relay | Trg, S, R; priority RS or SR | option | 12 / 1 | 12 / 1 | 12 / 1 | M 4.4.24, p. 229 |
+| `MESSAGE` | Message texts | En; text, priority P, acknowledgement and display settings (P is an open input you configure, not a connection) | no | 8 | 12 | 12 | M 4.4.25, p. 231 |
 | `SOFTKEY` | Softkey | En; switch settings | option | 8 / 2 | 12 / 2 | 12 / 2 | M 4.4.26, p. 243 |
-| `SHIFT_REGISTER` | Shift register | In, Dir and others; see section | option | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.27, p. 245 |
-| `AI_MUX` | Analog multiplexer | see section | no | 20 | 20 | 20 | M 4.4.28, p. 248 |
-| `AI_RAMP` | Analog ramp | En, Sel, St; levels, rate | no | 36 | 40 | 40 | M 4.4.29, p. 251 |
-| `PI_CONTROLLER` | PI controller | A/M, PV and others; see section | always | 40 / 2 | 44 / 2 | 44 / 2 | M 4.4.30, p. 256 |
+| `SHIFT_REGISTER` | Shift register | In, Trg, Dir, R (0BA8 only); shift register byte index and bit | option | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.27, p. 245 |
+| `AI_MUX` | Analog multiplexer | En, S1, S2; V1 to V4, decimals p | no | 20 | 20 | 20 | M 4.4.28, p. 248 |
+| `AI_RAMP` | Analog ramp | En, Sel, St; Level 1, Level 2, MaxL, StSp, Rate | no | 36 | 40 | 40 | M 4.4.29, p. 251 |
+| `PI_CONTROLLER` | PI controller | A/M, R, PV; SP, KC, TI, Dir, Mq, Min, Max, A, B, p | always | 40 / 2 | 44 / 2 | 44 / 2 | M 4.4.30, p. 256 |
 | `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, period | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
 | `MATH` | Mathematic instruction | En; operands, operators | no | 20 | 24 | 24 | M 4.4.32, p. 265 |
 | `MATH_ERROR` | Mathematic instruction error detection | En, R; MathBN, error | no | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.33, p. 268 |
 | `AI_FILTER` | Analog filter | Ax; sample count | no | none | 16 | 20 | M 4.4.34, p. 271 |
-| `MAX_MIN` | Max/Min | En, Ax and others; see section | option | none | 20 / 6 | 20 / 7 | M 4.4.35, p. 273 |
-| `AVERAGE` | Average value | En, R, Ax; see section | option | none | 32 / 16 | 32 / 20 | M 4.4.36, p. 276 |
-| `FLOAT_TO_INT` | Float/Integer converter | see section | no | none | none | 20 | S 4.4.37; **8.FS4 and later only**, H §5.3.6.12, p. 417 |
-| `INT_TO_FLOAT` | Integer/Float converter | see section | no | none | none | 24 | S 4.4.38; **8.FS4 and later only**, H §5.3.6.13, p. 420 |
+| `MAX_MIN` | Max/Min | En, S1, Ax; Mode, ERst | option | none | 20 / 6 | 20 / 7 | M 4.4.35, p. 273 |
+| `AVERAGE` | Average value | En, R, Ax; St (sampling time), Sn (samples) | option | none | 32 / 16 | 32 / 20 | M 4.4.36, p. 276 |
+| `FLOAT_TO_INT` | Float/Integer converter | none; Typ, VM, Res | no | none | none | 20 | S 4.4.37; **8.FS4 and later only**, H §5.3.6.12, p. 417 |
+| `INT_TO_FLOAT` | Integer/Float converter | Ax; Typ, VM, Res | no | none | none | 24 | S 4.4.38; **8.FS4 and later only**, H §5.3.6.13, p. 420 |
 | `UDF` | User-defined function | depends on the UDF | no | none | ? | ? | M ch. 5; S ch. 7 |
 
 Notes on the table, each from the source named:
 
-- Unused inputs: basic AND, NAND read an open input as 1; OR, NOR, XOR as 0 ([M] §4.2, pp. 143-149). An open special-function input is low ([M] §4.3.1, pp. 150-151).
+- Unused inputs: basic AND, NAND read an open input as 1; OR, NOR, XOR as 0 ([M] §4.2, pp. 143-149). An open special-function input is low ([M] §4.3.1, pp. 150-151). Because of these defaults a block line may give fewer inputs than the function has terminals ([M] §4.3.1, p. 150 and [S] §4.3.1, p. 144: "Unused logical inputs of special functions default to logical "0""); it may not give more (LG009).
+- **Input counts that differ by source or generation.** Message texts: [M] §4.4.25 (p. 233) and [H] §5.3.6.3 (p. 386) and §5.3.6.4 (p. 393) list `En` and `P` in the connection table, while [S] §4.4.25 (p. 217) lists only `En` and puts the priority among the parameters; both manuals call `P` "an open input" where you define priorities and acknowledgement ([M] §4.3.1, p. 151; [S] §4.3.1, p. 144). The spec follows the manuals' own statement: `P` is configured, not connected, so a message text has one input. Shift register: `In`, `Trg`, `Dir` in [M] §4.4.27 (p. 245) and [H] §5.3.6.9 ("0BA7 to 0BA8", p. 412); `R` (reset) is added in [S] §4.4.27 (p. 226) and [H] §5.3.6.8 ("LOGO! 8.FS4 and later versions only", p. 410), so a 0BA8 block takes four inputs; the order number may not show the FS number, and the checker cannot tell a pre-8.FS4 device. Hours counter: `R`, `En`, `Ral` in both manuals ([M] §4.4.16, p. 205; [S] p. 191).
 - Individual inputs of basic functions ([M] §4.2, p. 142) and of special functions ([M] §4.4, p. 156) can be inverted; in a spec write `!` before the connection.
 - Latching relay: reset input R wins over S ([M] §4.4.23, p. 228). Pulse relay: parameter chooses R-priority or S-priority ([M] §4.4.24, p. 229).
 - Off-delay: Q rises at once with Trg and falls T after Trg falls; R resets it ([M] §4.4.2, p. 164). Time ranges and accuracy per timebase are in [M] §4.4.1, p. 161 (seconds: 10 ms resolution, 99.99 max).

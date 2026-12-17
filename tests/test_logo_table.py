@@ -1,6 +1,6 @@
 """The tables in the reference files are what Claude reads and logo_data.py is what the checker uses: they must be the same tables.
 
-functions.md against FUNCTIONS and ALWAYS_RETENTIVE; generations-and-hardware.md (generation table, base modules, expansion modules)
+functions.md against FUNCTIONS, ALWAYS_RETENTIVE and MAX_INPUTS; generations-and-hardware.md (generation table, base modules, expansion modules)
 against MAX_BLOCKS, MAX_BYTES, MAX_REM, LIMITS, SHIFT_BITS, SHIFT_REGISTERS, BASES and MODULES.
 """
 
@@ -14,8 +14,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
-from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, FUNCTIONS, GLOBAL_PARAMS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_REM, MODULES,  # noqa: E402
-                                PARAM_KEYS, REQUIRED_TIMES, SHIFT_BITS, SHIFT_REGISTERS)
+from plccheck.logo_data import (ALWAYS_RETENTIVE, BASES, FUNCTIONS, GLOBAL_PARAMS, LIMITS, MAX_BLOCKS, MAX_BYTES, MAX_INPUTS,  # noqa: E402
+                                MAX_REM, MODULES, PARAM_KEYS, REQUIRED_TIMES, SHIFT_BITS, SHIFT_REGISTERS, max_inputs)
 
 REFERENCES = HERE.parent / "skills" / "siemens-logo" / "references"
 FUNCTIONS_MD = REFERENCES / "functions.md"
@@ -81,12 +81,12 @@ class ParameterTable(unittest.TestCase):
                 with self.subTest(function=name, key=key):
                     self.assertIn(key.lower(), self.words(rows[name][2]))
 
-    def test_functions_with_no_parameters_have_none_in_the_table(self):
+    def test_functions_with_no_parameters_name_none_in_the_table(self):
         rows = FunctionTable.rows()
         for name, keys in PARAM_KEYS.items():
             if not keys:
                 with self.subTest(function=name):
-                    self.assertTrue(rows[name][2].startswith(("1 input", "2 inputs", "4 inputs", "S, R")), rows[name][2])
+                    self.assertEqual(self.words(rows[name][2]) & {key.lower() for key in GLOBAL_PARAMS}, set(), rows[name][2])
 
     def test_the_required_times_are_the_ones_the_cell_gives(self):
         rows = FunctionTable.rows()
@@ -99,6 +99,39 @@ class ParameterTable(unittest.TestCase):
 
     def test_the_global_names_cover_every_listed_key(self):
         self.assertLessEqual({key.lower() for keys in self.DOCUMENTED.values() for key in keys}, {key.lower() for key in GLOBAL_PARAMS})
+
+
+class InputTerminals(unittest.TestCase):
+    """The terminals before the first `;` of the "Inputs; parameters" cell are the checker's MAX_INPUTS, per generation."""
+
+    ONLY = re.compile(r"^(.*?)\s*\((0BA\d) only\)$")
+
+    @classmethod
+    def terminals(cls, cell: str) -> list[tuple[str, tuple[str, ...]]]:
+        """(terminal, generations it exists on) in order; "none" is no terminal."""
+        head = cell.split(";")[0].strip()
+        found = []
+        for item in ([] if head == "none" else head.split(",")):
+            m = cls.ONLY.match(item.strip())
+            found.append((m.group(1), (m.group(2),)) if m else (item.strip(), GENERATIONS))
+        return found
+
+    def test_every_function_but_the_udf_has_a_count_and_nothing_else_has(self):
+        self.assertEqual(sorted(MAX_INPUTS), sorted(set(FUNCTIONS) - {"UDF"}))
+        self.assertTrue(FunctionTable.rows()["UDF"][2].startswith("depends"))  # a UDF's terminals depend on its contents: not counted
+
+    def test_the_count_of_each_generation_is_the_number_of_terminals_listed(self):
+        for name, cells in FunctionTable.rows().items():
+            if name == "UDF":
+                continue
+            for gen in GENERATIONS:
+                if gen not in FUNCTIONS[name]:
+                    continue
+                with self.subTest(function=name, gen=gen):
+                    self.assertEqual(max_inputs(name, gen), len([t for t, gens in self.terminals(cells[2]) if gen in gens]), cells[2])
+
+    def test_the_shift_register_is_the_one_function_that_differs_between_generations(self):
+        self.assertEqual(sorted(name for name, limit in MAX_INPUTS.items() if isinstance(limit, dict)), ["SHIFT_REGISTER"])
 
 
 def section_tables(heading: str) -> list[list[list[str]]]:

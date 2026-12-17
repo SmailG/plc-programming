@@ -1,4 +1,4 @@
-"""Block-line rules of the LOGO! circuit spec checker: the `;` fields of each block (LG007).
+"""Block-line rules of the LOGO! circuit spec checker: the `;` fields of each block (LG007) and its input count (LG009).
 
 Kept apart from logo.py so that each module stays under the repo's length limit.
 """
@@ -8,8 +8,9 @@ from __future__ import annotations
 import re
 
 from .findings import error, warning
-from .logo_data import FUNCTIONS, GLOBAL_ALLOWED, GLOBAL_PARAMS, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_VALUE
-from .logo_parse import Spec
+from .logo_data import (FUNCTIONS, GLOBAL_ALLOWED, GLOBAL_PARAMS, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_VALUE,
+                        max_inputs)
+from .logo_parse import REF, Spec
 from .logo_refs import check_ref
 
 
@@ -46,3 +47,20 @@ def parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         for key in REQUIRED_TIMES.get(func, ()):
             if key.lower() not in given:
                 spec.out.append(error("LG007", f"B{number}: {func} needs {key} (for example {key}=5.00s); it is not given", no))
+
+
+def input_count_rule(spec: Spec) -> None:
+    """LG009: a connection after the last input terminal of the function. Fewer inputs than terminals are fine (an unused input has a default).
+
+    The inputs are positional, so a surplus one has no terminal to land on. A bare `X` there is an open input and changes nothing; a token that
+    is no connection at all (`T=5s` where a `;` is missing) is LG005 of its own.
+    """
+    for no, number, func, inputs, _ in spec.blocks:
+        limit = max_inputs(func, spec.gen)
+        if limit is None or spec.gen not in FUNCTIONS[func]:  # no generation, or a function it lacks (LG004 of its own): nothing to count on
+            continue
+        extra = [token[:30] for token in inputs[limit:] if token.upper() != "X" and REF.match(token)]
+        if extra:
+            have = "no input terminal" if limit == 0 else f"{limit} input terminal{'s' * (limit != 1)}"
+            spec.out.append(error("LG009", f"B{number}: {func} has {have} on LOGO! {spec.gen} (the order is in references/functions.md), "
+                                           f"so {', '.join(extra[:3])} {'has' if len(extra) == 1 else 'have'} no terminal to land on", no))

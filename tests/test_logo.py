@@ -213,7 +213,7 @@ class Lg004Functions(unittest.TestCase):
                 self.assertEqual(errors, [])
 
     def test_0ba6_has_pwm_and_math_which_older_series_lack(self):
-        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nB1 PWM AI1 X\nB2 MATH AI1 AI2\n"), [])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nB1 PWM X AI1\nB2 MATH X\n"), [])
 
     def test_unknown_function_name(self):
         self.assertEqual(codes(HEADER + "B1 FLIPFLOP I1 I2\n"), ["LG004@4"])
