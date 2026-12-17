@@ -5,6 +5,8 @@ encrypts the diagrams it saves ([generations-and-hardware.md](generations-and-ha
 hand in Soft Comfort in the FBD editor, simulates there, and then downloads. It is not importable.
 Never present it, or any other file, as an `.lsc`.
 
+Sources, cited in square brackets with section and printed page: **[M]** LOGO! manual 04/2011, A5E03556174-01 (0BA6 and 0BA7); **[S]** LOGO! 8 System Manual 06/2023, A5E33039675-AL (0BA8); **[H]** LOGO!Soft Comfort V8.4 Online Help 06/2023; **[H26]** LOGO!Soft Comfort V9.0 Online Help 04/2026.
+
 `scripts/plc_validate.py` recognises the `.logospec` suffix only. A name such as `lift.logo.txt` has the
 suffix `.txt` and is not checked. Templates: [../assets/circuit-spec-template.logospec](../assets/circuit-spec-template.logospec)
 and the worked example [../assets/two-speed-motor.logospec](../assets/two-speed-motor.logospec).
@@ -22,8 +24,12 @@ One statement per line. `#` starts a comment that runs to the end of the line. B
 | `B7 ON_DELAY B3 ; T=5.00s ; ret=off` | A function block. Number, function, inputs in the function's own order (the on-delay has one, `Trg`), then `;`-separated fields; a `;` may follow the function name directly (`B1 AND;ret=on`). |
 | `Q1 = B7` | Drives an output, analog output, flag or open connector (`Q1`, `AQ1`, `M1`, `AM1`, `NQ1`, `NAQ1`, `X1`) from one source: a block, an input (`Q1 = I1`) or a constant (`Q1 = Hi`). Not inverted: `Q1 = !B7` is LG005. The manual describes inverting function inputs ([M] §4.2, p. 142; §4.4, p. 156); this spec does not allow `Q1 = !B7`, so put a `NOT` block between. |
 
-Function names are in [functions.md](functions.md) (`AND`, `ON_DELAY`, `LATCHING_RELAY`, ...). Block
-numbers are the numbers Soft Comfort shows above each block; they need not be consecutive.
+Function names are in [functions.md](functions.md) (`AND`, `ON_DELAY`, `LATCHING_RELAY`, ...).
+
+**Block numbers.** Soft Comfort assigns the number when a block is inserted: "LOGO!Soft Comfort assigns every block you insert in the circuit program a block number. [...] LOGO!Soft Comfort displays the block number directly above the inserted block" ([H26] §5.6.3.2, p. 529);
+the device does the same, "LOGO! automatically assigns each new block in a circuit program a block number" ([S] §3.2, p. 67). The `B` numbers in a spec are the designer's labels. Whether they equal the numbers on screen after entry depends on the order the blocks are entered in, which the manuals do not describe.
+So: **for a new design** number the blocks 1 to n without gaps, list them in numeric order and enter them in that order in Soft Comfort, then compare each block's number on screen (Edit -> Go to block lists every block with its number, [H26] §2.8.2.14, p. 85: "view a list of all blocks used in a circuit program, including information about the block number")
+with the spec and correct the spec to what Soft Comfort shows. **For a transcription of an existing program** keep the program's own numbers, gaps allowed. The validator does not look at gaps or at the order of the lines.
 
 ## Connections
 
@@ -53,9 +59,9 @@ Digits are at most four ASCII digits; a longer or non-ASCII number is LG005. `X1
 |---|---|---|
 | `T` | on-delay, off-delay, retentive on-delay, wiping relay, stairway switch, multiple function switch | "T" ([M] §4.4.1, p. 160; [S] §4.4.1, p. 153) |
 | `TH`, `TL` | on-/off-delay, edge-triggered wiping relay, asynchronous pulse generator, random generator | "TH", "TL" ([M] §4.4.3, p. 166; [S] §4.4.3, p. 159) |
-| `On`, `Off` | up/down counter, threshold trigger, analog threshold trigger, analog comparator (`Off` not on the differential trigger) | "On: on threshold", "Off: off threshold" ([S] §4.4.15, p. 188; the differential trigger has "On: On/Off threshold", [S] p. 201) |
-| `StartVal` | up/down counter | "StartVal: initial value from which to begin counting" ([M] §4.4.15, p. 201; [S] p. 188) |
-| `G_T` | threshold trigger | "G_T: time interval or gate time" ([M] §4.4.17, p. 210; [S] p. 195) |
+| `On`, `Off` | up/down counter, threshold trigger, analog threshold trigger, analog comparator (`Off` not on the differential trigger) | "On: on threshold", "Off: off threshold" ([S] §4.4.15, p. 188; §4.4.17, p. 195; §4.4.18, p. 198; §4.4.20, p. 203; the differential trigger has "On: On/Off threshold", [S] §4.4.19, p. 201) |
+| `StartVal` | up/down counter | "StartVal: Initial value from which to begin counting" ([M] §4.4.15, p. 201; [S] §4.4.15, p. 188) |
+| `G_T` | threshold trigger | "G_T: Time interval or gate time" ([M] §4.4.17, p. 210; [S] §4.4.17, p. 195) |
 | `gain`, `offset` | analog threshold, differential, comparator, watchdog, amplifier, PWM | "A: gain", "B: zero offset" ([S] §4.4.19, p. 201; §4.4.21, p. 207; §4.4.31, p. 238; the heading "Gain and offset parameters", [S] p. 201) |
 | `longitude`, `latitude` | astronomical clock (functions.md names no keys for it, so it takes any key of this table) | "Longitude", "Latitude" ([S] §4.4.13, p. 183) |
 
@@ -93,7 +99,7 @@ without `ret=on`. The REM sum can still read **low**: the manual's own sample co
 Rem cost is not always tied to the retentive setting in the way this rule assumes ([M] §3.9, p. 134; unverified). Check Determine LOGO!.
 
 **What the spec does not cover: a data log.** A data log is its own element `L`, not a function block: one per circuit program, with the input `En`, on 0BA7 and later, and Soft Comfort configures it ("You can configure one data log per circuit program", [H26] §5.4.1, p. 497;
-"You can configure the Data Log block only from LOGO!Soft Comfort", [S] §3.9.3, p. 116; the block type `L`, [H26] §5.6.3.1, p. 529 and [S] §4.1, p. 132). The spec has no grammar for it, so `B1 DATA_LOG ...` is an LG004 error that says so, and the memory totals leave it out (it is not in the memory tables, [M] §3.9, [S] §3.10): configure it in Soft Comfort and let Determine LOGO! count it.
+"You can configure the Data Log block only from LOGO!Soft Comfort", [S] §3.9.3, p. 116; the block type `L`, [H26] §5.6.3.1, p. 529; "L: A Data Log function block configured in the circuit program", [S] chapter 4 introduction, p. 132). The spec has no grammar for it, so `B1 DATA_LOG ...` is an LG004 error that says so, and the memory totals leave it out (it is not in the memory tables, [M] §3.9, [S] §3.10): configure it in Soft Comfort and let Determine LOGO! count it.
 
 What it cannot see: **which terminal an input lands on** (the count is checked, the order is not: the set and reset of a latching relay, or `S` and `R` in either order, read the same as the right order, because both are connections that exist), parameter ranges other than a time's (a `T` of `100s` is refused, an `On` threshold of 5000000 is not looked at), parameter names the references do not give (a warning at most), whether the logic is right, behaviour at power
 loss, wiring, or the cost of functions whose table row is missing. **LOGO!Soft Comfort's Tools, Determine LOGO!

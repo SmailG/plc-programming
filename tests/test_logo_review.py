@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -393,6 +394,19 @@ class DataLogIsOutsideTheSpec(unittest.TestCase):
 
     def test_a_known_function_nothing_reads_is_still_unread(self):  # control for the exemption above
         self.assertEqual([f.code for f in raw_check_logo("LOGO 0BA7\nBASE 230RCE\nB1 AND I1\n")], ["LG008"])
+
+
+class BlockNumbers(unittest.TestCase):
+    """The spec's B numbers are labels (circuit-spec-format.md, Block numbers): gaps and line order are not findings; the worked example lists them in order."""
+
+    def test_gaps_and_out_of_order_lines_are_not_findings(self):
+        self.assertEqual(codes(HEADER + "B30 AND I1 X\nB4 NOT B30\nQ1 = B4\n"), [])
+
+    def test_the_worked_example_lists_its_blocks_in_numeric_order_without_gaps(self):
+        example = (HERE.parent / "skills" / "siemens-logo" / "assets" / "two-speed-motor.logospec").read_text(encoding="utf-8")
+        numbers = [int(m.group(1)) for m in re.finditer(r"^B(\d+)\s", example, re.M)]
+        self.assertEqual(numbers, list(range(1, len(numbers) + 1)))
+        self.assertGreater(len(numbers), 10)  # the check saw the block lines
 
 
 class NewChecksAreLinear(LinearTime):
