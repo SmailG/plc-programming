@@ -167,7 +167,7 @@ class Convert(unittest.TestCase):
 
 
 class Compare(unittest.TestCase):
-    DESIGN = "LOGO 0BA8\nB1 NOT I1\nQ1 = B1\n"
+    DESIGN = "LOGO 0BA8\nBASE 12/24RCE\nB1 NOT I1\nQ1 = B1\n"
 
     def test_identical_exits_0_and_says_so(self):
         code, out, _ = run(complete_circuit(), designed=self.DESIGN)
@@ -177,18 +177,18 @@ class Compare(unittest.TestCase):
     def test_a_difference_exits_1_with_one_line_per_difference_and_a_count(self):
         code, out, _ = run(complete_circuit(), designed=self.DESIGN.replace("NOT I1", "NOT I2"))
         self.assertEqual(code, 1)
-        self.assertIn("design.logospec:2: error LC003: B1 input 1: design I2, file I1", out)
+        self.assertIn("design.logospec:3: error LC003: B1 input 1: design I2, file I1", out)
         self.assertTrue(out.rstrip().endswith("1 difference(s), 0 item(s) not compared; compared by block number only"))
 
     def test_not_compared_items_are_listed_apart_and_make_the_exit_code_3_when_nothing_differs(self):
-        code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nB1 ASYNC_PULSE I1 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
+        code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nBASE 12/24RCE\nB1 ASYNC_PULSE I1 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
         self.assertEqual(code, 3)
         self.assertIn("not compared (", out)
         self.assertIn("2 item(s) not compared", out)
         self.assertIn("not a statement that the two are identical", out)
 
     def test_a_difference_is_exit_1_even_when_items_are_not_compared(self):
-        code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nB1 ASYNC_PULSE I2 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
+        code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nBASE 12/24RCE\nB1 ASYNC_PULSE I2 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
         self.assertEqual(code, 1)
         self.assertNotIn("not a statement", out)
 
@@ -205,10 +205,10 @@ class Compare(unittest.TestCase):
         self.assertEqual(run(complete_circuit(), designed=spec)[0], 0)
 
     def test_a_design_with_a_syntax_error_cannot_be_compared(self):
-        code, out, err = run(complete_circuit(), designed="LOGO 0BA8\nnot a line\n")
+        code, out, err = run(complete_circuit(), designed="LOGO 0BA8\nBASE 12/24RCE\nnot a line\n")
         self.assertEqual((code, out), (2, ""))
         self.assertIn("LG005", err)
-        self.assertIn("cannot compare", err)
+        self.assertIn("cannot be compared", err)
 
     def test_a_design_with_no_generation_cannot_be_compared(self):
         self.assertEqual(run(complete_circuit(), designed="B1 NOT I1\n")[0], 2)

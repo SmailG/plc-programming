@@ -150,7 +150,7 @@ class UnexpectedErrors(unittest.TestCase):
     def test_the_same_in_the_compare_mode_and_in_the_summary(self):
         with tempfile.TemporaryDirectory() as tmp:
             design = Path(tmp) / "d.logospec"
-            design.write_text("LOGO 0BA8\n", encoding="utf-8")
+            design.write_text("LOGO 0BA8\nBASE 12/24RCE\n", encoding="utf-8")
             with mock.patch.object(lsc_to_logospec, "read_file", side_effect=MemoryError("x")):
                 code, _, err = main_of(lsc_to_logospec, ["x.lsc", "--compare", str(design)])
         self.assertEqual(code, 2)

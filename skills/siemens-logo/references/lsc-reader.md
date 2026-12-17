@@ -16,7 +16,7 @@ python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 | convert | 2 | refused or unreadable: encrypted, a zip, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover. The message names the reason; nothing is printed on stdout |
 | compare | 0 | identical, and nothing was left uncompared |
 | compare | 1 | differences found, one line each, then a count |
-| compare | 2 | could not compare: the file is refused or the designed spec has syntax errors |
+| compare | 2 | could not compare: the file is refused, or the designed spec cannot be read or has an error the validator reports (an inverted output source, a key or an assignment written twice, a missing `LOGO` or `BASE` line); the errors are printed, its warnings do not stop the compare |
 | compare | 3 | no difference found, but items were not compared (see below): **this is not "identical"** |
 
 The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.

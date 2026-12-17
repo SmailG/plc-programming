@@ -17,6 +17,7 @@ import dataclasses
 from typing import List, Optional, Tuple
 
 from plccheck.findings import Finding, error, warning
+from plccheck.logo import check_logo
 from plccheck.logo_data import GLOBAL_PARAMS
 from plccheck.logo_parse import REF, Spec, key as terminal_key, parse
 
@@ -60,6 +61,12 @@ def _spec_block(spec: Spec, line: int, number: int, function: str, tokens: List[
         elif value is not None:
             block.params[KEY_SPELLING.get(name, name)] = value
     return block
+
+
+def design_errors(text: str) -> List[Finding]:
+    """The errors the validator finds in a designed spec. A design that fails them is not compared: `Q1 = !I1` would read as `Q1 = I1`
+    (the negation is dropped when the two sides are put on one footing) and a key or an assignment written twice would keep only the last."""
+    return [finding for finding in check_logo(text) if finding.severity == "error"]
 
 
 def circuit_from_spec(text: str) -> Tuple[Circuit, List[Finding]]:

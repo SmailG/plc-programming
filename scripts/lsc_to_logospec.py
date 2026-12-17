@@ -12,7 +12,7 @@ no BASE line and the validator reports that.
 
 Compare: one line per difference between the design and the file, by block number, then a count. Exit 0 identical and nothing left
 uncompared, 1 differences, 3 no difference found but items not compared (everything the converter could not carry out of the file,
-listed under its block: this is NOT "identical"), 2 could not compare (the file is refused, or the design has syntax errors).
+listed under its block: this is NOT "identical"), 2 could not compare (the file is refused, or the design cannot be read or has an error the validator reports, which are printed).
 
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """
@@ -29,7 +29,7 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lscstream.circuit import extract_circuit  # noqa: E402
-from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
+from lscstream.circuit_compare import circuit_from_spec, compare, design_errors  # noqa: E402
 from lscstream.circuit_model import Circuit, LscUnsupported, safe_text  # noqa: E402
 from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file, read_regular  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
@@ -39,6 +39,7 @@ from lscstream.model import Stream  # noqa: E402
 EXIT_OK, EXIT_UNKNOWNS, EXIT_REFUSED = 0, 1, 2
 EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
 MAX_SPEC_BYTES = 4 * 1024 * 1024
+MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
 MAX_LINE = 400  # of one line printed from a finding or a message
 CIRCUIT_SUFFIXES = (".lsc", ".lld", ".mnp")  # an output with one of these names is refused: it would pass for a circuit file
 _MODULE_NAME = re.compile(r"[ -~]{1,60}")  # printable ASCII only, which is what the names of the spec are (`230RC`, `DM8 230R`, `LOGO! 24CE`)
@@ -74,11 +75,14 @@ def convert(args: argparse.Namespace) -> int:
 
 
 def run_compare(args: argparse.Namespace) -> int:
-    designed, syntax = circuit_from_spec(read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8"))
-    if syntax or not designed.generation:
-        for finding in syntax:
+    text = read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8")
+    errors = design_errors(text)  # the validator's errors, a missing LOGO or BASE line included; its warnings do not stop the compare
+    designed, _ = circuit_from_spec(text)
+    if errors or not designed.generation:
+        for finding in errors[:MAX_DESIGN_ERRORS]:
             print(safe_text(finding.format(args.compare), MAX_LINE), file=sys.stderr)
-        raise LscError("the designed spec has syntax errors: cannot compare")
+        raise LscError("the designed spec has %d error(s) the validator reports%s, so it cannot be compared"
+                       % (len(errors), "" if errors else " (no LOGO line)"))
     _, actual = load_circuit(args.file)
     differences, not_compared = compare(designed, actual)
     for finding in differences:
