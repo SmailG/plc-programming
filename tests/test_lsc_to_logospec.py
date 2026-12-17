@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import subprocess
 import sys
 import tempfile
@@ -211,6 +212,15 @@ class Compare(unittest.TestCase):
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
                 self.assertEqual(lsc_to_logospec.main([str(path), "--compare", str(spec)]), 2)
             self.assertIn("over", err.getvalue())
+
+    def test_a_design_that_is_a_named_pipe_cannot_be_compared_and_is_not_waited_for(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path, fifo = Path(tmp) / "c.lsc", Path(tmp) / "d.logospec"
+            path.write_bytes(complete_circuit())
+            os.mkfifo(str(fifo))
+            done = subprocess.run([sys.executable, "-I", str(SCRIPT), str(path), "--compare", str(fifo)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("not a regular file", done.stderr)
 
     def test_a_design_that_is_not_text_cannot_be_compared(self):
         with tempfile.TemporaryDirectory() as tmp:

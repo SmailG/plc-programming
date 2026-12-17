@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -90,6 +93,27 @@ class Caps(unittest.TestCase):
                 with self.assertRaises(LscError) as caught:
                     read_file(path)
                 self.assertIn("cannot be read", caught.exception.reason)
+
+    def test_a_named_pipe_is_refused_not_waited_for(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            fifo = str(Path(tmp) / "pipe.lsc")
+            os.mkfifo(fifo)
+            code = "import sys; sys.path.insert(0, %r); from lscstream.container import read_file; from lscstream.errors import LscError\n" \
+                   "try:\n    read_file(sys.argv[1])\nexcept LscError as exc:\n    print(exc.reason)\n" % str(HERE.parent / "scripts")
+            done = subprocess.run([sys.executable, "-I", "-c", code, fifo], capture_output=True, text=True, timeout=10)
+        self.assertIn("not a regular file", done.stdout)
+
+    def test_a_file_that_grows_past_the_cap_after_the_size_check_is_refused(self):
+        class SmallWhenChecked:
+            st_mode, st_size = stat.S_IFREG, 3  # what fstat said; the file holds 10 bytes by the time it is read
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "g.lsc"
+            path.write_bytes(b"x" * 10)
+            with mock.patch.object(os, "fstat", return_value=SmallWhenChecked()), mock.patch.object(container, "MAX_FILE_BYTES", 9):
+                with self.assertRaises(LscError) as caught:
+                    read_file(str(path))
+        self.assertIn("more than 9 bytes", caught.exception.reason)
 
 
 if __name__ == "__main__":

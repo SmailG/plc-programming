@@ -1,6 +1,6 @@
 """What kind of file this is, the members of a `.mnp` zip, and the entry point that parses a stream.
 
-    data = read_file(path)                  # bytes, size-capped
+    data = read_file(path)                  # bytes, size-capped, a regular file only
     info = classify(data)                   # Container: kind, header ints, zip members
     stream = parse_stream(data)             # Stream, for kind PLAIN only
     inner = info.read_member(member.name)   # bytes of a zip member, read in memory under caps
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import os
+import stat
 import struct
 import zipfile
 import zlib
@@ -32,7 +33,10 @@ ENCRYPTED_BLOCK = b"\x77\x71"    # TC_BLOCKDATA, 113 bytes: the four ints, a fif
 HEADER_INTS = struct.Struct(">4i")
 ZIP_MAGIC = b"PK\x03\x04"
 ZIP_END = b"PK\x05\x06"
+ZIP64_LOCATOR = b"PK\x06\x07"   # 20 bytes before the end record when a zip64 end record exists; zipfile then reads the sizes from that record
 ZIP_DIRECTORY_CAP = 256 * 1024   # a project holds a handful of entries; a longer directory is parsed eagerly into memory
+MAX_MEMBERS = 256                # the one sample project has 2; a member is opened and sniffed, so the count is bounded
+OPENED_METHODS = (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)  # no other decompressor (bzip2, LZMA, zstd) is ever built for a member
 MAX_MEMBER_BYTES = MAX_FILE_BYTES
 MAX_MEMBERS_TOTAL = 4 * MAX_MEMBER_BYTES   # inflated bytes one container hands out, over all its members
 SNIFF_BYTES = 64
@@ -79,19 +83,23 @@ class Container:
     def read_member(self, name: str, limit: int = MAX_MEMBER_BYTES) -> bytes:
         """One zip member, read in memory, never to disk.
 
-        The declared size is checked before anything is inflated. zipfile stops an entry at its
-        declared size (checked on 3.9 and 3.14) and the read is asked for at most `limit` bytes
-        besides. What this container has returned in total is capped too, so many members just under
-        the limit cannot add up.
+        Only stored and deflated members are opened. The declared size is checked before anything is
+        inflated, and counted against the total before the read starts and never given back, so a
+        member that fails its checksum, or one listed many times, spends it too. zipfile stops an entry
+        at its declared size (checked on 3.9 and 3.14) and the read is asked for at most `limit` bytes
+        besides.
         """
         if self._archive is None:
             raise LscError("not a zip project")
         try:
             info = self._archive.getinfo(name)
+            if info.compress_type not in OPENED_METHODS:
+                raise LscError("member %r uses compression method %d, which is not read (stored and deflate are)" % (name, info.compress_type))
             if info.file_size > limit:
                 raise LscError("member %r declares %d bytes, over the %d byte limit" % (name, info.file_size, limit))
             if self._inflated + info.file_size > MAX_MEMBERS_TOTAL:
                 raise LscError("members read so far and %r together pass %d bytes" % (name, MAX_MEMBERS_TOTAL))
+            self._inflated += info.file_size
             with self._archive.open(info) as stream:
                 content = stream.read(limit)
         except LscError:
@@ -100,20 +108,34 @@ class Container:
             raise LscError("no member named %r" % name)
         except _ZIP_READ_ERRORS as exc:
             raise LscError("member %r cannot be read (%s: %s)" % (name, type(exc).__name__, exc))
-        self._inflated += len(content)
         return content
 
 
-def read_file(path: str) -> bytes:
-    """The file's bytes, refusing one over MAX_FILE_BYTES before reading it."""
+def read_regular(path: str, cap: int) -> bytes:
+    """The bytes of a regular file of at most `cap` bytes. Opened without blocking and checked with fstat, so a named pipe is refused
+    instead of waited for, and read for at most cap + 1 bytes, so a file that grows after the size check is refused too."""
     try:
-        size = os.stat(path).st_size
-        if size > MAX_FILE_BYTES:
-            raise LscError("%s: %d bytes is over the %d byte limit" % (path, size, MAX_FILE_BYTES))
-        with open(path, "rb") as handle:
-            return handle.read(MAX_FILE_BYTES)
+        handle = os.fdopen(os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0)), "rb")
     except OSError as exc:
         raise LscError("%s: cannot be read (%s)" % (path, exc.strerror or exc))
+    try:
+        with handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise LscError("%s: cannot be read (not a regular file)" % path)
+            if info.st_size > cap:
+                raise LscError("%s: %d bytes is over the %d byte limit" % (path, info.st_size, cap))
+            data = handle.read(cap + 1)
+    except OSError as exc:
+        raise LscError("%s: cannot be read (%s)" % (path, exc.strerror or exc))
+    if len(data) > cap:
+        raise LscError("%s: more than %d bytes: over the limit" % (path, cap))
+    return data
+
+
+def read_file(path: str) -> bytes:
+    """The file's bytes, refusing one over MAX_FILE_BYTES before reading it, and anything that is not a regular file."""
+    return read_regular(path, MAX_FILE_BYTES)
 
 
 def classify(data: bytes) -> Container:
@@ -136,7 +158,10 @@ def _classify_stream(data: bytes) -> Container:
 def _classify_zip(data: bytes) -> Container:
     try:
         archive = _open_zip(data)
-        members = tuple(_member(archive, info) for info in archive.infolist())
+        infos = archive.infolist()
+        if len(infos) > MAX_MEMBERS:
+            raise LscError("zip project with %d members, over the %d the reader lists" % (len(infos), MAX_MEMBERS))
+        members = tuple(_member(archive, info) for info in infos)
     except LscError as exc:
         return Container(UNKNOWN, reason=exc.reason)
     except _ZIP_READ_ERRORS as exc:
@@ -153,16 +178,19 @@ def _open_zip(data: bytes) -> zipfile.ZipFile:
     end = data.rfind(ZIP_END)
     if end < 0 or end + 22 > len(data):
         raise LscError("zip has no end record")
+    if data[max(end - 20, 0):max(end - 16, 0)] == ZIP64_LOCATOR:
+        raise LscError("zip64 project: its sizes are read from a record this reader does not check, so it is not opened")
     directory_size = struct.unpack_from("<I", data, end + 12)[0]
     if directory_size > ZIP_DIRECTORY_CAP:
-        raise LscError("zip directory of %d bytes is over the %d byte limit (or zip64, which is not read)"
-                       % (directory_size, ZIP_DIRECTORY_CAP))
+        raise LscError("zip directory of %d bytes is over the %d byte limit" % (directory_size, ZIP_DIRECTORY_CAP))
     return zipfile.ZipFile(io.BytesIO(data))
 
 
 def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Member:
     kind = None
     if info.filename.lower().endswith(CIRCUIT_SUFFIXES):
+        if info.compress_type not in OPENED_METHODS:
+            return Member(info.filename, info.file_size, UNKNOWN)
         try:
             with archive.open(info) as stream:
                 kind = classify(stream.read(SNIFF_BYTES)).kind

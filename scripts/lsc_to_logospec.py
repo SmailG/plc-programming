@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
 from lscstream.circuit_model import Circuit, LscUnsupported, safe_text  # noqa: E402
-from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file  # noqa: E402
+from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file, read_regular  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 from lscstream.model import Stream  # noqa: E402
@@ -68,10 +68,7 @@ def convert(args: argparse.Namespace) -> int:
 
 
 def run_compare(args: argparse.Namespace) -> int:
-    spec_path = Path(args.compare)
-    if spec_path.stat().st_size > MAX_SPEC_BYTES:
-        raise LscError("the designed spec is over %d bytes" % MAX_SPEC_BYTES)
-    designed, syntax = circuit_from_spec(spec_path.read_text(encoding="utf-8"))
+    designed, syntax = circuit_from_spec(read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8"))
     if syntax or not designed.generation:
         for finding in syntax:
             print(finding.format(args.compare), file=sys.stderr)
