@@ -190,8 +190,9 @@ def max_inputs(function: str, gen: str) -> int | None:
 
 # Block parameters (the `;` fields of a block line). `ret` is the one every function may carry. The keys are the ones circuit-spec-format.md
 # defines in its "Parameter keys" table, each with the manual's own name; functions.md lists them per function in its "Inputs; parameters"
-# column and test_logo_table.py checks both. A function that names no key there is left out of PARAM_KEYS and takes GLOBAL_PARAMS, the union
-# (the list is open: a name the references do not give is a warning, not an error). Functions with no parameters take `ret` only.
+# column and test_logo_table.py checks both. A function with a list here warns on any other key and names its own keys; a function that names
+# no key there is left out of PARAM_KEYS and warns only on a near-miss of `ret` (RET_NEAR_MISSES), because the manuals' own names for its
+# parameters (`MI`, `OT`, `SP`, `Mode`, `St`, `Sn`) are not keys of this table. Functions with no parameters take `ret` only.
 TIME_KEYS = ("T", "TH", "TL")
 PARAM_KEYS = {
     **{name: () for name in ("AND", "AND_EDGE", "NAND", "NAND_EDGE", "OR", "NOR", "XOR", "NOT", "LATCHING_RELAY")},
@@ -202,9 +203,14 @@ PARAM_KEYS = {
     "AI_DIFFERENCE": ("gain", "offset", "On"), "AI_WATCHDOG": ("gain", "offset"),
     "AI_AMPLIFIER": ("gain", "offset"), "PWM": ("gain", "offset", "T"),
 }
+# The key names of that table: the union of PARAM_KEYS and the astronomical clock's (functions.md names no keys for it).
 GLOBAL_PARAMS = ("T", "TH", "TL", "On", "Off", "G_T", "gain", "offset", "StartVal", "longitude", "latitude")
 PARAM_ALLOWED = {name: frozenset({key.lower() for key in keys} | {"ret"}) for name, keys in PARAM_KEYS.items()}
-GLOBAL_ALLOWED = frozenset({key.lower() for key in GLOBAL_PARAMS} | {"ret"})
+# The spellings of `ret` that a person writes for the retentive setting (lower case): on a function with no key list they are the one thing that
+# warns, since the memory count would ignore them.
+RET_NEAR_MISSES = frozenset({"rem", "retain", "retentive", "retention", "r"})
+# A value written for a parameter whose value cannot be read yet (a transcription of an existing program): `T=?`. One warning each.
+PLACEHOLDER = "?"
 # The time a block cannot do without: the timers whose cell lists T (or TH and TL for the on-/off-delay) as its parameter.
 # STAIRWAY_SWITCH and MULTI_SWITCH list "T and pre-warning". The other TH/TL functions are read when given, not required.
 REQUIRED_TIMES = {**{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_DELAY", "WIPING_RELAY", "STAIRWAY_SWITCH", "MULTI_SWITCH")},

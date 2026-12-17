@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from .findings import Finding, error
-from .logo_data import GENERATIONS
+from .logo_data import GENERATIONS, PLACEHOLDER
 
 # Every pattern is anchored and bounded (four digits, ASCII only): no rescan of a whitespace run, and int() never sees a
 # 5000-digit or non-ASCII number. A comment pattern with a leading `\s*` retries from every blank of a long run.
@@ -118,7 +118,7 @@ def _block(spec: Spec, m: re.Match, no: int) -> None:
         if token.lower() == "ret":
             spec.out.append(error("LG005", "write the retentive setting as ret=on or ret=off", no))
         elif token.lower().startswith("ret="):
-            if token[4:].lower() not in ("on", "off"):
+            if token[4:].lower() not in ("on", "off", PLACEHOLDER):  # `ret=?` is an LG007 warning of its own, counted as off
                 spec.out.append(error("LG005", f"ret must be on or off, not {token[4:]!r}", no))
             retentive = token[4:].lower() == "on"
     if number in spec.numbers:

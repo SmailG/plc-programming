@@ -133,12 +133,10 @@ class InputTerminals(unittest.TestCase):
     def test_the_terminal_the_sources_disagree_on_is_named_in_the_function_table(self):
         # MAX_INPUTS keeps the count of the cell before its first `;` (En), so the disputed P is no silent second terminal: the cell says what the checker does with it.
         self.assertEqual(DISPUTED_INPUTS, {"MESSAGE": 1})
-        for name in DISPUTED_INPUTS:
-            with self.subTest(function=name):
-                cell = FunctionTable.rows()[name][2]
-                self.assertIn("LG009 warning", cell)
-                self.assertIn("a third an error", cell)
-                self.assertEqual(len(self.terminals(cell)), MAX_INPUTS[name])
+        cell = FunctionTable.rows()["MESSAGE"][2]
+        self.assertIn("LG009 warning", cell)
+        self.assertIn("a third an error", cell)
+        self.assertEqual(len(self.terminals(cell)), MAX_INPUTS["MESSAGE"])
 
     def test_the_shift_register_is_the_one_function_that_differs_between_generations(self):
         self.assertEqual(sorted(name for name, limit in MAX_INPUTS.items() if isinstance(limit, dict)), ["SHIFT_REGISTER"])

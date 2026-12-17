@@ -8,8 +8,8 @@ from __future__ import annotations
 import re
 
 from .findings import error, warning
-from .logo_data import (DISPUTED_INPUTS, FUNCTIONS, GLOBAL_ALLOWED, GLOBAL_PARAMS, PARAM_ALLOWED, PARAM_KEYS, REQUIRED_TIMES, TIME_KEYS, TIME_SOURCES,
-                        TIME_VALUE, max_inputs)
+from .logo_data import (DISPUTED_INPUTS, FUNCTIONS, PARAM_ALLOWED, PARAM_KEYS, PLACEHOLDER, REQUIRED_TIMES, RET_NEAR_MISSES, TIME_KEYS,
+                        TIME_SOURCES, TIME_VALUE, max_inputs)
 from .logo_parse import REF, Spec
 from .logo_refs import check_ref
 
@@ -33,11 +33,35 @@ def _time_source(spec: Spec, avail: dict[str, int] | None, functions: dict[int, 
                                        "(references/functions.md lists the blocks a time can follow)", no))
 
 
+def _key_problem(func: str, name: str) -> str | None:
+    """Why `name` is not a key of `func` as far as the checker knows (the text after "B1: "), or None."""
+    keys = PARAM_KEYS.get(func)
+    if keys is None:  # no key list: the manuals' own names are not keys of this table, so only a misspelt ret is a finding
+        return f"{name[:30]!r} looks like a misspelt ret; write ret=on or ret=off, or the memory count ignores it" if name in RET_NEAR_MISSES else None
+    if name in PARAM_ALLOWED[func]:
+        return None
+    if not keys:
+        return f"{func} takes no {name[:30]!r}, only ret=on or ret=off"
+    return (f"{name[:30]!r} is not a parameter of {func} (it takes: {', '.join(keys + ('ret',))}); "
+            "a typo such as rem for ret is ignored by the memory count")
+
+
+def _parameter(spec: Spec, avail: dict[str, int] | None, functions: dict[int, str], no: int, number: int, func: str, name: str, value: str | None) -> None:
+    problem = _key_problem(func, name)
+    if problem is not None:
+        spec.out.append(warning("LG007", f"B{number}: {problem}", no))
+    elif value == PLACEHOLDER:
+        spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is {PLACEHOLDER!r}: value not known yet; fill it in before the spec is entered in Soft Comfort", no))
+    elif name.upper() in TIME_KEYS:
+        _time_rule(spec, avail, functions, no, number, name, value)
+    elif value is None:
+        spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not key=value", no))
+
+
 def parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     """LG007: the `;` fields of each block: a key twice, a key the function does not take, a time that is missing or unreadable."""
     functions = {b[1]: b[2] for b in spec.blocks}
     for no, number, func, _, _ in (b for b in spec.blocks if b[2] in FUNCTIONS):  # an unknown function is LG004 of its own
-        allowed = PARAM_ALLOWED.get(func, GLOBAL_ALLOWED)
         given: set[str] = set()
         for name, value in spec.params[number]:
             if name == "ret" and value is None:  # a bare `ret` is LG005 of its own
@@ -46,14 +70,7 @@ def parameter_rules(spec: Spec, avail: dict[str, int] | None) -> None:
                 spec.out.append(error("LG007", f"B{number}: {name[:30]!r} is given twice; one value per parameter", no))
                 continue
             given.add(name)
-            if name not in allowed:
-                known = ", ".join(PARAM_KEYS.get(func, GLOBAL_PARAMS) + ("ret",))
-                spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not a parameter of {func} that this checker knows "
-                                                 f"(known: {known}); a typo such as rem for ret is ignored by the memory count", no))
-            elif name.upper() in TIME_KEYS:
-                _time_rule(spec, avail, functions, no, number, name, value)
-            elif value is None:
-                spec.out.append(warning("LG007", f"B{number}: {name[:30]!r} is not key=value", no))
+            _parameter(spec, avail, functions, no, number, func, name, value)
         for key in REQUIRED_TIMES.get(func, ()):
             if key.lower() not in given:
                 spec.out.append(error("LG007", f"B{number}: {func} needs {key} (for example {key}=5.00s); it is not given", no))

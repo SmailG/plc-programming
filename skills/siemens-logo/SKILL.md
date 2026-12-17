@@ -50,7 +50,8 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
 1. Ask for the program as a printout or PDF, or screenshots of the circuit, with the block numbers and each block's parameters visible. Also ask for the device order number and the expansion modules (step 1) and, for a fault, what it does and what it should do.
    A picture holds no logic ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so the spec is only as complete as the picture.
 2. Transcribe it into a `.logospec` and keep the program's own block numbers ([references/circuit-spec-format.md](references/circuit-spec-format.md): they are the numbers Soft Comfort shows above each block).
-   Mark anything unreadable (a parameter, a connection, a function) as unknown in a `#` comment naming the block. Do not guess, and do not write a bare `X`, which means an open input.
+   Write `?` for a parameter value you cannot read (`T=?`): the checker passes it with one warning per placeholder. Mark any other unreadable item (a connection, a function) as unknown in a `#` comment naming the block. Do not guess, and do not write a bare `X`, which means an open input.
+   A spec handed over for entry in Soft Comfort has no `?` left.
 3. Validate (below). A clean result covers only what was transcribed, and a finding that follows from an unknown item (an undefined block, say) is reported as unknown, not as a fault in the program.
 4. Report findings against the block numbers the technician sees, and list every unknown item.
 
@@ -106,7 +107,7 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>.logospec`.
 | LG004 | a function the generation does not have, or a name not in the table (a data log, `DATA_LOG`, is outside the spec and says so); a warning for the LOGO! 8.FS4 converters on 0BA8 |
 | LG005 | syntax: header, a generation not covered (`LOGO 9` included), unknown base or module, unreadable lines, `ret` values, block number defined twice, duplicate IO terminals or IO lines for no terminal (a duplicate IO name is a warning) |
 | LG006 | blocks that feed each other or themselves (recursion); route one connection through a flag or an output |
-| LG007 | block parameters: a key given twice, a missing `T` on a timer, a `T`, `TH` or `TL` that is not a time in the manuals' forms (out of range included) or a `T=B<n>` whose block gives no value on that generation (errors); a key the function does not take (warning) |
+| LG007 | block parameters: a key given twice, a missing `T` on a timer, a `T`, `TH` or `TL` that is not a time in the manuals' forms (out of range included) or a `T=B<n>` whose block gives no value on that generation (errors); a key the function does not take, or a `?` value left for something not known yet (warnings) |
 | LG008 | a block whose output nothing reads (warning); `X1 = B7` marks one as intentionally open; `MESSAGE` and `SHIFT_REGISTER` are exempt |
 | LG009 | more inputs on a block line than the function has input terminals on that generation (error; fewer is fine: an unused input has a default, and a bare `X` past the last terminal is not counted; a second input on `MESSAGE` is a warning because the sources disagree on its priority input `P`) |
 

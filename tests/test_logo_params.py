@@ -35,9 +35,9 @@ class Parameters(unittest.TestCase):
                 self.assertEqual(codes(f"LOGO 0BA8\nBASE 230RCE\nB1 {function} I1 X ; {fields}\nQ1 = B1\n"), [])
                 self.assertEqual(codes(f"LOGO 0BA8\nBASE 230RCE\nB1 {function} I1 X ; {fields} ; zzz=1\nQ1 = B1\n"), ["LG007@3"])
 
-    def test_a_function_whose_parameters_are_not_named_takes_the_documented_global_names(self):
-        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; On=3 ; gain=1\nQ1 = B1\n"), [])
-        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; foo=3\nQ1 = B1\n"), ["LG007@4"])
+    def test_a_function_whose_parameters_are_not_named_takes_any_key_but_a_misspelt_ret(self):  # more in test_logo_keys.py
+        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; On=3 ; gain=1 ; foo=3\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 PULSE_RELAY I1 I2 ; rem=on\nQ1 = B1\n"), ["LG007@4"])
 
     def test_an_unknown_function_gets_its_own_finding_and_no_parameter_noise(self):
         self.assertEqual(codes(HEADER + "B1 FLIPFLOP I1 ; foo=1 ; foo=2\nQ1 = B1\n"), ["LG004@4"])
