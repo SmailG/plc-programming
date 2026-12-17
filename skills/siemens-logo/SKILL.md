@@ -5,7 +5,7 @@ description: >-
   design, write, review and debug FBD circuit programs for LOGO! Basic and expansion modules
   (230RC, 12/24RC, DM8/DM16, AM2), function blocks and memory limits, retentivity, relay outputs,
   and LOGO!Soft Comfort. Delivers a plain-text circuit spec (.logospec) the user enters in
-  Soft Comfort, never a .lsc file, and validates it. Use whenever the target is a LOGO!, an
+  Soft Comfort, never a .lsc file, validates it, and reads a plain .lsc into a spec. Use whenever the target is a LOGO!, an
   order number 6ED1052 / 6ED1055, or Soft Comfort. For S7-1200/1500 and TIA Portal use `siemens`.
 ---
 
@@ -44,8 +44,18 @@ every fact names its generation. **The validator does not accept `LOGO 9`** (the
    Function names, terminals and byte costs: [references/functions.md](references/functions.md).
 4. **Validate** (below), fix every finding, and report the result as structural only.
 5. **Hand over:** the spec, the Soft Comfort steps (enter in FBD, simulate, check Tools, Determine LOGO! (F2) for memory, download), and the test plan including power loss and power return.
+   After the technician has entered the program, ask for the saved `.lsc` and compare it with the design: `python3 scripts/lsc_to_logospec.py FILE.lsc --compare design.logospec`. Exit 0 identical, 1 differences (one line each, a swapped S and R included), 2 could not compare. The compare is by block number: when Soft Comfort numbered the blocks differently the lines say so. A `?` on either side is listed as not compared; a file saved encrypted cannot be compared.
 
-**The user already has a program (review or debug).** This skill does not read `.lsc` or the other Soft Comfort files ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so:
+**The user already has a program (review or debug).**
+
+0. **If the user has the `.lsc` file, run the reader first** ([references/lsc-reader.md](references/lsc-reader.md)):
+   `python3 scripts/lsc_to_logospec.py FILE.lsc --base <base module> [--module "<module>"]... -o program.logospec`.
+   Exit 0 means converted completely, 1 converted with unknowns (a `?` value or a `# not carried` comment: list each to the user), 2 refused or unreadable (the message says why).
+   A file saved encrypted cannot be read (Soft Comfort V8.3 and later saves encrypted files; some plain files from V8.3 and later exist too): ask for a PDF print or screenshots and continue with step 1.
+   A ladder (`.lld`) program is refused: ask the user to save an FBD copy, or use step 1. The base module and expansion modules are not in the file: ask for them. Validate the result (below) and report every `?` as unknown.
+   A converted circuit is as good as the reader's decoding: only the values listed as decoded in `references/lsc-reader.md` are values; the rest are `?`. Block numbers are the file's own.
+
+If there is no readable file:
 
 1. Ask for the program as a printout or PDF, or screenshots of the circuit, with the block numbers and each block's parameters visible. Also ask for the device order number and the expansion modules (step 1) and, for a fault, what it does and what it should do.
    A picture holds no logic ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so the spec is only as complete as the picture.

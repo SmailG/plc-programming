@@ -1,0 +1,86 @@
+# Reading a LOGO!Soft Comfort file (`scripts/lsc_to_logospec.py`)
+
+The reader turns a **plain** `.lsc` function block diagram into a `.logospec` and compares a designed spec with the circuit in a file. It is built from observation of public sample files, not from Siemens documentation: the file layout is not documented in the sources used for this plugin ([generations-and-hardware.md](generations-and-hardware.md), File types). A value is decoded only where a printout, screenshot or README that sits beside a public sample confirmed it; every other value is written as `?` with the stored raw values in a `#` comment.
+
+## Use
+
+```
+python3 scripts/lsc_to_logospec.py FILE.lsc [-o OUT.logospec] [--base 230RC] [--module "DM8 230R"]...
+python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
+```
+
+| Mode | Exit | Meaning |
+|---|---|---|
+| convert | 0 | converted completely: no `?` and nothing left out |
+| convert | 1 | converted with unknowns: at least one `?` or one item listed as not carried (the summary on stderr gives the count) |
+| convert | 2 | refused or unreadable: encrypted, a zip, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover. The message names the reason; nothing is printed on stdout |
+| compare | 0 | identical (items with a `?` on either side are listed as not compared and do not count) |
+| compare | 1 | differences found, one line each, then a count |
+| compare | 2 | could not compare: the file is refused or the designed spec has syntax errors |
+
+The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.
+
+## What is read
+
+Plain files are a Java object serialization stream ([lsc_stream.py](../../../scripts/lsc_stream.py) shows the container; it prints no string stored in a file). Blocks are written with the file's own block numbers, in numeric order; each input is written in the function's terminal order from [functions.md](functions.md), `X` for an open terminal, a leading `!` for a negated one. The terminal table is pinned to `functions.md` by `tests/test_lsc_circuit_tables.py`. A connector name the table does not know for that function is an error naming it.
+
+| Generation written | From the stored device class | Status |
+|---|---|---|
+| 0BA6 | `Logo6` | assumption: the class number is the device generation; **no oracle exists for 0BA6**, so it is not verified |
+| 0BA7 | `Logo7`, `Logo7ES1` | `Logo7` has oracles; `Logo7ES1` is assumed to be a variant of the same generation |
+| 0BA8 | `Logo8`, `Logo8Update1` | `Logo8` has oracles; `Logo8Update1` is assumed to be a later firmware of the same generation |
+| refused | `Logo4`, `Logo5`, `Asi0`, `Unknown` | the spec has no generation for them |
+
+### Decoded
+
+| Block (spec function) | Decoded | Confirmed by |
+|---|---|---|
+| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH | `T` in seconds (`5.00s`) and minutes (`02:00m`); a `T` taken from another block is `T=B<n>` | printed circuits and screenshots; a README for `T=B<n>` |
+| AI_AMPLIFIER | `gain`, `offset` for the 0 to 10 V sensor and no sensor (gain is stored times 100) | printed circuits; a README for gain 0.3 and offset 10 |
+| ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE | `ret=off` (a stored false) | printed circuits ("Rem = off") |
+
+Function, block number and wiring of every mapped class are read from the file; the classes whose function and wiring were checked against a printout or screenshot are PULSE_RELAY, ON_DELAY, OFF_DELAY, LATCHING_RELAY, AND, NOT, NAND_EDGE, XOR, AI_AMPLIFIER, ASYNC_PULSE, WEEKLY_TIMER, AI_THRESHOLD, STAIRWAY_SWITCH, MESSAGE, AI_COMPARATOR, UPDOWN_COUNTER and AI_MUX. The other mapped classes are not oracle-confirmed.
+
+### `?` (not decoded)
+
+Every other key of a function that takes keys is `?`: the times of the other timers (RET_ON_DELAY, WIPING_RELAY, MULTI_SWITCH, ONOFF_DELAY, EDGE_WIPING_RELAY, ASYNC_PULSE `TH`/`TL`, RANDOM_GENERATOR, PWM), `On`/`Off`/`StartVal` of UPDOWN_COUNTER, `On`/`Off`/`G_T` of THRESHOLD_TRIGGER, `gain`/`offset`/`On`/`Off` of the analog threshold and comparator, difference and watchdog blocks, gain and offset of an amplifier on a PT100 sensor (the stored values are not the displayed ones), and a time in another unit than seconds or minutes. A stored `Rem = on` is `ret=?`: no oracle shows a retentive block. Each `?` has a comment `#   B<n> <key>=? not decoded for <FUNCTION>; raw: <stored values>` and counts as one unknown.
+
+### Not carried (a comment, counted as unknown)
+
+The spec has no key for these, so the converter lists them in a `#   B<n> not carried ...` comment: the pulse relay priority (RS or SR), the pre-warning times of the stairway switch and multi-function switch, the message text, priority and acknowledgement, the cams of the weekly and yearly timers, the astronomical clock settings, the stopwatch timebase, the hours counter settings, the analog difference and watchdog values, the shift register register and bit, the analog multiplexer values V1 to V4, the PI controller, the analog math operands, the math error, analog filter, max/min and soft key settings. A parameter that the file takes from another block (other than `T`) is written `#   B<n> parameter <X> is taken from B<m>: not carried`; the source block then has a reader in the file that the spec text does not show, so the validator can report LG008 on it.
+
+### Refused (an error naming the class and block number)
+
+A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-defined function blocks and their connection points, the data log, network inputs and outputs, S outputs and S analog outputs. Cursor keys (`K` blocks): circumstantial evidence pairs `K1`..`K4` with the names `C1`..`C4` of the spec, but no printed circuit confirms it, so they are refused. A block class with no mapping is an error, never skipped.
+
+### Other choices
+
+- A terminal name stored in the file becomes an `IO` line; the names of the software default flags (`M8`, `M25` to `M31`) are skipped. No oracle shows the name table (the printed circuits seen leave the label column empty), so the `IO` lines are inferred and the comment under a terminal in the diagram is written as `# I1 comment: ...`, never as a name.
+- A block title becomes `#  title` on the block line; text from a file is cleaned of control characters and `#`, so it cannot start another spec line.
+- An inverted source on an output (`Q1` reads `!B3`) is not expressible (`Q1 = !B3` is LG005): it is a `# not carried:` comment and the output has no line.
+- An input negated but not connected is written `!X`.
+- Only the first output connector of a block is read: an input that reads from any other output, or an input with more than one connection, is refused.
+
+## Compare
+
+`--compare` is by block number only: Soft Comfort may number blocks differently from a design, and no graph matching is done. Block numbers present on one side only are reported (LC001) with one summary line (LC010) that says so.
+
+| Code | Meaning |
+|---|---|
+| LC001 | block on one side only |
+| LC002 | function differs (inputs and parameters of that block are then not compared) |
+| LC003 | an input reads another source, one side leaves it open, or the design connects inputs past the function's terminals |
+| LC004 | same source, negation differs |
+| LC005 | a parameter differs or is on one side only (times compare as durations, gain and offset as numbers) |
+| LC006 | retentive setting differs (a missing `ret` is `off` on both sides) |
+| LC007 | an output or flag is driven by another source or on one side only |
+| LC008 | an `IO` name differs or is on one side only |
+| LC010 | block numbers with no counterpart (the by-number reminder) |
+| LC011 | generation differs |
+| LC090 | warning: a `?` on either side, listed as not compared |
+
+Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
+
+## Local corpus (observation)
+
+On 137 public sample files (127 plain, 10 saved encrypted) the converter refused 60 (36 ladder, 14 containing a refused class, 10 on a device class without a generation), converted 15 completely and 52 with unknowns. The validator reports on the 67 converted files only the missing BASE line (67 errors), 854 `?` warnings, 31 LG008 warnings, 3 LG003 warnings and 3 duplicate-name warnings. These numbers describe that corpus, not the files in general.

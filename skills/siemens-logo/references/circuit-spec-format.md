@@ -2,7 +2,7 @@
 
 LOGO!Soft Comfort stores programs in `.lsc` (FBD), `.lld` (LAD), `.lma` (UDF), `.lgo` and project files; none of these is documented for third-party writing in the sources used for this plugin, and Soft Comfort V8.3 and later
 encrypts the diagrams it saves ([generations-and-hardware.md](generations-and-hardware.md), File types). This skill therefore writes a plain-text **circuit spec** instead: the block list a person enters by
-hand in Soft Comfort in the FBD editor, simulates there, and then downloads. It is not importable.
+hand in Soft Comfort in the FBD editor, simulates there, and then downloads. It is not importable. A plain `.lsc` can be read into a spec with `scripts/lsc_to_logospec.py` ([lsc-reader.md](lsc-reader.md)); that spec has no `BASE` line unless `--base` is given (the files do not store it) and uses `?` for every value that is not decoded.
 Never present it, or any other file, as an `.lsc`.
 
 Sources, cited in square brackets with section and printed page: **[M]** LOGO! manual 04/2011, A5E03556174-01 (0BA6 and 0BA7); **[S]** LOGO! 8 System Manual 06/2023, A5E33039675-AL (0BA8); **[H]** LOGO!Soft Comfort V8.4 Online Help 06/2023; **[H26]** LOGO!Soft Comfort V9.0 Online Help 04/2026.
