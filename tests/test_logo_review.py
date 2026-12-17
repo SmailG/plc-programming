@@ -372,6 +372,29 @@ class UnreadBlocks(unittest.TestCase):
 
 
 
+class DataLogIsOutsideTheSpec(unittest.TestCase):
+    """A data log is its own element L (one per circuit program, input En, 0BA7 and later: help 04/2026 sections 5.4.1, p. 497, and 5.6.3.1, p. 529;
+    LOGO! 8 manual 06/2023 section 3.9.3, p. 116 and section 5.1, p. 132), configured in Soft Comfort. The spec has no grammar for it."""
+
+    def test_a_data_log_block_is_refused_with_the_reason_and_gets_no_wire_it_advice(self):
+        for name in ("DATA_LOG", "datalog", "Data-Log"):
+            with self.subTest(name=name):
+                found = raw_check_logo(f"LOGO 0BA7\nBASE 230RCE\nB1 AND I1\nB2 {name} B1\nQ1 = B1\n")
+                self.assertEqual([(f.code, f.severity) for f in found], [("LG004", "error")])  # no LG008 on top: its output cannot be wired
+                self.assertIn("a data log is not a block of this spec", found[0].message)
+        message = raw_check_logo("LOGO 0BA7\nBASE 230RCE\nB1 DATA_LOG X\n")[0].message
+        self.assertIn("a data log is not a block of this spec", message)
+        self.assertIn("element L", message)
+        self.assertIn("configure it there", message)
+
+    def test_an_unknown_function_keeps_its_own_message_and_gets_no_wire_it_advice_either(self):
+        found = raw_check_logo("LOGO 0BA7\nBASE 230RCE\nB1 FLIPFLOP X\n")
+        self.assertEqual([(f.code, "unknown function FLIPFLOP" in f.message) for f in found], [("LG004", True)])
+
+    def test_a_known_function_nothing_reads_is_still_unread(self):  # control for the exemption above
+        self.assertEqual([f.code for f in raw_check_logo("LOGO 0BA7\nBASE 230RCE\nB1 AND I1\n")], ["LG008"])
+
+
 class NewChecksAreLinear(LinearTime):
     """The parameter, module-total and unread-block checks are set lookups: no rescan per word, module or block."""
 

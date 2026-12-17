@@ -148,12 +148,15 @@ def _unwritten_rule(spec: Spec, reads: list[tuple[int, str]], written: set[str])
 
 
 def _unread_rule(spec: Spec, reads: list[tuple[int, str]]) -> None:
-    """LG008: a block whose output nothing reads (no block input, no `=` source, no `key=B<n>` value). IO lines are no read."""
+    """LG008: a block whose output nothing reads (no block input, no `=` source, no `key=B<n>` value). IO lines are no read.
+
+    A block with an unknown function is left to LG004: advice to wire the output of a function that does not exist is noise.
+    """
     read = {int(m.group(2)) for _, token in reads if (m := PLAIN_KEY.fullmatch(_key(token) or "")) and m.group(1) == "B"}
     for params in spec.params.values():
         read.update(int(value[1:]) for _, value in params if value and re.fullmatch(r"B\d{1,4}", value, re.I | re.A))
     for no, number, func, _, _ in spec.blocks:
-        if number not in read and func not in OUTPUT_MAY_STAY_OPEN:
+        if number not in read and func not in OUTPUT_MAY_STAY_OPEN and func in FUNCTIONS:  # an unknown function is LG004 of its own
             spec.out.append(warning("LG008", f"B{number} {func}: nothing reads its output: wire it to a block input or an output line, "
                                              f"or park it on an open connector (X1 = B{number}) if it is meant to stay open", no))
 
@@ -178,7 +181,10 @@ def _resource_rules(spec: Spec) -> tuple[int, int, int, int]:
     for count, (no, number, func, _, retentive) in enumerate(spec.blocks, start=1):
         costs = FUNCTIONS.get(func)
         if costs is None:
-            spec.out.append(error("LG004", f"B{number}: unknown function {func}; see references/functions.md for the names", no))
+            is_data_log = func.replace("_", "").replace("-", "") == "DATALOG"
+            spec.out.append(error("LG004", f"B{number}: a data log is not a block of this spec: it is the element L, one per circuit program with "
+                                           "input En (0BA7 and later), which Soft Comfort configures; leave it out and configure it there"
+                                  if is_data_log else f"B{number}: unknown function {func}; see references/functions.md for the names", no))
         elif gen is not None and gen not in costs:
             spec.out.append(error("LG004", f"B{number}: {func} does not exist on LOGO! {gen}", no))
         elif gen is not None:
