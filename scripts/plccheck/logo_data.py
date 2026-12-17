@@ -14,11 +14,10 @@ GENERATIONS = ("0BA6", "0BA7", "0BA8")
 # the help's section 5.6.2.2 (p. 451) says 8000. The manual of the device wins over the one line of a software help that
 # contradicts its own section 1.5, so 8400 is used; a spec between 8000 and 8400 bytes is therefore not reported
 # (Determine LOGO! decides).
-# Where the help's combined 0BA7/0BA8 memory table (section 5.6.2.1, "0BA7 and 0BA8", pp. 447-448) is larger than the
-# 0BA7 cost in the 2011 manual, or lists REM bytes the manuals do not (analog watchdog: 3, all generations,
-# 0BA6 table pp. 448-449), the larger figure is used:
-# the check must not pass a spec the larger figure would reject. Rows: weekly timer, astronomical clock,
-# stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, max/min, average value.
+# The help's memory table (section 5.6.2.1, "0BA7 and 0BA8", pp. 447-448) is one table for both generations and lists the 0BA8-only converters;
+# for ten functions its figures exceed the 0BA7 cost in the 2011 manual (section 3.9, pp. 132-133). The manual of the device wins, as for the
+# byte limit. One exception: the analog watchdog carries the help's 3 REM bytes on all three generations (tables pp. 447-449), because the
+# manual's table lists none for a function whose own description offers retentivity (section 4.4.21, p. 223).
 MAX_BLOCKS = {"0BA6": 200, "0BA7": 400, "0BA8": 400}
 MAX_BYTES = {"0BA6": 3800, "0BA7": 8400, "0BA8": 8500}
 MAX_REM = 250
@@ -102,27 +101,27 @@ ASYNC_PULSE           12/3  16/3  16/3
 RANDOM_GENERATOR      12/0  16/0  16/0
 STAIRWAY_SWITCH       12/3  16/3  16/3
 MULTI_SWITCH          16/3  20/3  20/3
-WEEKLY_TIMER          20/0  24/0  24/0
+WEEKLY_TIMER          20/0  22/0  24/0
 YEARLY_TIMER          12/0  12/0  12/0
-ASTRO_CLOCK            -    40/0  40/0
-STOPWATCH              -    28/19 28/19
+ASTRO_CLOCK            -    20/0  40/0
+STOPWATCH              -    28/17 28/19
 UPDOWN_COUNTER        28/5  32/5  32/5
-HOURS_COUNTER         28/9  36/13 36/13
-THRESHOLD_TRIGGER     16/0  20/0  20/0
+HOURS_COUNTER         28/9  36/9  36/13
+THRESHOLD_TRIGGER     16/0  16/0  20/0
 AI_THRESHOLD          16/0  20/0  20/0
 AI_DIFFERENCE         16/0  20/0  20/0
 AI_COMPARATOR         24/0  24/0  24/0
 AI_WATCHDOG           20/3  24/3  24/3
 AI_AMPLIFIER          12/0  12/0  12/0
-PWM                   24/0  32/0  32/0
+PWM                   24/0  30/0  32/0
 MATH                  20/0  24/0  24/0
 MATH_ERROR            12/1  16/1  16/1
 AI_MUX                20/0  20/0  20/0
 AI_RAMP               36/0  40/0  40/0
 PI_CONTROLLER         40/2  44/2  44/2
-AI_FILTER              -    20/0  20/0
-MAX_MIN                -    20/7  20/7
-AVERAGE                -    32/20 32/20
+AI_FILTER              -    16/0  20/0
+MAX_MIN                -    20/6  20/7
+AVERAGE                -    32/16 32/20
 LATCHING_RELAY         8/1  12/1  12/1
 PULSE_RELAY           12/1  12/1  12/1
 MESSAGE               8/0   12/0  12/0

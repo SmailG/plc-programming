@@ -39,13 +39,13 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `RANDOM_GENERATOR` | Random generator | En; TH, TL | no | 12 | 16 | 16 | M 4.4.8, p. 177 |
 | `STAIRWAY_SWITCH` | Stairway lighting switch | Trg; T and pre-warning | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.9, p. 179 |
 | `MULTI_SWITCH` | Multiple function switch | Trg, R; T and pre-warning | option | 16 / 3 | 20 / 3 | 20 / 3 | M 4.4.10, p. 182 |
-| `WEEKLY_TIMER` | Weekly timer | none (cams) | always | 20 | 24 | 24 | M 4.4.11, p. 185 |
+| `WEEKLY_TIMER` | Weekly timer | none (cams) | always | 20 | 22 | 24 | M 4.4.11, p. 185 |
 | `YEARLY_TIMER` | Yearly timer | none (cam) | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
-| `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 40 | 40 | M 4.4.13, p. 195 |
-| `STOPWATCH` | Stopwatch | En, Lap, R; see section | option | none | 28 / 19 | 28 / 19 | M 4.4.14, p. 198 |
+| `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 20 | 40 | M 4.4.13, p. 195 |
+| `STOPWATCH` | Stopwatch | En, Lap, R; see section | option | none | 28 / 17 | 28 / 19 | M 4.4.14, p. 198 |
 | `UPDOWN_COUNTER` | Up/down counter | R, Cnt, Dir; On, Off thresholds, start value | option | 28 / 5 | 32 / 5 | 32 / 5 | M 4.4.15, p. 201 |
-| `HOURS_COUNTER` | Hours counter | R, Ral and others; see section | always | 28 / 9 | 36 / 13 | 36 / 13 | M 4.4.16, p. 205 |
-| `THRESHOLD_TRIGGER` | Threshold trigger | Fre; On, Off, G_T | no | 16 | 20 | 20 | M 4.4.17, p. 210 |
+| `HOURS_COUNTER` | Hours counter | R, Ral and others; see section | always | 28 / 9 | 36 / 9 | 36 / 13 | M 4.4.16, p. 205 |
+| `THRESHOLD_TRIGGER` | Threshold trigger | Fre; On, Off, G_T | no | 16 | 16 | 20 | M 4.4.17, p. 210 |
 | `AI_THRESHOLD` | Analog threshold trigger | Ax; gain, offset, On, Off | no | 16 | 20 | 20 | M 4.4.18, p. 213 |
 | `AI_DIFFERENCE` | Analog differential trigger | Ax; gain, offset, On, difference | no | 16 | 20 | 20 | M 4.4.19, p. 216 |
 | `AI_COMPARATOR` | Analog comparator | Ax, Ay; gain, offset, On, Off | no | 24 | 24 | 24 | M 4.4.20, p. 218 |
@@ -59,12 +59,12 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `AI_MUX` | Analog multiplexer | see section | no | 20 | 20 | 20 | M 4.4.28, p. 248 |
 | `AI_RAMP` | Analog ramp | En, Sel, St; levels, rate | no | 36 | 40 | 40 | M 4.4.29, p. 251 |
 | `PI_CONTROLLER` | PI controller | A/M, PV and others; see section | always | 40 / 2 | 44 / 2 | 44 / 2 | M 4.4.30, p. 256 |
-| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, period | no | 24 | 32 | 32 | M 4.4.31, p. 261 |
+| `PWM` | Pulse width modulator (PWM) | En, Ax; gain, offset, period | no | 24 | 30 | 32 | M 4.4.31, p. 261 |
 | `MATH` | Mathematic instruction | En; operands, operators | no | 20 | 24 | 24 | M 4.4.32, p. 265 |
 | `MATH_ERROR` | Mathematic instruction error detection | En, R; MathBN, error | no | 12 / 1 | 16 / 1 | 16 / 1 | M 4.4.33, p. 268 |
-| `AI_FILTER` | Analog filter | Ax; sample count | no | none | 20 | 20 | M 4.4.34, p. 271 |
-| `MAX_MIN` | Max/Min | En, Ax and others; see section | option | none | 20 / 7 | 20 / 7 | M 4.4.35, p. 273 |
-| `AVERAGE` | Average value | En, R, Ax; see section | option | none | 32 / 20 | 32 / 20 | M 4.4.36, p. 276 |
+| `AI_FILTER` | Analog filter | Ax; sample count | no | none | 16 | 20 | M 4.4.34, p. 271 |
+| `MAX_MIN` | Max/Min | En, Ax and others; see section | option | none | 20 / 6 | 20 / 7 | M 4.4.35, p. 273 |
+| `AVERAGE` | Average value | En, R, Ax; see section | option | none | 32 / 16 | 32 / 20 | M 4.4.36, p. 276 |
 | `FLOAT_TO_INT` | Float/Integer converter | see section | no | none | none | 20 | S 4.4.37; **8.FS4 and later only**, H §5.3.6.12, p. 417 |
 | `INT_TO_FLOAT` | Integer/Float converter | see section | no | none | none | 24 | S 4.4.38; **8.FS4 and later only**, H §5.3.6.13, p. 420 |
 | `UDF` | User-defined function | depends on the UDF | no | none | ? | ? | M ch. 5; S ch. 7 |
@@ -80,10 +80,11 @@ Notes on the table, each from the source named:
 - PWM, mathematic instruction and its error detection first appear in 0BA6 ([H] §5.6.1, p. 445).
 - **Symmetrical pulse generator: not on 0BA6.** The 0BA6/0BA7 manual's special functions list only the asynchronous pulse generator ([M] §4.4, pp. 156-159) and [H] §5.3.1.7 (p. 307) says the symmetrical one is for 0BA3 devices
   only, with newer series using the asynchronous one. The function matrix ([H] §5.6.1, p. 444) still shows a symmetrical pulse generator in every series column; that row contradicts the other two statements and is not used. The validator does not know it (LG004); use `ASYNC_PULSE`.
-- **Where the sources disagree on memory cost the larger figure is used.** [H] §5.6.2.1, "0BA7 and 0BA8" (pp. 447-448) gives one table for 0BA7 and 0BA8 together; its figures equal the 0BA8 column and exceed the 0BA7 figures
-  of [M] for ten functions (weekly timer, astronomical clock, stopwatch, hours counter, threshold trigger, analog watchdog, PWM, analog filter, Max/Min, average value). Its "For LOGO! 0BA6" table (pp. 448-449) lists 3 REM bytes for the
-  analog watchdog, and [M] and [S] give none in their memory tables although both have a retentivity parameter for it ([M] §4.4.21, p. 223; [S] §4.4.21). The 0BA7 column and the analog watchdog row therefore carry the [H] figures;
-  every other cell is the manual's. Which is right for a given device is **unverified**: Determine LOGO! decides.
+- **Where the sources disagree on memory cost, the manual of the device wins.** [H] §5.6.2.1, "0BA7 and 0BA8" (pp. 447-448) gives one table for 0BA7 and 0BA8 together (it also lists the 0BA8-only float/integer converters); its figures equal the 0BA8 column and exceed the 0BA7 figures
+  of [M] §3.9 (pp. 132-133) for ten functions: weekly timer 24 against 22, astronomical clock 40 against 20, stopwatch 19 REM against 17, hours counter 13 REM against 9, threshold trigger 20 against 16, analog watchdog 3 REM against none, PWM 32 against 30,
+  analog filter 20 against 16, Max/Min 7 REM against 6, average value 20 REM against 16. The 0BA7 column carries the manual's figures, as the 0BA7 byte limit does (8400, [generations-and-hardware.md](generations-and-hardware.md)); the validator therefore reports a 0BA7 spec up to
+  those differences later than the help's table would. **One exception, the analog watchdog's 3 REM bytes**: [H] §5.6.2.1 lists them on 0BA6, 0BA7 and 0BA8 (pp. 447-449), while [M] §3.9 and [S] §3.10 list none although the function itself offers
+  retentivity ([M] §4.4.21, p. 223: "Retentivity: R = The status is retentive"). Which is right for a given device is **unverified**: Determine LOGO! decides.
 - **Math error detection** has a REM cost (1 byte) in the memory tables of [M] §3.9 and [S] §3.10, but no retentivity parameter in its function description ([M] §4.4.33, p. 268; [S] §4.4.33). The sources disagree; a spec
   that writes `ret=on` on it is counted at 1 REM byte, and Determine LOGO! decides.
 - UDF blocks: size depends on the blocks inside the UDF ([M] §3.9, p. 133; [S] §3.10, p. 130). The checker leaves them out of the byte sums and warns.

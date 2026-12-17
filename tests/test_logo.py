@@ -186,17 +186,20 @@ class Lg003Connections(unittest.TestCase):
 
 
 class CostTable(unittest.TestCase):
-    def test_larger_help_figures_are_used_where_the_sources_disagree(self):
-        """Soft Comfort help 06/2023 p. 447 (0BA7 and 0BA8 together) exceeds the 2011 manual's 0BA7 cost for these ten."""
-        help_costs = {
-            "WEEKLY_TIMER": (24, 0), "ASTRO_CLOCK": (40, 0), "STOPWATCH": (28, 19), "HOURS_COUNTER": (36, 13),
-            "THRESHOLD_TRIGGER": (20, 0), "AI_WATCHDOG": (24, 3), "PWM": (32, 0), "AI_FILTER": (20, 0),
-            "MAX_MIN": (20, 7), "AVERAGE": (32, 20),
+    def test_the_0ba7_costs_are_the_device_manuals_where_the_help_table_differs(self):
+        """LOGO! manual 04/2011 section 3.9, pp. 132-133 (0BA7). The help's combined 0BA7/0BA8 table (06/2023 p. 447) is larger for these."""
+        manual_0ba7 = {
+            "WEEKLY_TIMER": (22, 0), "ASTRO_CLOCK": (20, 0), "STOPWATCH": (28, 17), "HOURS_COUNTER": (36, 9),
+            "THRESHOLD_TRIGGER": (16, 0), "PWM": (30, 0), "AI_FILTER": (16, 0), "MAX_MIN": (20, 6), "AVERAGE": (32, 16),
+            "AND": (12, 0), "AI_RAMP": (40, 0),  # controls: a function the two sources agree on
         }
-        for name, cost in help_costs.items():
+        for name, cost in manual_0ba7.items():
             with self.subTest(name):
                 self.assertEqual(FUNCTIONS[name]["0BA7"], cost)
-        self.assertEqual(FUNCTIONS["AI_WATCHDOG"]["0BA6"], (20, 3))
+
+    def test_the_analog_watchdog_keeps_the_helps_3_rem_bytes_on_every_generation(self):
+        # The manuals' memory tables list none; the function offers retentivity (M 4.4.21, p. 223), the help's tables give 3.
+        self.assertEqual([FUNCTIONS["AI_WATCHDOG"][g] for g in ("0BA6", "0BA7", "0BA8")], [(20, 3), (24, 3), (24, 3)])
 
 
 class Lg004Functions(unittest.TestCase):
