@@ -17,11 +17,13 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
+from lscstream import circuit_params  # noqa: E402
 from lscstream.circuit import extract_circuit  # noqa: E402
 from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
 from lscstream.circuit_model import LscUnsupported  # noqa: E402
@@ -83,6 +85,32 @@ class ConvertCorpus(unittest.TestCase):
         print("files: %s" % dict(counts))
         print("refusals: %s" % dict(refusals))
         print("validator findings (severity, code): %s" % dict(sorted(findings.items())))
+
+    def test_a_0_to_10_v_amplifier_is_decoded_exactly_when_its_stored_range_agrees_with_its_gain_and_offset(self):
+        seen = collections.Counter()
+        real = circuit_params._amplifier
+
+        def watch(block, parameter, raws):
+            real(block, parameter, raws)
+            sensor = parameter.follow("fMeasurement", "fSensor")
+            if not sensor.class_name.endswith("Sensor0to10V"):
+                return
+            values = [sensor.get(name, default=None) for name in ("fGain", "fOffset", "fMinMeasuredValue", "fMaxMeasuredValue", "fMinInternalValue", "fMaxInternalValue")]
+            gain, offset, low, high, internal_low, internal_high = values
+            agrees = (all(isinstance(v, int) and not isinstance(v, bool) for v in values)
+                      and low * 100 == internal_low * gain + offset * 100 and high * 100 == internal_high * gain + offset * 100)
+            decoded = block.params["gain"] != "?"
+            seen[("decoded" if decoded else "placeholder", "agrees" if agrees else "disagrees")] += 1
+            self.assertEqual(decoded, agrees, "block B%d: stored %s" % (block.number, values))
+
+        with mock.patch.object(circuit_params, "_amplifier", watch):
+            for path in sample_files(SAMPLES):
+                if str(path).lower().endswith((".lsc", ".lld")) and classify(read_file(str(path))).kind == PLAIN:
+                    try:
+                        extract_circuit(parse_stream(read_file(str(path))))
+                    except LscUnsupported:
+                        pass
+        print("0-10 V amplifiers: %s" % dict(seen))
 
 
 if __name__ == "__main__":

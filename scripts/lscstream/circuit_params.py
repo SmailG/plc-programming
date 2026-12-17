@@ -37,6 +37,8 @@ NOT_CARRIED: Dict[str, str] = {
 CONFIRMED_TIMER_FUNCTIONS = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH")
 CONFIRMED_REM_OFF = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH", "LATCHING_RELAY", "PULSE_RELAY", "ASYNC_PULSE")
 CONFIRMED_SENSORS = ("Measurement$Sensor0to10V", "Measurement$SensorNoSensor")
+RANGE_CHECKED_SENSOR = "Measurement$Sensor0to10V"  # its gain and offset are decoded only when its stored measured range agrees with them
+RANGE_FIELDS = ("fMinMeasuredValue", "fMaxMeasuredValue", "fMinInternalValue", "fMaxInternalValue")
 MAX_SECONDS_MS = 99_990       # 99.99 s, the largest a time in seconds can be
 MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
 RAW_NODES = 60                # objects looked at for one raw summary
@@ -207,19 +209,38 @@ def _time(block: Block, parameter: Obj) -> None:
         block.params["T"] = text
 
 
+def _is_whole(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def _agrees_with_range(sensor: Obj, stored_gain: Any, offset: Any) -> bool:
+    """Whether the sensor's stored measured range is what its stored gain (percent) and offset give over its internal range, in whole numbers:
+    measured * 100 == internal * gain + offset * 100 at both ends. Every 0-10 V sample block with a stored gain that was checked against a
+    printed circuit satisfies it; a stored gain of 0 beside a range of 0..1000 over 0..1000 does not, and is not the 0.0 it would print as."""
+    low, high, internal_low, internal_high = (sensor.get(name, default=None) for name in RANGE_FIELDS)
+    if not all(_is_whole(value) for value in (low, high, internal_low, internal_high, stored_gain, offset)):
+        return False
+    return low * 100 == internal_low * stored_gain + offset * 100 and high * 100 == internal_high * stored_gain + offset * 100
+
+
 def _amplifier(block: Block, parameter: Obj, raws: _Raws) -> None:
     sensor = parameter.follow("fMeasurement", "fSensor")
     kind = sensor.class_name.rsplit(".", 1)[-1] if isinstance(sensor, Obj) else "none"
-    gain = format_gain(sensor.get("fGain", default=None)) if isinstance(sensor, Obj) else None
+    stored_gain = sensor.get("fGain", default=None) if isinstance(sensor, Obj) else None
+    gain = format_gain(stored_gain)
     offset = sensor.get("fOffset", default=None) if isinstance(sensor, Obj) else None
-    if kind not in CONFIRMED_SENSORS or gain is None or not isinstance(offset, int) or isinstance(offset, bool):
-        for key in ("gain", "offset"):
-            block.params[key] = PLACEHOLDER
-        block.unknown("gain=?")
-        block.unknown("offset=?")
-        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (quote_text(kind, 60), raws.of(sensor)))
+    if kind not in CONFIRMED_SENSORS or gain is None or not _is_whole(offset):
+        why = "the stored gain and offset are not the displayed ones"
+    elif kind == RANGE_CHECKED_SENSOR and not _agrees_with_range(sensor, stored_gain, offset):
+        why = "the stored gain and offset do not agree with the stored measured range"
+    else:
+        block.params["gain"], block.params["offset"] = gain, str(offset)
         return
-    block.params["gain"], block.params["offset"] = gain, str(offset)
+    for key in ("gain", "offset"):
+        block.params[key] = PLACEHOLDER
+    block.unknown("gain=?")
+    block.unknown("offset=?")
+    block.notes.append("gain=? offset=? sensor %s: %s; raw: %s" % (quote_text(kind, 60), why, raws.of(sensor)))
 
 
 def _retention(block: Block, parameter: Optional[Obj]) -> None:

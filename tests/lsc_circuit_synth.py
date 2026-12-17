@@ -142,6 +142,7 @@ PLAIN_PARAMETER = Cls(PKG + "LatchingRelayParameter", [("L", "fRemanence", "L" +
 AMPLIFIER_PARAMETER = Cls(PKG + "AmplifierParameter", [("L", "fMeasurement", "Ljava/lang/Object;")])
 MEASUREMENT = Cls(PKG + "Measurement", [("L", "fSensor", "Ljava/lang/Object;")])
 SENSOR_FIELDS = [("I", "fGain", None), ("I", "fOffset", None)]
+RANGE_FIELDS = [("I", "fMinMeasuredValue", None), ("I", "fMaxMeasuredValue", None), ("I", "fMinInternalValue", None), ("I", "fMaxInternalValue", None)]
 WIRING = Cls(PKG + "WiringDiagram", [("L", "fHardware", "Ljava/lang/Object;"), ("L", "fBlockVector", "Ljava/util/Vector;")])
 LADDER = Cls("DE.siemens.ad.kop.model.WiringDiagramKop", [], WIRING)
 NAMES = Cls(PKG + "InputNamesManager", [("L", "fHashtable", "Ljava/util/Hashtable;")])
@@ -206,9 +207,17 @@ def relay_parameter(rem: Optional[bool] = False) -> Inst:
     return Inst(PLAIN_PARAMETER, fRemanence=None if rem is None else Inst(REMANENCE, fRemanence=rem))
 
 
-def amplifier(sensor: str, gain: int, offset: int) -> Inst:
-    sensor_cls = named(PKG + "dialog.comp.Measurement$" + sensor, SENSOR_FIELDS)
-    return Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(sensor_cls, fGain=gain, fOffset=offset)))
+def amplifier(sensor: str, gain: int, offset: int, measured: Optional[Tuple[int, int]] = None, internal: Tuple[int, int] = (0, 1000),
+              ranges: bool = True) -> Inst:
+    """An amplifier parameter. The stored measured range is, by default, what the stored gain and offset imply over the internal range
+    (as in every sample that has one); `measured` stores another, `ranges=False` stores none."""
+    if not ranges:
+        sensor_cls = named(PKG + "dialog.comp.Measurement$" + sensor, SENSOR_FIELDS)
+        return Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(sensor_cls, fGain=gain, fOffset=offset)))
+    low, high = measured if measured is not None else tuple(value * gain // 100 + offset for value in internal)
+    sensor_cls = named(PKG + "dialog.comp.Measurement$" + sensor, SENSOR_FIELDS + RANGE_FIELDS)
+    return Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(
+        sensor_cls, fGain=gain, fOffset=offset, fMinMeasuredValue=low, fMaxMeasuredValue=high, fMinInternalValue=internal[0], fMaxInternalValue=internal[1])))
 
 
 def circuit_bytes(blocks: Sequence[B], hardware: Optional[str] = "Logo8", ladder: bool = False, names: Optional[Dict[str, str]] = None,

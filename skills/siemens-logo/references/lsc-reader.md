@@ -37,14 +37,14 @@ Plain files are a Java object serialization stream ([lsc_stream.py](../../../scr
 | Block (spec function) | Decoded | Confirmed by |
 |---|---|---|
 | ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH | `T` in seconds (`5.00s`) and minutes (`02:00m`); a `T` taken from another block is `T=B<n>` | printed circuits and screenshots; a README for `T=B<n>` |
-| AI_AMPLIFIER | `gain`, `offset` for the 0 to 10 V sensor and no sensor (gain is stored times 100) | printed circuits; a README for gain 0.3 and offset 10 |
+| AI_AMPLIFIER | `gain`, `offset` for the 0 to 10 V sensor and no sensor (gain is stored times 100). For the 0 to 10 V sensor they are decoded only when the stored measured range agrees with them, in whole numbers (`measured * 100 == internal * gain + offset * 100` at both ends); otherwise `?` with the stored values in the comment | printed circuits; a README for gain 0.3 and offset 10 |
 | ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE | `ret=off` (a stored false) | printed circuits ("Rem = off") |
 
 Function, block number and wiring of every mapped class are read from the file; the classes whose function and wiring were checked against a printout or screenshot are PULSE_RELAY, ON_DELAY, OFF_DELAY, LATCHING_RELAY, AND, NOT, NAND_EDGE, XOR, AI_AMPLIFIER, ASYNC_PULSE, WEEKLY_TIMER, AI_THRESHOLD, STAIRWAY_SWITCH, MESSAGE, AI_COMPARATOR, UPDOWN_COUNTER and AI_MUX. The other mapped classes are not oracle-confirmed.
 
 ### `?` (not decoded)
 
-Every other key of a function that takes keys is `?`: the times of the other timers (RET_ON_DELAY, WIPING_RELAY, MULTI_SWITCH, ONOFF_DELAY, EDGE_WIPING_RELAY, ASYNC_PULSE `TH`/`TL`, RANDOM_GENERATOR, PWM), `On`/`Off`/`StartVal` of UPDOWN_COUNTER, `On`/`Off`/`G_T` of THRESHOLD_TRIGGER, `gain`/`offset`/`On`/`Off` of the analog threshold and comparator, difference and watchdog blocks, gain and offset of an amplifier on a PT100 sensor (the stored values are not the displayed ones), and a time in another unit than seconds or minutes. A stored `Rem = on` is `ret=?`: no oracle shows a retentive block. Each `?` has a comment `#   B<n> <key>=? not decoded for <FUNCTION>; raw: <stored values>` and counts as one unknown.
+Every other key of a function that takes keys is `?`: the times of the other timers (RET_ON_DELAY, WIPING_RELAY, MULTI_SWITCH, ONOFF_DELAY, EDGE_WIPING_RELAY, ASYNC_PULSE `TH`/`TL`, RANDOM_GENERATOR, PWM), `On`/`Off`/`StartVal` of UPDOWN_COUNTER, `On`/`Off`/`G_T` of THRESHOLD_TRIGGER, `gain`/`offset`/`On`/`Off` of the analog threshold and comparator, difference and watchdog blocks, gain and offset of an amplifier on a PT100 sensor (the stored values are not the displayed ones) and of a 0 to 10 V amplifier whose stored range disagrees with them (a stored gain of 0 beside a range of 0 to 1000 over 0 to 1000 is not a gain of 0.0), and a time in another unit than seconds or minutes. A stored `Rem = on` is `ret=?`: no oracle shows a retentive block. Each `?` has a comment `#   B<n> <key>=? not decoded for <FUNCTION>; raw: <stored values>` and counts as one unknown.
 
 ### Not carried (a comment, counted as unknown)
 
