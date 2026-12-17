@@ -14,9 +14,10 @@ python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 | convert | 0 | converted completely: no `?` and nothing left out |
 | convert | 1 | converted with unknowns: at least one `?` or one item listed as not carried (the summary on stderr gives the count) |
 | convert | 2 | refused or unreadable: encrypted, a zip, not an LSC file, damaged, a ladder program, a block class with no mapping, a device class the spec does not cover. The message names the reason; nothing is printed on stdout |
-| compare | 0 | identical (items with a `?` on either side are listed as not compared and do not count) |
+| compare | 0 | identical, and nothing was left uncompared |
 | compare | 1 | differences found, one line each, then a count |
 | compare | 2 | could not compare: the file is refused or the designed spec has syntax errors |
+| compare | 3 | no difference found, but items were not compared (see below): **this is not "identical"** |
 
 The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.
 
@@ -78,9 +79,9 @@ A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-define
 | LC008 | an `IO` name differs or is on one side only |
 | LC010 | block numbers with no counterpart (the by-number reminder) |
 | LC011 | generation differs |
-| LC090 | warning: a `?` on either side, listed as not compared |
+| LC090 | warning: an item not compared, listed under its block (`B3 gain=?`) or as `circuit:` |
 
-Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
+Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a note that comment lines were left out) and a `?` in the design against a value the file holds. A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
 
 ## Local corpus (observation)
 

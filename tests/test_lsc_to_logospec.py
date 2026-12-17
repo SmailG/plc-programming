@@ -180,11 +180,29 @@ class Compare(unittest.TestCase):
         self.assertIn("design.logospec:2: error LC003: B1 input 1: design I2, file I1", out)
         self.assertTrue(out.rstrip().endswith("1 difference(s), 0 item(s) not compared; compared by block number only"))
 
-    def test_not_compared_items_are_listed_apart_and_do_not_change_the_exit_code(self):
+    def test_not_compared_items_are_listed_apart_and_make_the_exit_code_3_when_nothing_differs(self):
         code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nB1 ASYNC_PULSE I1 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
-        self.assertEqual(code, 0)
-        self.assertIn("not compared (a ? on either side):", out)
+        self.assertEqual(code, 3)
+        self.assertIn("not compared (", out)
         self.assertIn("2 item(s) not compared", out)
+        self.assertIn("not a statement that the two are identical", out)
+
+    def test_a_difference_is_exit_1_even_when_items_are_not_compared(self):
+        code, out, _ = run(circuit_with_unknowns(), designed="LOGO 0BA8\nB1 ASYNC_PULSE I2 ; TH=1m ; TL=1m ; ret=off\nQ1 = B1\n")
+        self.assertEqual(code, 1)
+        self.assertNotIn("not a statement", out)
+
+    def test_a_file_compared_with_its_own_converted_spec_is_exit_3_with_as_many_items_as_the_conversion_has_unknowns(self):
+        code, spec, err = run(circuit_with_unknowns(), ["--base", "12/24RCE"])
+        self.assertEqual(code, 1)
+        unknowns = int(err.split(" assignments, ")[1].split(" unknowns")[0])
+        code, out, _ = run(circuit_with_unknowns(), designed=spec)
+        self.assertEqual(code, 3)
+        self.assertIn("0 difference(s), %d item(s) not compared" % unknowns, out)
+
+    def test_a_complete_file_compared_with_its_own_converted_spec_is_exit_0(self):
+        _, spec, _ = run(complete_circuit(), ["--base", "12/24RCE"])
+        self.assertEqual(run(complete_circuit(), designed=spec)[0], 0)
 
     def test_a_design_with_a_syntax_error_cannot_be_compared(self):
         code, out, err = run(complete_circuit(), designed="LOGO 0BA8\nnot a line\n")

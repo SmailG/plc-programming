@@ -146,7 +146,7 @@ mapping and a file saved encrypted are refused, never guessed at.
 
 ```bash
 python3 scripts/lsc_to_logospec.py program.lsc --base 230RCE -o program.logospec   # exit 0 complete, 1 with unknowns, 2 refused
-python3 scripts/lsc_to_logospec.py program.lsc --compare design.logospec           # exit 0 identical, 1 differences, 2 could not compare
+python3 scripts/lsc_to_logospec.py program.lsc --compare design.logospec           # exit 0 identical, 1 differences, 3 no difference but items not compared, 2 could not compare
 ```
 
 What is decoded, what is `?` and what is refused:

@@ -87,9 +87,16 @@ class Block:
     retentive: Optional[str] = None                             # "on", "off", PLACEHOLDER, or None (no setting stored)
     title: str = ""
     notes: List[str] = field(default_factory=list)              # raw values and items the spec cannot carry (comment lines)
-    unknowns: int = 0                                           # placeholders and items not carried, for the exit code
+    unknown_items: List[str] = field(default_factory=list)      # one entry per placeholder or item not carried, in the words the compare lists
     line: Optional[int] = None                                  # line in the spec this came from (designed side only)
     extra_inputs: int = 0                                       # inputs written past the function's terminals (designed side only)
+
+    def unknown(self, what: str) -> None:
+        self.unknown_items.append(what)
+
+    @property
+    def unknowns(self) -> int:
+        return len(self.unknown_items)
 
 
 @dataclass
@@ -107,7 +114,15 @@ class Circuit:
     ios: Dict[str, str] = field(default_factory=dict)             # terminal token -> name
     terminal_comments: Dict[str, str] = field(default_factory=dict)  # terminal token -> the comment under it in the diagram
     notes: List[str] = field(default_factory=list)                # circuit-level comment lines (assumptions, items not carried)
-    unknowns: int = 0
+    unknown_items: List[str] = field(default_factory=list)        # as on a Block: the circuit-level items not carried
+
+    def unknown(self, what: str) -> None:
+        self.unknown_items.append(what)
+
+    @property
+    def unknowns(self) -> int:
+        return len(self.unknown_items)
 
     def total_unknowns(self) -> int:
+        """Every placeholder and item not carried, in the circuit and in its blocks: what the exit code and the compare's "not compared" count."""
         return self.unknowns + sum(block.unknowns for block in self.blocks.values())

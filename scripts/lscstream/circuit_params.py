@@ -180,17 +180,17 @@ def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) ->
             _unknown_param(block, key, first, raws)
     _retention(block, first)
     for ident, token in sorted(links.items()):
-        block.unknowns += 1
+        block.unknown("parameter %s is taken from %s" % (quote_text(ident, 20), token))
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
     if block.function in NOT_CARRIED:
-        block.unknowns += 1
+        block.unknown("not carried: %s" % NOT_CARRIED[block.function])
         shown = [raw for raw in (raws.of(p) for _, p in pars[:3]) if raw]
         block.notes.append("not carried (the spec has no key): %s; raw: %s" % (NOT_CARRIED[block.function], "; ".join(shown) or "none"))
 
 
 def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: _Raws) -> None:
     block.params[key] = PLACEHOLDER
-    block.unknowns += 1
+    block.unknown("%s=?" % key)
     block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raws.of(parameter) if parameter is not None else "none"))
 
 
@@ -201,7 +201,7 @@ def _time(block: Block, parameter: Obj) -> None:
     text = format_time(name, millis)
     if text is None:
         block.params["T"] = PLACEHOLDER
-        block.unknowns += 1
+        block.unknown("T=?")
         block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (quote_text(name, 60), safe_text(millis, 24)))
     else:
         block.params["T"] = text
@@ -215,7 +215,8 @@ def _amplifier(block: Block, parameter: Obj, raws: _Raws) -> None:
     if kind not in CONFIRMED_SENSORS or gain is None or not isinstance(offset, int) or isinstance(offset, bool):
         for key in ("gain", "offset"):
             block.params[key] = PLACEHOLDER
-        block.unknowns += 2
+        block.unknown("gain=?")
+        block.unknown("offset=?")
         block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (quote_text(kind, 60), raws.of(sensor)))
         return
     block.params["gain"], block.params["offset"] = gain, str(offset)
@@ -230,6 +231,6 @@ def _retention(block: Block, parameter: Optional[Obj]) -> None:
         block.retentive = "off"
         return
     block.retentive = PLACEHOLDER
-    block.unknowns += 1
+    block.unknown("ret=?")
     block.notes.append("ret=? stored remanence %s for %s (only 'off' on %s has an oracle)" % (
         safe_text(stored, 12), block.function, ", ".join(CONFIRMED_REM_OFF)))

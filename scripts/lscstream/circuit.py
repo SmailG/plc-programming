@@ -233,7 +233,7 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str]) -
     if pin.source is None:
         return
     if pin.negated:
-        circuit.unknowns += 1
+        circuit.unknown("%s reads !%s" % (target, pin.source))
         circuit.notes.append("%s reads !%s (an inverted source on an output): the spec cannot write it, put a NOT block between" % (target, pin.source))
         return
     circuit.assigns[target] = Assignment(target, pin.source)
@@ -276,7 +276,7 @@ def _cap_comment_lines(circuit: Circuit) -> None:
         notes = circuit.blocks[number].notes
         del notes[room:]
         room = max(0, room - len(notes))
-    circuit.unknowns += 1
+    circuit.unknown("%d more comment lines not shown" % (total - MAX_COMMENT_LINES))
     circuit.notes.append("%d more comment lines not shown (at most %d are written)" % (total - MAX_COMMENT_LINES, MAX_COMMENT_LINES))
 
 

@@ -5,7 +5,10 @@
 
 Only the plain by-number compare exists: Soft Comfort may number the blocks differently from a design, and no attempt is made to
 match the two graphs. A block number on one side with no counterpart is reported, and so is the reason that may be behind it.
-A `?` on either side (a value not known yet) is "not compared" and listed apart from the differences.
+Everything the converter could not carry out of the file is "not compared" and listed apart from the differences: each
+placeholder (`?`) and each item it wrote as a comment (a parameter it has no key for, a link between blocks, an inverted output
+source), under its block, once. A design's own `?` against a value the file holds is listed too. So a count of 0 not compared
+means that nothing was left out, and the count of a file against its own converted spec is the conversion's count of unknowns.
 """
 
 from __future__ import annotations
@@ -103,18 +106,26 @@ def _compare_inputs(number: int, designed: Block, actual: Block, generation: str
         out.append(error("LC003", "B%d: the design connects %d input(s) past the terminals of %s" % (number, designed.extra_inputs, designed.function), line))
 
 
+def _design_placeholder(number: int, name: str, line: Optional[int], skipped: List[Finding]) -> None:
+    skipped.append(warning("LC090", "B%d %s not compared: the design has ?" % (number, name), line))
+
+
 def _compare_params(number: int, designed: Block, actual: Block, out: List[Finding], skipped: List[Finding]) -> None:
     for name in sorted(set(designed.params) | set(actual.params)):
         d, a = designed.params.get(name), actual.params.get(name)
-        if d == PLACEHOLDER or a == PLACEHOLDER:
-            skipped.append(warning("LC090", "B%d %s not compared: %s" % (number, name, "the design has ?" if d == PLACEHOLDER else "the file value is ? (not decoded)"), designed.line))
+        if a == PLACEHOLDER:  # the file side's `?` is listed with the block's unknown items, once, whatever the design holds
+            continue
+        if d == PLACEHOLDER:
+            _design_placeholder(number, name, designed.line, skipped)
         elif d is None or a is None:
             out.append(error("LC005", "B%d parameter %s: %s" % (number, name, "only in the file (%s)" % a if d is None else "only in the design (%s)" % d), designed.line))
         elif not _same_value(name, d, a):
             out.append(error("LC005", "B%d parameter %s: design %s, file %s" % (number, name, d, a), designed.line))
     d_ret, a_ret = designed.retentive or "off", actual.retentive or "off"
-    if PLACEHOLDER in (d_ret, a_ret):
-        skipped.append(warning("LC090", "B%d ret not compared: %s" % (number, "the design has ?" if d_ret == PLACEHOLDER else "the file value is ? (not decoded)"), designed.line))
+    if a_ret == PLACEHOLDER:
+        return
+    if d_ret == PLACEHOLDER:
+        _design_placeholder(number, "ret", designed.line, skipped)
     elif d_ret != a_ret:
         out.append(error("LC006", "B%d retentive: design %s, file %s" % (number, d_ret, a_ret), designed.line))
 
@@ -122,6 +133,8 @@ def _compare_params(number: int, designed: Block, actual: Block, out: List[Findi
 def _compare_blocks(designed: Circuit, actual: Circuit, out: List[Finding], skipped: List[Finding]) -> None:
     for number in sorted(set(designed.blocks) | set(actual.blocks)):
         d, a = designed.blocks.get(number), actual.blocks.get(number)
+        for item in (a.unknown_items if a else ()):
+            skipped.append(warning("LC090", "B%d %s not compared: not carried from the file" % (number, item), d.line if d else None))
         if d is None or a is None:
             out.append(error("LC001", "B%d only in the %s (%s)" % (number, "file" if d is None else "design", (a or d).function), d.line if d else None))
         elif d.function != a.function:
@@ -159,6 +172,7 @@ def compare(designed: Circuit, actual: Circuit) -> Tuple[List[Finding], List[Fin
     skipped: List[Finding] = []
     if designed.generation != actual.generation:
         out.append(error("LC011", "generation: design %s, file %s" % (designed.generation, actual.generation)))
+    skipped.extend(warning("LC090", "circuit: %s not compared: not carried from the file" % item) for item in actual.unknown_items)
     _compare_blocks(designed, actual, out, skipped)
     _compare_assigns_and_names(designed, actual, out)
     lonely = sorted(n for n in set(designed.blocks) ^ set(actual.blocks))

@@ -10,8 +10,9 @@ unknowns (a `?` for a parameter that is not decoded, or a `#` comment for someth
 The base module and expansion modules are not stored in the files read so far: give them with --base and --module, or the spec has
 no BASE line and the validator reports that.
 
-Compare: one line per difference between the design and the file, by block number, then a count. Exit 0 identical, 1 differences,
-2 could not compare (the file is refused, or the design has syntax errors). A `?` on either side is listed as not compared.
+Compare: one line per difference between the design and the file, by block number, then a count. Exit 0 identical and nothing left
+uncompared, 1 differences, 3 no difference found but items not compared (everything the converter could not carry out of the file,
+listed under its block: this is NOT "identical"), 2 could not compare (the file is refused, or the design has syntax errors).
 
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """
@@ -36,7 +37,7 @@ from lscstream.logospec_text import write_logospec  # noqa: E402
 from lscstream.model import Stream  # noqa: E402
 
 EXIT_OK, EXIT_UNKNOWNS, EXIT_REFUSED = 0, 1, 2
-EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT = 0, 1, 2
+EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
 MAX_SPEC_BYTES = 4 * 1024 * 1024
 MAX_LINE = 400  # of one line printed from a finding or a message
 CIRCUIT_SUFFIXES = (".lsc", ".lld", ".mnp")  # an output with one of these names is refused: it would pass for a circuit file
@@ -83,11 +84,16 @@ def run_compare(args: argparse.Namespace) -> int:
     for finding in differences:
         print(safe_text(finding.format(args.compare), MAX_LINE))
     if not_compared:
-        print("not compared (a ? on either side):")
+        print("not compared (items the file holds that the spec cannot carry, and a ? in the design):")
         for finding in not_compared:
             print(safe_text(finding.format(args.compare), MAX_LINE))
     print("%d difference(s), %d item(s) not compared; compared by block number only" % (len(differences), len(not_compared)))
-    return EXIT_IDENTICAL if not differences else EXIT_DIFFERENT
+    if differences:
+        return EXIT_DIFFERENT
+    if not_compared:
+        print("no difference found, but %d item(s) were not compared: this is not a statement that the two are identical" % len(not_compared))
+        return EXIT_UNCOMPARED
+    return EXIT_IDENTICAL
 
 
 def _module_name(text: str) -> str:

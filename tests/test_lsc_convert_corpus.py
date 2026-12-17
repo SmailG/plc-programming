@@ -5,7 +5,7 @@
 Every plain `.lsc` or `.lld` under the directory either converts or is refused with a reason from the list below (a ladder program, a class
 the spec cannot carry, a device class it does not cover), and never raises anything else. The converted text goes through the validator and every
 finding is collected: the only error allowed is the missing BASE line (the files do not say which base module the program is for), and the
-warnings must be of the kinds below. A finding of any other kind fails the test with its file, so a reader bug is not lost in a count. Encrypted
+warnings must be of the kinds below. A finding of any other kind fails the test with its file, so a reader bug is not lost in a count. Each converted file is also compared with its own spec: no difference, and as many items not compared as the conversion has unknowns. Encrypted
 files and zips are skipped (the container layer's tests cover them). Without the variable the test is skipped. The files are other
 people's: they are read as bytes, nothing in them is run.
 """
@@ -23,6 +23,7 @@ sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
 from lscstream.circuit import extract_circuit  # noqa: E402
+from lscstream.circuit_compare import circuit_from_spec, compare  # noqa: E402
 from lscstream.circuit_model import LscUnsupported  # noqa: E402
 from lscstream.container import PLAIN, classify, parse_stream, read_file  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
@@ -67,6 +68,11 @@ class ConvertCorpus(unittest.TestCase):
                     continue
                 text = write_logospec(circuit, path.name)
                 counts["converted, complete" if circuit.total_unknowns() == 0 else "converted, with unknowns"] += 1
+                designed, syntax = circuit_from_spec(text)  # the compare of a file with its own spec: no difference, and every unknown is not compared
+                self.assertEqual(syntax, [], label)
+                differences, not_compared = compare(designed, circuit)
+                self.assertEqual([f.format(label) for f in differences], [], label)
+                self.assertEqual(len(not_compared), circuit.total_unknowns(), label)
                 for finding in check_logo(text):
                     findings[(finding.severity, finding.code)] += 1
                     if finding.severity == "error":

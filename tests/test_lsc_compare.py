@@ -147,14 +147,16 @@ class NotCompared(unittest.TestCase):
         designed, _ = circuit_from_spec("LOGO 0BA8\nB1 ASYNC_PULSE I1 ; TH=1m ; TL=2m ; ret=off\n")
         differences, skipped = compare(designed, self.file_with_placeholders())
         self.assertEqual(differences, [])
-        self.assertEqual([f.message for f in skipped], ["B1 TH not compared: the file value is ? (not decoded)",
-                                                         "B1 TL not compared: the file value is ? (not decoded)"])
+        self.assertEqual([f.message for f in skipped], ["B1 TH=? not compared: not carried from the file",
+                                                         "B1 TL=? not compared: not carried from the file"])
 
     def test_a_question_mark_in_the_design_is_listed_too_and_the_rest_is_still_compared(self):
         designed, _ = circuit_from_spec("LOGO 0BA8\nB1 ASYNC_PULSE I2 ; TH=? ; TL=1m ; ret=?\n")
         differences, skipped = compare(designed, self.file_with_placeholders())
         self.assertEqual([d.message for d in differences], ["B1 input En: design I2, file I1"])
-        self.assertEqual(["the design has ?" in s.message for s in skipped], [True, False, True])
+        self.assertEqual([s.message for s in skipped], ["B1 TH=? not compared: not carried from the file",  # both sides have ?: listed once, by the file
+                                                       "B1 TL=? not compared: not carried from the file",
+                                                       "B1 ret not compared: the design has ?"])
 
 
 class Spellings(unittest.TestCase):
