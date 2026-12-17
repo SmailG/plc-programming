@@ -42,15 +42,25 @@ every fact names its generation. If the user's device or Soft Comfort version is
 4. **Validate** (below), fix every finding, and report the result as structural only.
 5. **Hand over:** the spec, the Soft Comfort steps (enter in FBD, simulate, check Tools, Determine LOGO! (F2) for memory, download), and the test plan including power loss and power return.
 
+**The user already has a program (review or debug).** This skill does not read `.lsc` or the other Soft Comfort files ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so:
+
+1. Ask for the program as a printout or PDF, or screenshots of the circuit, with the block numbers and each block's parameters visible. Also ask for the device order number and the expansion modules (step 1) and, for a fault, what it does and what it should do.
+   A picture holds no logic ([references/generations-and-hardware.md](references/generations-and-hardware.md), File types), so the spec is only as complete as the picture.
+2. Transcribe it into a `.logospec` and keep the program's own block numbers ([references/circuit-spec-format.md](references/circuit-spec-format.md): they are the numbers Soft Comfort shows above each block).
+   Mark anything unreadable (a parameter, a connection, a function) as unknown in a `#` comment naming the block. Do not guess, and do not write a bare `X`, which means an open input.
+3. Validate (below). A clean result covers only what was transcribed, and a finding that follows from an unknown item (an undefined block, say) is reported as unknown, not as a fault in the program.
+4. Report findings against the block numbers the technician sees, and list every unknown item.
+
 ## Rules you must follow
 
 - **One generation, named in the file.** Do not mix limits or functions across generations. A function missing on the user's generation (for example UDF, astronomical clock, stopwatch,
   analog filter, max/min, average value on 0BA6) is a finding, not a workaround.
 - **Each output or flag has one writer.** A spec line `Q1 = B5` takes one source; a second writer is almost always a logic error, and the validator rejects it (LG002).
 - **No Ethernet or Modbus on 0BA6.** To exchange a signal with another controller on 0BA6, use a relay output as a dry contact into the other side's input, or propose a 0BA7/0BA8 device (a LOGO! 8 base also needs LOGO! 8 expansion modules, trap 12).
-- **Safety stays outside LOGO!** See [references/outputs-and-safety.md](references/outputs-and-safety.md): the e-stop is wired through safety-rated devices; LOGO! may read the safety
-  contactor's feedback contact as status only. No Siemens document in hand gives LOGO! a SIL or PL rating, and the manual's safety section ([M] pp. 30-31) is generic; treat LOGO! as a standard
-  controller and keep every safety function hardwired.
+- **Safety stays outside LOGO!** See [references/outputs-and-safety.md](references/outputs-and-safety.md): the e-stop is wired through safety-rated devices; LOGO! may read an auxiliary
+  contact of the safety contactor as a status input, to light a lamp, report to another system, and as a no-restart gate ("a convenience of the program, not part of the stop chain"). It must not release or defeat the stop. No Siemens document in hand gives LOGO! a SIL or PL rating, and the manual's safety section ([M] pp. 30-31) is generic; treat LOGO! as a standard
+  controller and keep every safety function hardwired. A limit switch the program reads is operational only; an over-travel limit switch is wired into the contactor circuit outside LOGO!, like the e-stop
+  ([references/design-patterns.md](references/design-patterns.md) § Limit switches and set-down).
 - **Retentivity is off unless asked for** and costs REM (250 bytes). Decide it per block and say why. Separately, the 0BA6/0BA7 manual counts every power-off, program download, program creation
   from the device and menu setting as one write cycle of the device memory, at most one million ([M] §3.9, p. 130); that is not tied to retentive blocks, and [S] has no such statement.
 - **Check every fact against the references** or mark it unverified. Do not quote byte costs, limits or terminals from memory.

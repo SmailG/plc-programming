@@ -25,13 +25,13 @@ below are equal in both columns.
 
 ### Service life of the relay contacts ([M] A.9, p. 337)
 
-The text layer of A.9 is garbled, so the curves were read from the page image. The manual prints no table: the life figures are approximate readings of one curve per load type. A.9 does not say which
-module the curves belong to; they sit under the relay-output heading, and applying them to the 5 A relays of the DM8 230R is **unverified**.
+[M] A.9 (p. 337) has a switching-cycle curve for each load type. Read the life from that curve in the manual. No life reading from the curves is reproduced here: the text layer of the page is garbled, and a value read off the image is only approximate. The table holds only the maximum switched currents printed in the legend.
+A.9 does not say which module the curves belong to; they sit under the relay-output heading, and applying them to the 5 A relays of the DM8 230R is **unverified**.
 
-| Load type | Maximum switched current (legend, by supply) | Reading of the curve |
-|---|---|---|
-| Ohmic (heating) | 10 A at 12/24 V AC/DC, 115/120 V AC and 230/240 V AC; 0.2 A at 120 V DC; 0.1 A at 240 V DC | about 0.5 million cycles at 2 A, about 0.04 million at 10 A |
-| Inductive, IEC 947-5-1 DC 13 / AC 15 (contactors, solenoid coils, motors) | 2 A at 12/24 V AC/DC; **3 A** at 115/120 V AC and 230/240 V AC; 0.2 A at 120 V DC; 0.1 A at 240 V DC | about 1 million cycles at 0.5 A, about 0.5 million at 1 A, about 0.2 million at 3 A |
+| Load type | Maximum switched current (legend, by supply) |
+|---|---|
+| Ohmic (heating) | 10 A at 12/24 V AC/DC, 115/120 V AC and 230/240 V AC; 0.2 A at 120 V DC; 0.1 A at 240 V DC |
+| Inductive, IEC 947-5-1 DC 13 / AC 15 (contactors, solenoid coils, motors) | 2 A at 12/24 V AC/DC; **3 A** at 115/120 V AC and 230/240 V AC; 0.2 A at 120 V DC; 0.1 A at 240 V DC |
 
 Design recommendation: size a contactor coil against the **AC-15 curve and the 3 A limit at 230 V**, not the 10 A thermal rating. The coil's inrush current is in the
 contactor's data sheet, not in the LOGO! manuals. Estimate switching cycles per day against the curve to get the life. Plugin practice, not a Siemens statement: do not switch a motor directly with a LOGO! relay output.
@@ -58,9 +58,10 @@ measures and system-specific regulations apply, and that complete functional and
 Rules for any spec, design recommendations unless cited:
 
 - **The emergency stop is wired, not programmed.** It opens the supply to the motor contactors through safety-rated devices (an e-stop contactor or safety relay of the required category),
-  independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output.
+  independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output. An over-travel limit switch of a hoist or similar is such a limit:
+  wire it into the contactor circuit, outside LOGO!, in addition to the operational limits the program reads.
 - LOGO! may read an **auxiliary contact of the safety contactor** as a status input, to light a lamp or report to another system. It must not release or defeat the stop.
-  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (nothing runs while the contactor is open, and nothing restarts after it is reset until a button is pressed afresh;
+  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
   [design-patterns.md](design-patterns.md)). That gate is a convenience of the program, not part of the stop chain.
 - A normal stop button in a LOGO! program is a process function. If a stop is also protective, say so and move it out of LOGO!.
 - A hold-to-run design stores no run state (see [design-patterns.md](design-patterns.md)); with the armed latch of the example a button still held when power or the safety contactor returns does not restart the motor.
