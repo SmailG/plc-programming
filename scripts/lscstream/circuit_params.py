@@ -1,0 +1,201 @@
+"""Block parameters out of the object graph: the few whose decoding an oracle file confirmed, a `?` for the rest.
+
+Decoded (each against a PDF print, a screenshot or a README that sits beside a public sample, checked by hand):
+  time T of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, stored in milliseconds, for the units HighResolutionSeconds ("05:00s") and Minutes ("02:00m");
+  gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100);
+  the retentive setting `ret=off` of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY (stored false is "Rem = off").
+Everything else is `?` with the raw stored values in a comment. No oracle shows a retentive block, so a stored true is `ret=?`.
+"""
+
+from __future__ import annotations
+
+import collections
+import re
+from typing import Any, Dict, List, Optional, Tuple
+
+from .circuit_model import PLACEHOLDER, Block, safe_text
+from .circuit_tables import RETENTIVE_FUNCTIONS
+from .model import JArray, Obj
+
+PARAM_KEYS: Dict[str, Tuple[str, ...]] = {  # logo_data.PARAM_KEYS, plus the timers that need a time (REQUIRED_TIMES); tests pin both
+    "ON_DELAY": ("T",), "OFF_DELAY": ("T",), "RET_ON_DELAY": ("T",), "WIPING_RELAY": ("T",), "STAIRWAY_SWITCH": ("T",), "MULTI_SWITCH": ("T",),
+    "ONOFF_DELAY": ("TH", "TL"), "EDGE_WIPING_RELAY": ("TH", "TL"), "ASYNC_PULSE": ("TH", "TL"), "RANDOM_GENERATOR": ("TH", "TL"),
+    "UPDOWN_COUNTER": ("On", "Off", "StartVal"), "THRESHOLD_TRIGGER": ("On", "Off", "G_T"),
+    "AI_THRESHOLD": ("gain", "offset", "On", "Off"), "AI_COMPARATOR": ("gain", "offset", "On", "Off"),
+    "AI_DIFFERENCE": ("gain", "offset", "On"), "AI_WATCHDOG": ("gain", "offset"), "AI_AMPLIFIER": ("gain", "offset"),
+    "PWM": ("gain", "offset", "T"),
+}
+# What a block carries that the spec has no key for: reported in a comment, counted as unknown.
+NOT_CARRIED: Dict[str, str] = {
+    "PULSE_RELAY": "priority RS or SR", "STAIRWAY_SWITCH": "pre-warning times", "MULTI_SWITCH": "pre-warning and the switch settings",
+    "MESSAGE": "text, priority and acknowledgement", "WEEKLY_TIMER": "the cams", "YEARLY_TIMER": "the cam",
+    "ASTRO_CLOCK": "longitude, latitude and time zone", "STOPWATCH": "the timebase", "HOURS_COUNTER": "maintenance interval and settings",
+    "AI_DIFFERENCE": "the difference value", "AI_WATCHDOG": "the difference values", "SHIFT_REGISTER": "register and bit",
+    "AI_MUX": "the values V1 to V4", "PI_CONTROLLER": "all its parameters", "MATH": "operands and operators",
+    "MATH_ERROR": "its settings", "AI_FILTER": "the sample count", "MAX_MIN": "its settings", "SOFTKEY": "its settings",
+}
+CONFIRMED_TIMER_FUNCTIONS = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH")
+CONFIRMED_REM_OFF = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH", "LATCHING_RELAY", "PULSE_RELAY")
+CONFIRMED_SENSORS = ("Measurement$Sensor0to10V", "Measurement$SensorNoSensor")
+MAX_SECONDS_MS = 99_990       # 99.99 s, the largest a time in seconds can be
+MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
+RAW_NODES = 60                # objects looked at for one raw summary
+RAW_DEPTH = 3
+RAW_ENTRIES = 10
+_SKIP_FIELDS = frozenset({"fOwner", "fWiringDiagram", "fHardware", "fBlock", "blockParameter", "fSimulationParameter", "drawing"})
+
+# logo_data.TIME_VALUE, split by unit: seconds read `.` and `:` as hundredths, minutes and hours read `:` only and the field after it is under 60.
+_SECONDS = re.compile(r"(\d{1,2})(?:\.(\d{1,2})|:(\d{2}))?s", re.I | re.A)
+_LONG = re.compile(r"(\d{1,2})(?::([0-5]\d))?([mh])", re.I | re.A)
+
+
+def format_time(unit: str, millis: Any) -> Optional[str]:
+    """A stored time as the spec writes it, or None for a unit or value that no oracle confirmed."""
+    if not isinstance(millis, int) or isinstance(millis, bool) or millis < 0:
+        return None
+    if unit == "HighResolutionSeconds" and millis % 10 == 0 and millis <= MAX_SECONDS_MS:
+        return "%d.%02ds" % (millis // 1000, millis % 1000 // 10)
+    if unit == "Minutes" and millis % 1000 == 0 and millis <= MAX_MINUTES_MS:
+        return "%02d:%02dm" % (millis // 60_000, millis % 60_000 // 1000)
+    return None
+
+
+def time_millis(text: str) -> Optional[int]:
+    """A time written the spec's way (`5.00s`, `5:30s`, `05:30m`, `12:30h`, `5m`) in milliseconds, or None when it is not one."""
+    word = text.strip()
+    match = _SECONDS.fullmatch(word)
+    if match is not None:
+        fraction = match.group(2) or match.group(3) or ""
+        hundredths = int(fraction.ljust(2, "0")) if match.group(2) is not None else int(fraction or 0)
+        return int(match.group(1)) * 1000 + hundredths * 10
+    match = _LONG.fullmatch(word)
+    if match is None:
+        return None
+    unit_ms, sub_ms = (60_000, 1000) if match.group(3).lower() == "m" else (3_600_000, 60_000)
+    return int(match.group(1)) * unit_ms + int(match.group(2) or 0) * sub_ms
+
+
+def format_gain(stored: Any) -> Optional[str]:
+    """A gain stored times 100 (300 is 3.0, -75 is -0.75)."""
+    if not isinstance(stored, int) or isinstance(stored, bool):
+        return None
+    text = ("%.2f" % (stored / 100)).rstrip("0")
+    return text + "0" if text.endswith(".") else text
+
+
+def raw_values(root: Any) -> str:
+    """The scalar fields stored in an object, a few levels deep, for a comment. Bounded, breadth first, no recursion."""
+    found: List[str] = []
+    queue = collections.deque([("", root, 0)])
+    seen = {id(root)}
+    looked = 0
+    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES:
+        path, node, depth = queue.popleft()
+        looked += 1
+        for name, value in _children(node):
+            if name in _SKIP_FIELDS or "ataVersion" in name:
+                continue
+            where = path + name
+            if isinstance(value, Obj) and depth < RAW_DEPTH and id(value) not in seen:
+                seen.add(id(value))
+                queue.append((where + ".", value, depth + 1))
+            elif isinstance(value, (bool, int, float, str)) and len(found) < RAW_ENTRIES:
+                found.append("%s=%s" % (where, safe_text(value, 24)))
+    return ", ".join(found)
+
+
+def _children(node: Any):
+    if isinstance(node, Obj):
+        for _, name, value in node.fields():
+            yield name, value
+            if isinstance(value, Obj) and value.class_name.startswith("DE.siemens.ad.logo.model.") and name == "fParamTime":
+                yield name + "Unit", value.class_name.rsplit(".", 1)[-1]
+
+
+def parameter_objects(block: Obj) -> List[Tuple[str, Obj]]:
+    """(pin name, parameter object) for each in-connector that carries one: the connector with a non-null `fParameter`."""
+    found = []
+    connectors = block.get("fInConnectors", default=None)
+    for connector in (connectors.items if isinstance(connectors, JArray) and isinstance(connectors.items, list) else []):
+        parameter = connector.get("fParameter", default=None) if isinstance(connector, Obj) else None
+        if isinstance(parameter, Obj):
+            found.append((str(connector.get("fConnectorName", default="")), parameter))
+    return found
+
+
+def decode(block: Block, source: Obj, links: Optional[Dict[str, str]] = None) -> None:
+    """Fill the block's parameters, retentive setting, notes and unknowns from the file's block object.
+
+    `links` are the parameters the file takes from another block (parameter identifier -> source token). Only a time of
+    STAIRWAY_SWITCH, ON_DELAY or OFF_DELAY taken from a block is written (`T=B4`, as the README beside a sample describes it);
+    any other link is reported and not carried.
+    """
+    links = links or {}
+    pars = parameter_objects(source)
+    first = pars[0][1] if pars else None
+    keys = PARAM_KEYS.get(block.function, ())
+    if block.function in CONFIRMED_TIMER_FUNCTIONS and first is not None:
+        if links.get("T", "").startswith("B"):
+            block.params["T"] = links.pop("T")
+        else:
+            _time(block, first)
+    elif block.function == "AI_AMPLIFIER" and first is not None:
+        _amplifier(block, first)
+    else:
+        for key in keys:
+            _unknown_param(block, key, first)
+    _retention(block, first)
+    for ident, token in sorted(links.items()):
+        block.unknowns += 1
+        block.notes.append("parameter %s is taken from %s: not carried" % (safe_text(ident, 20), token))
+    if block.function in NOT_CARRIED:
+        block.unknowns += 1
+        block.notes.append("not carried (the spec has no key): %s; raw: %s" % (
+            NOT_CARRIED[block.function], "; ".join(raw_values(p) for _, p in pars[:3] if raw_values(p)) or "none"))
+
+
+def _unknown_param(block: Block, key: str, parameter: Optional[Obj]) -> None:
+    block.params[key] = PLACEHOLDER
+    block.unknowns += 1
+    block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raw_values(parameter) if parameter is not None else "none"))
+
+
+def _time(block: Block, parameter: Obj) -> None:
+    unit = parameter.follow("fTimer", "fParamTime")
+    name = unit.class_name.rsplit(".", 1)[-1] if isinstance(unit, Obj) else "none"
+    millis = unit.get("fTime", default=None) if isinstance(unit, Obj) else None
+    text = format_time(name, millis)
+    if text is None:
+        block.params["T"] = PLACEHOLDER
+        block.unknowns += 1
+        block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (safe_text(name), safe_text(millis, 24)))
+    else:
+        block.params["T"] = text
+
+
+def _amplifier(block: Block, parameter: Obj) -> None:
+    sensor = parameter.follow("fMeasurement", "fSensor")
+    kind = sensor.class_name.rsplit(".", 1)[-1] if isinstance(sensor, Obj) else "none"
+    gain = format_gain(sensor.get("fGain", default=None)) if isinstance(sensor, Obj) else None
+    offset = sensor.get("fOffset", default=None) if isinstance(sensor, Obj) else None
+    if kind not in CONFIRMED_SENSORS or gain is None or not isinstance(offset, int) or isinstance(offset, bool):
+        for key in ("gain", "offset"):
+            block.params[key] = PLACEHOLDER
+        block.unknowns += 2
+        block.notes.append("gain=? offset=? sensor %s: the stored gain and offset are not the displayed ones; raw: %s" % (safe_text(kind), raw_values(sensor)))
+        return
+    block.params["gain"], block.params["offset"] = gain, str(offset)
+
+
+def _retention(block: Block, parameter: Optional[Obj]) -> None:
+    if block.function not in RETENTIVE_FUNCTIONS:
+        return
+    remanence = parameter.get("fRemanence", default=None) if parameter is not None else None
+    stored = remanence.get("fRemanence", default=None) if isinstance(remanence, Obj) else None
+    if stored is False and block.function in CONFIRMED_REM_OFF:
+        block.retentive = "off"
+        return
+    block.retentive = PLACEHOLDER
+    block.unknowns += 1
+    block.notes.append("ret=? stored remanence %s for %s (only 'off' on %s has an oracle)" % (
+        safe_text(stored, 12), block.function, ", ".join(CONFIRMED_REM_OFF)))

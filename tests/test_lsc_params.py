@@ -1,0 +1,187 @@
+"""Which parameters the converter decodes and which it leaves as `?`, on synthetic streams.
+
+A parameter is decoded only where an oracle file (a PDF print, a screenshot or a README beside a public sample, checked by hand) confirmed
+the decoding; the values below are invented. The rest is `?` with the raw stored values in a comment.
+"""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE))
+
+from lscstream.circuit import extract_circuit  # noqa: E402
+from lscstream.circuit_params import format_gain, format_time, time_millis  # noqa: E402
+from lscstream.container import parse_stream  # noqa: E402
+from lscstream.logospec_text import write_logospec  # noqa: E402
+
+from lsc_circuit_synth import B, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
+
+
+def block_of(block, *extra):
+    circuit = extract_circuit(parse_stream(circuit_bytes([B("InputBlock", 1, prefix="I"), *extra, block])))
+    return circuit, circuit.blocks[block.inst.values["fBlockNumber"]]
+
+
+def spec_line(block, *extra):
+    circuit, _ = block_of(block, *extra)
+    return [ln for ln in write_logospec(circuit, "t.lsc").splitlines() if ln.startswith("B%d " % block.inst.values["fBlockNumber"])][0]
+
+
+def delay(cls, unit, millis, rem=False, number=1):
+    return B(cls, number, [In("Trg"), In("T", param=timer(unit, millis, rem))])
+
+
+class Times(unittest.TestCase):
+    def test_a_delay_in_high_resolution_seconds_is_written_in_seconds_and_hundredths(self):
+        for millis, text in ((1000, "1.00s"), (5000, "5.00s"), (20000, "20.00s"), (1230, "1.23s"), (10, "0.01s"), (99990, "99.99s")):
+            with self.subTest(millis):
+                self.assertEqual(spec_line(delay("OnDelayBlock", "HighResolutionSeconds", millis)), "B1 ON_DELAY ; T=%s ; ret=off" % text)
+
+    def test_a_delay_in_minutes_is_written_as_minutes_and_seconds(self):
+        for millis, text in ((120000, "02:00m"), (1800000, "30:00m"), (90000, "01:30m"), (5999000, "99:59m")):
+            with self.subTest(millis):
+                self.assertEqual(spec_line(delay("OffDelayBlock", "Minutes", millis)), "B1 OFF_DELAY ; T=%s ; ret=off" % text)
+
+    def test_the_stairway_switch_time_is_decoded_too(self):
+        self.assertEqual(spec_line(delay("StairsSwitchBlock", "HighResolutionSeconds", 20000)).split(";")[1].strip(), "T=20.00s")
+
+    def test_a_unit_or_value_no_oracle_confirmed_is_a_placeholder_with_the_raw_value(self):
+        for unit, millis in (("Hours", 7200000), ("TenMilliSeconds", 500), ("Seconds", 5000), ("HighResolutionSeconds", 1005),
+                             ("HighResolutionSeconds", 100000), ("Minutes", 90500), ("Minutes", 6000000), ("Minutes", -1)):
+            with self.subTest((unit, millis)):
+                circuit, block = block_of(delay("OnDelayBlock", unit, millis))
+                self.assertEqual(block.params, {"T": "?"})
+                self.assertIn("%s %d ms" % (unit, millis), block.notes[0])
+                self.assertGreaterEqual(block.unknowns, 1)
+
+    def test_a_time_taken_from_another_block_is_written_as_that_block(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        source = B("AmplifierBlock", 4, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 30, 10))])
+        stairs = B("StairsSwitchBlock", 1, [In("Trg", i1), In("T", param=timer("Reference", 0)), In("T", link=("T", source))])
+        circuit = extract_circuit(parse_stream(circuit_bytes([i1, source, stairs])))
+        self.assertEqual(circuit.blocks[1].params, {"T": "B4"})
+
+    def test_a_time_link_to_something_that_is_not_a_block_is_reported_and_not_carried(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        ai = B("AnalogInputBlock", 2, prefix="AI")
+        delayed = B("OnDelayBlock", 1, [In("Trg", i1), In("T", param=timer("HighResolutionSeconds", 1000)), In("T", link=("T", ai))])
+        _, block = block_of(delayed, ai)
+        self.assertEqual(block.params, {"T": "1.00s"})
+        self.assertIn("parameter T is taken from AI2: not carried", block.notes)
+
+    def test_time_parsing_reads_every_form_the_spec_allows_and_nothing_else(self):
+        cases = {"5s": 5000, "5.00s": 5000, "5.5s": 5500, "5:00s": 5000, "0.5s": 500, "05:30m": 330000, "5m": 300000, "12:30h": 45000000, "2h": 7200000,
+                 "99.99s": 99990}
+        for text, millis in cases.items():
+            with self.subTest(text):
+                self.assertEqual(time_millis(text), millis)
+        for bad in ("5.30m", "5", "5ms", "?", "B3", "1:2s", "100s", ""):
+            with self.subTest(bad):
+                self.assertIsNone(time_millis(bad))
+
+    def test_format_time_refuses_a_bool_and_a_non_integer(self):
+        self.assertIsNone(format_time("HighResolutionSeconds", True))
+        self.assertIsNone(format_time("HighResolutionSeconds", 1000.0))
+        self.assertIsNone(format_time("HighResolutionSeconds", None))
+
+
+class Retention(unittest.TestCase):
+    def test_a_stored_false_is_ret_off_for_the_functions_an_oracle_showed(self):
+        for cls, function in (("OnDelayBlock", "ON_DELAY"), ("StairsSwitchBlock", "STAIRWAY_SWITCH"), ("OffDelayBlock", "OFF_DELAY")):
+            with self.subTest(cls):
+                self.assertEqual(block_of(delay(cls, "HighResolutionSeconds", 1000))[1].retentive, "off")
+        relay = B("LatchingRelayBlock", 1, [In("S"), In("R"), In("Par", param=relay_parameter(False))])
+        self.assertEqual(block_of(relay)[1].retentive, "off")
+        pulse = B("PulseRelayBlock", 1, [In("Trg"), In("S"), In("R"), In("Par", param=relay_parameter(False))])
+        self.assertEqual(block_of(pulse)[1].retentive, "off")
+
+    def test_a_stored_true_is_a_placeholder_because_no_oracle_shows_a_retentive_block(self):
+        relay = B("LatchingRelayBlock", 1, [In("S"), In("R"), In("Par", param=relay_parameter(True))])
+        _, block = block_of(relay)
+        self.assertEqual(block.retentive, "?")
+        self.assertIn("ret=?", block.notes[0])
+        self.assertEqual(block.unknowns, 1)
+        on_delay = delay("OnDelayBlock", "HighResolutionSeconds", 1000, rem=True)
+        self.assertEqual(block_of(on_delay)[1].retentive, "?")
+
+    def test_a_retentive_function_with_a_false_nobody_confirmed_is_a_placeholder(self):
+        counter = B("CounterBlock", 1, [In("R"), In("Cnt"), In("Dir"), In("Par", param=relay_parameter(False))])
+        self.assertEqual(block_of(counter)[1].retentive, "?")
+
+    def test_a_retentive_function_with_no_stored_setting_is_a_placeholder(self):
+        relay = B("LatchingRelayBlock", 1, [In("S"), In("R"), In("Par", param=relay_parameter(None))])
+        self.assertEqual(block_of(relay)[1].retentive, "?")
+
+    def test_a_function_with_no_retentive_setting_gets_none(self):
+        self.assertIsNone(block_of(B("AndBlock", 1, [In("1")]))[1].retentive)
+        self.assertNotIn("ret", spec_line(B("AndBlock", 1, [In("1")])))
+
+
+class Amplifier(unittest.TestCase):
+    def test_gain_is_stored_times_100_and_offset_in_units(self):
+        for sensor in ("Sensor0to10V", "SensorNoSensor"):
+            for gain, offset, text in ((30, 10, "gain=0.3 ; offset=10"), (300, 0, "gain=3.0 ; offset=0"), (-75, 450, "gain=-0.75 ; offset=450"),
+                                       (1000, -400, "gain=10.0 ; offset=-400"), (33, 0, "gain=0.33 ; offset=0"), (100, 0, "gain=1.0 ; offset=0")):
+                with self.subTest((sensor, gain, offset)):
+                    line = spec_line(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, gain, offset))]))
+                    self.assertEqual(line, "B1 AI_AMPLIFIER ; " + text)
+
+    def test_a_pt100_sensor_amplifier_is_placeholders_because_the_stored_values_are_not_the_displayed_ones(self):
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("SensorPT100", 0, 0))]))
+        self.assertEqual(block.params, {"gain": "?", "offset": "?"})
+        self.assertEqual(block.unknowns, 2)
+        self.assertIn("SensorPT100", block.notes[0])
+
+    def test_format_gain(self):
+        for stored, text in ((30, "0.3"), (300, "3.0"), (-100, "-1.0"), (5, "0.05"), (0, "0.0"), (1050, "10.5")):
+            with self.subTest(stored):
+                self.assertEqual(format_gain(stored), text)
+        self.assertIsNone(format_gain(True))
+        self.assertIsNone(format_gain("30"))
+
+
+class Undecoded(unittest.TestCase):
+    def test_every_key_of_a_function_that_is_not_decoded_is_a_placeholder_with_the_raw_values(self):
+        pulse = B("AsymPulseGeneratorBlock", 1, [In("En"), In("Inv"), In("Par", param=timer("Minutes", 1800000, False))])
+        circuit, block = block_of(pulse)
+        self.assertEqual((block.params, block.retentive), ({"TH": "?", "TL": "?"}, "?"))
+        self.assertIn("fTimer.fParamTimeUnit=Minutes", block.notes[0])
+        self.assertIn("fTime=1800000", block.notes[0])
+        self.assertEqual(block.unknowns, 3)
+
+    def test_a_function_with_parameters_the_spec_has_no_key_for_says_so(self):
+        pulse = B("PulseRelayBlock", 1, [In("Trg"), In("S"), In("R"), In("Par", param=relay_parameter(False))])
+        _, block = block_of(pulse)
+        self.assertEqual(block.unknowns, 1)
+        self.assertIn("not carried (the spec has no key): priority RS or SR", block.notes[0])
+
+    def test_the_counters_keys_and_the_comparators_keys_are_placeholders(self):
+        _, counter = block_of(B("CounterBlock", 1, [In("R"), In("Cnt"), In("Dir"), In("Par", param=relay_parameter())]))
+        self.assertEqual(counter.params, {"On": "?", "Off": "?", "StartVal": "?"})
+        _, comparator = block_of(B("AnalogComparatorBlock", 1, [In("Ax"), In("Ay"), In("Par", param=relay_parameter())]))
+        self.assertEqual(comparator.params, {"gain": "?", "offset": "?", "On": "?", "Off": "?"})
+
+    def test_another_link_to_a_block_is_reported_and_not_carried(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        counter = B("CounterBlock", 2, [In("R"), In("Cnt"), In("Dir"), In("Par", param=relay_parameter()), In("Off", link=("Off", i1))])
+        _, block = block_of(counter)
+        self.assertIn("parameter Off is taken from I1: not carried", block.notes)
+
+    def test_the_raw_summary_is_bounded_on_an_object_with_many_fields(self):
+        from lscstream.circuit_params import RAW_ENTRIES, raw_values
+        from lsc_circuit_synth import Cls, Graph
+        from lsc_synth import Enc
+        wide = Cls("demo.Wide", [("I", "f%d" % n, None) for n in range(50)])
+        enc = Enc().header()
+        Graph(enc).ref_or_write(Inst(wide, **{"f%d" % n: n for n in range(50)}))
+        summary = raw_values(parse_stream(enc.bytes()).items[-1])
+        self.assertEqual(summary.count("="), RAW_ENTRIES)
+
+
+if __name__ == "__main__":
+    unittest.main()
