@@ -205,10 +205,10 @@ REQUIRED_TIMES = {**{name: ("T",) for name in ("ON_DELAY", "OFF_DELAY", "RET_ON_
                   "ONOFF_DELAY": ("TH", "TL")}
 # A time as the manuals' time-base table gives it ([M] section 4.3.2, p. 151 and section 4.4.1, p. 161; [S] section 4.3.2, p. 145 and
 # section 4.4.1, p. 154): the display is `__:__`, seconds as seconds:hundredths (to 99:99), minutes as minutes:seconds (to 99:59), hours as
-# hours:minutes (to 99:59). So `5.00s` (or `5s`, `5:00s`), `05:30m` is 5 min 30 s, `12:30h` is 12 h 30 min; two digits at most before the
+# hours:minutes (to 99:59). So `5.00s` (or `5s`, `5:00s`, and `5.5s`, read as 5.50 s), `05:30m` is 5 min 30 s, `12:30h` is 12 h 30 min; two digits at most before the
 # colon, and `m` and `h` take a colon (`5.30m` would read as 5.3 min or as 5 min 30 s). The 10 ms base is the stopwatch's TB, and `ms` is the base
 # of a value taken from another block ([M] p. 162), so neither is a T written in a spec. A second field over 59 on `m` and `h` is not a time.
-TIME_VALUE = re.compile(r"\d{1,2}(?:[.:]\d{2})?s|\d{1,2}(?::[0-5]\d)?[mh]", re.I | re.A)
+TIME_VALUE = re.compile(r"\d{1,2}(?:\.\d{1,2}|:\d{2})?s|\d{1,2}(?::[0-5]\d)?[mh]", re.I | re.A)
 # The functions whose actual value can give T, TH or TL (`T=B3`): [M] section 4.4.1, pp. 160-161 (the 0BA6 list, and the 0BA7 additions "if
 # your LOGO! is a LOGO! 0BA7") and [S] section 4.4.1, p. 154 (the same list as 0BA7). The lists in the other timers' sections are shorter for some
 # timers (the on-/off-delay's has two entries, [S] p. 159); this is the on-delay's, the longest, so a function missing from it is certainly refused.

@@ -31,9 +31,10 @@ def time_of(value: str, field: str = "T") -> list[str]:
 
 class TimeForms(unittest.TestCase):
     ACCEPTED = ("5s", "0.50s", "5.00s", "5:00s", "99.99s", "99:99s", "5S",  # seconds: seconds.hundredths, to 99:99
+                "0.5s", "1.5s", "5.5s", "99.9s",                                  # one decimal digit is read as a decimal: 0.5s is 0.50 s
                 "3m", "05:30m", "99:59m", "5M",                                   # minutes: minutes:seconds, to 99:59
                 "2h", "12:30h", "99:59h")                                # hours: hours:minutes, to 99:59
-    REFUSED = ("100s", "100.00s", "5.5s", "5.005s", "5.s",       # over 99:99, one decimal digit (tenths or hundredths?), three, none
+    REFUSED = ("100s", "100.00s", "100.5s", "5.005s", "5.s", "5:5s",        # over 99:99, three decimal digits, none, a colon with one digit
                "100m", "100h", "5.30m", "5.30h", "05:60m", "12:75h", "1:5m",  # over 99:59; a dot on m or h; a second field over 59 or of one digit
                "10ms", "5ms", "ms", "0.5ms")                      # ms is the base of a value taken from another block, not of a T
 
@@ -62,7 +63,7 @@ class TimeForms(unittest.TestCase):
 
     def test_the_message_gives_the_ranges(self):
         message = time_of("100s")[0]
-        for text in ("99.99s", "99:59m", "99:59h"):
+        for text in ("5.00s or 0.5s", "99.99s", "99:59m", "99:59h"):
             self.assertIn(text, message)
 
 

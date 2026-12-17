@@ -20,7 +20,7 @@ def _time_rule(spec: Spec, avail: dict[str, int] | None, functions: dict[int, st
         return
     if value is not None and re.fullmatch(r"B\d{1,4}", value, re.I | re.A):
         return _time_source(spec, avail, functions, no, number, name, value)
-    spec.out.append(error("LG007", f"B{number}: {name.upper()}={(value or '')[:30]!r} is not a time: write seconds as 5.00s (to 99.99s), "
+    spec.out.append(error("LG007", f"B{number}: {name.upper()}={(value or '')[:30]!r} is not a time: write seconds as 5.00s or 0.5s (to 99.99s), "
                                    "minutes as 05:30m (to 99:59m), hours as 12:30h (to 99:59h), or another block, T=B3", no))
 
 
