@@ -191,8 +191,9 @@ def _open_zip(data: bytes) -> zipfile.ZipFile:
 
 
 def _read_entry(archive: zipfile.ZipFile, info: zipfile.ZipInfo, size: int) -> bytes:
-    """The first `size` bytes of an entry. A warning from zipfile is an error: since Python 3.12 it warns about entries that overlap
-    (a zip bomb shape) and prints the entry's name, whole, to stderr, so the name would reach the terminal uncapped and unescaped."""
+    """The first `size` bytes of an entry. A warning from zipfile is an error: `ZipFile.open` of Python 3.14.8 warns about entries that
+    overlap (a zip bomb shape; 3.9.6 has no such check) and prints the entry's name, whole, to stderr, so the name would reach the terminal
+    uncapped and unescaped. That is the only warning on the read path that takes text from the file."""
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         try:

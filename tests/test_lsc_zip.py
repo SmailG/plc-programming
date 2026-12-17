@@ -246,7 +246,7 @@ class OverlappingEntries(unittest.TestCase):
                 for info in archive.infolist():
                     archive.open(info).close()
         if not seen:
-            self.skipTest("this Python's zipfile does not warn about overlapping entries (it has no check before 3.12)")
+            self.skipTest("this Python's zipfile does not warn about overlapping entries (3.9.6 has no such check, 3.14.8 does)")
         self.assertEqual(classify(data).kind, UNKNOWN)
         for main in (lsc_stream.main, lsc_to_logospec.main):
             with tempfile.TemporaryDirectory() as tmp:
