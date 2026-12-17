@@ -33,7 +33,7 @@ plugin, not Siemens guidance;** state that when you propose it. The worked examp
 ## Safety contactor feedback and no restart
 
 Design recommendation (the usual rule that resetting a stop circuit must not restart the machine is in IEC 60204-1, which is not among the sources here: unverified). LOGO! is not in the emergency-stop chain; it
-reads the safety contactor's auxiliary contact (I7 in the example) as status. Use that status for two things only: a lamp, and a gate that keeps the program from running while the contactor is open and from
+reads the safety contactor's auxiliary contact (I7 in the example) as status. Use that status for three things only: a lamp, a report to another system, and a gate that keeps the program from running while the contactor is open and from
 restarting on its own when the contactor closes again.
 
 - Gate every run command with the status (`AND` with I7), so the commands drop once the input reads the contactor as open and a status output such as RUNNING follows. That takes the input's

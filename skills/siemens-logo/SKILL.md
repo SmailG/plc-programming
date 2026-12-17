@@ -33,7 +33,7 @@ are all `LOGO 0BA8` in a spec ([S] preface, p. 3; [H] §1.8, p. 27). When Modbus
 | Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | Soft Comfort V9.0 or later, then downloaded; no circuit editing on the device ([M9] pp. 23, 126) |
 
 Detail and sources: [references/generations-and-hardware.md](references/generations-and-hardware.md). The 0BA6/0BA7 manual (04/2011) covers both generations, so
-every fact names its generation. **The validator does not accept `LOGO 9`** (the memory table of [M9] pp. 110-112 is not transcribed, so its memory check could not run; LG005 says so): design for LOGO! 9 only from the LOGO! 9 section of the generations reference and check memory by hand. If the user's device or Soft Comfort version is newer than the references (a later LOGO! 8 revision, a later LOGO! 9 one), say what is unverified and ask.
+every fact names its generation. **The validator does not accept `LOGO 9`** (the memory table of [M9] pp. 110-112 is not transcribed, so its memory check could not run; LG005 says so): design for LOGO! 9 only from the LOGO! 9 section of the generations reference and check memory by hand. A LOGO! 9 design cannot be validated yet: keep it as a text file that is not named `.logospec` (for example `lift.logo9.txt`), because a `LOGO 9` spec fails the hook on every edit, until the memory table is transcribed. If the user's device or Soft Comfort version is newer than the references (a later LOGO! 8 revision, a later LOGO! 9 one), say what is unverified and ask.
 
 ## Procedure
 

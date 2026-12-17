@@ -7,7 +7,7 @@ and an example in skills/siemens-logo/references/circuit-spec-format.md):
     BASE 230RC                      base module
     MODULE DM8 230R                 zero or more expansion modules, one per line
     IO I1 S_FAST  # free text       optional: names a terminal, which must exist on this hardware
-    B1 AND I1 !I2 B4 ; ret=off ; T=5s  # block: function, inputs, then ; fields; # starts a comment
+    B1 ON_DELAY !I2 ; ret=off ; T=5s  # block: function, inputs, then ; fields; # starts a comment
     Q1 = B5                         an output or flag is written by exactly one source
 
 Rules: LG001 resource limit (blocks, program bytes, retentive bytes, shift registers), LG002 an output or flag written twice (a warning

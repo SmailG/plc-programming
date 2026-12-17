@@ -15,6 +15,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from logo_support import raw_check_logo  # noqa: E402
+import plccheck.logo as logo  # noqa: E402
 from plccheck.logo import logo_summary  # noqa: E402
 from plccheck.logo_data import PLACEHOLDER, RET_NEAR_MISSES  # noqa: E402
 
@@ -121,6 +122,12 @@ class PlaceholderForAValueNotKnownYet(unittest.TestCase):
         self.assertIn("REM 0/250", logo_summary(HEAD + "B1 UPDOWN_COUNTER I1 I2 ; ret=?\nQ1 = B1\n"))
         self.assertIn("REM 5/250", logo_summary(HEAD + "B1 UPDOWN_COUNTER I1 I2 ; ret=on\nQ1 = B1\n"))  # control
         self.assertEqual(severities("B1 UPDOWN_COUNTER I1 I2 ; ret=maybe\nQ1 = B1\n"), ["error"])  # control: another value is still refused
+
+
+class TheModuleDocstringExample(unittest.TestCase):
+    def test_its_block_line_draws_no_finding(self):
+        line = next(l for l in logo.__doc__.splitlines() if l.strip().startswith("B1 ")).split("#")[0]  # the header lines of the example are on the lines above it
+        self.assertEqual([f.code for f in raw_check_logo("LOGO 0BA6\nBASE 230RC\n" + line + "\nQ1 = B1\n")], [])
 
 
 class DocumentedInTheFormatReference(unittest.TestCase):
