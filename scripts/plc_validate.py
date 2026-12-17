@@ -202,6 +202,21 @@ def hook_main() -> int:
     return 0
 
 
+def _print_report(results: list) -> None:
+    """The findings of each file, and after a `.logospec`'s own the LOGO! totals line."""
+    # A message can quote a non-ASCII name (a fullwidth digit); a console encoding such as cp1252 cannot encode it, so escape it.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
+    for path, fmt, findings in results:
+        for f in findings:
+            print(f.format(str(path)))
+        if fmt == "logo":  # also with no findings: the totals to compare with Soft Comfort's Determine LOGO!
+            summary = logo_summary(decode(path.read_bytes())[0])
+            if summary:
+                print(f"{path}: {summary}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paths", nargs="*")
@@ -235,17 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             "files": [{"path": str(p), "format": fmt, "findings": [f.as_dict(str(p)) for f in fs]} for p, fmt, fs in results],
         }, indent=2))
     else:
-        # A message can quote a non-ASCII name (a fullwidth digit); a console encoding such as cp1252 cannot encode it, so escape it.
-        reconfigure = getattr(sys.stdout, "reconfigure", None)
-        if reconfigure is not None:
-            reconfigure(errors="backslashreplace")
-        for path, fmt, findings in results:
-            for f in findings:
-                print(f.format(str(path)))
-            if fmt == "logo":  # also with no findings: the totals to compare with Soft Comfort's Determine LOGO!
-                summary = logo_summary(decode(path.read_bytes())[0])
-                if summary:
-                    print(f"{path}: {summary}")
+        _print_report(results)
         print(f"{checked} file(s) checked: {n_err} error(s), {n_warn} warning(s). Structural checks only, not a compile.")
     if checked == 0:
         print("no recognised PLC files", file=sys.stderr)
