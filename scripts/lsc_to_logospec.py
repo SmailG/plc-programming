@@ -77,12 +77,11 @@ def convert(args: argparse.Namespace) -> int:
 def run_compare(args: argparse.Namespace) -> int:
     text = read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8")
     errors = design_errors(text)  # the validator's errors, a missing LOGO or BASE line included; its warnings do not stop the compare
-    designed, _ = circuit_from_spec(text)
-    if errors or not designed.generation:
+    if errors:
         for finding in errors[:MAX_DESIGN_ERRORS]:
             print(safe_text(finding.format(args.compare), MAX_LINE), file=sys.stderr)
-        raise LscError("the designed spec has %d error(s) the validator reports%s, so it cannot be compared"
-                       % (len(errors), "" if errors else " (no LOGO line)"))
+        raise LscError("the designed spec has %d error(s) the validator reports, so it cannot be compared" % len(errors))
+    designed, _ = circuit_from_spec(text)
     _, actual = load_circuit(args.file)
     differences, not_compared = compare(designed, actual)
     for finding in differences:
@@ -110,10 +109,7 @@ def _refuse_output(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
     """The output must not be the input (by any spelling, link or hard link) and must not be named like a circuit file."""
     if args.output.lower().endswith(CIRCUIT_SUFFIXES):
         parser.error("-o %s: an output named like a circuit file (%s) is refused" % (safe_text(args.output, 80), ", ".join(CIRCUIT_SUFFIXES)))
-    same = Path(args.output).resolve() == Path(args.file).resolve()
-    if not same and os.path.exists(args.output) and os.path.exists(args.file):
-        same = os.path.samefile(args.output, args.file)
-    if same:
+    if os.path.exists(args.output) and os.path.exists(args.file) and os.path.samefile(args.output, args.file):  # any spelling, link or hard link
         parser.error("-o %s is the same file as the input: it would be overwritten" % safe_text(args.output, 80))
 
 

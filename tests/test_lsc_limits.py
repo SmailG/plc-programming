@@ -103,6 +103,34 @@ class Caps(unittest.TestCase):
             done = subprocess.run([sys.executable, "-I", "-c", code, fifo], capture_output=True, text=True, timeout=10)
         self.assertIn("not a regular file", done.stdout)
 
+    def test_the_read_is_asked_for_one_byte_more_than_the_cap_and_no_more(self):
+        asked = []
+        real_fdopen = os.fdopen
+
+        class Spy:
+            def __init__(self, handle):
+                self.handle = handle
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return self.handle.__exit__(*exc)
+
+            def fileno(self):
+                return self.handle.fileno()
+
+            def read(self, size=-1):
+                asked.append(size)
+                return self.handle.read(size)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "g.lsc"
+            path.write_bytes(b"x" * 5)
+            with mock.patch.object(os, "fdopen", lambda fd, mode: Spy(real_fdopen(fd, mode))), mock.patch.object(container, "MAX_FILE_BYTES", 9):
+                self.assertEqual(read_file(str(path)), b"x" * 5)
+        self.assertEqual(asked, [10])
+
     def test_a_file_that_grows_past_the_cap_after_the_size_check_is_refused(self):
         class SmallWhenChecked:
             st_mode, st_size = stat.S_IFREG, 3  # what fstat said; the file holds 10 bytes by the time it is read

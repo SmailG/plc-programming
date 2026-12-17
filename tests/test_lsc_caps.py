@@ -51,6 +51,23 @@ class CommentLines(unittest.TestCase):
         self.assertEqual(circuit.total_unknowns(), 0)
         self.assertNotIn("not shown", write_logospec(circuit, "t.lsc"))
 
+    def test_the_circuit_notes_are_cut_first_and_at_the_cap(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        outs = [B("OutputBlock", k, [In("1", i1, neg=True)], prefix="Q") for k in range(1, 5)]  # four inverted outputs: four circuit notes
+        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 2):
+            circuit = extract_circuit(parse_stream(circuit_bytes([i1] + outs)))
+        self.assertEqual(len(circuit.notes), 2 + 1)
+        self.assertEqual(circuit.total_unknowns(), 4 + 1)
+
+    def test_what_the_terminal_comments_use_is_not_left_for_the_block_notes(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        pulses = [B("AsymPulseGeneratorBlock", k, [In("En", i1)]) for k in range(1, 4)]  # TH and TL are `?` with a note each: six block notes
+        outs = [B("OutputBlock", k, [In("1", pulses[0])], prefix="Q") for k in (1, 2)]
+        with mock.patch.object(circuit_module, "MAX_COMMENT_LINES", 3):
+            circuit = extract_circuit(parse_stream(circuit_bytes([i1] + pulses + outs, comments={"Q1": "a", "Q2": "b"})))
+        block_notes = sum(len(b.notes) for b in circuit.blocks.values())
+        self.assertEqual((len(circuit.terminal_comments), block_notes, len(circuit.notes)), (2, 1, 1))
+
     def test_notes_that_carry_an_unknown_keep_their_count_when_their_line_is_cut(self):
         i1 = B("InputBlock", 1, prefix="I")
         blocks = [i1] + [B("MessageBlock", k, [In("En", i1)]) for k in range(1, 8)]

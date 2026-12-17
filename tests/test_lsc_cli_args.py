@@ -24,7 +24,7 @@ import lsc_stream  # noqa: E402
 import lsc_to_logospec  # noqa: E402
 
 from lsc_circuit_synth import B, In, circuit_bytes  # noqa: E402
-from test_lsc_to_logospec import complete_circuit  # noqa: E402
+from test_lsc_to_logospec import complete_circuit, run  # noqa: E402
 
 
 def titled_circuit(title: str) -> bytes:
@@ -129,6 +129,22 @@ class Encodings(unittest.TestCase):
         text = done.stdout.decode("cp1252")
         self.assertIn("\\u4e2d\\u6587", text)  # what cp1252 cannot encode is written as an escape
         self.assertIn("\xfc", text)               # and what it can is written as itself
+
+    def test_a_usage_error_naming_a_character_the_console_cannot_encode_is_exit_2_in_both(self):
+        for script in ("lsc_to_logospec.py", "lsc_stream.py"):
+            with self.subTest(script):
+                env = dict(os.environ, PYTHONIOENCODING="cp1252")
+                done = subprocess.run([sys.executable, "-B", str(SCRIPTS / script), "x.lsc", "--\u4e2d"], capture_output=True, env=env, timeout=60)
+                self.assertEqual(done.returncode, 2, done.stderr)
+                self.assertIn(b"\\u4e2d", done.stderr)
+
+    def test_a_difference_that_quotes_a_name_from_the_file_prints_it_escaped(self):
+        design = "LOGO 0BA8\nBASE 12/24RCE\nB1 NOT I1\nQ1 = B1\n"
+        status, out, _ = run(titled_circuit(self.TITLE), designed=design)
+        self.assertEqual(status, 1)
+        self.assertIn("IO I1 name: design none, file", out)
+        self.assertIn("\\u010d", out)
+        self.assertNotIn("\u010d", out)
 
     def test_the_summary_survives_it_too(self):
         with tempfile.TemporaryDirectory() as tmp:

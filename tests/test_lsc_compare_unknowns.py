@@ -77,6 +77,15 @@ class Invariant(unittest.TestCase):
         self.assertEqual(circuit.total_unknowns(), 1)
         self.assertIn("3 more comment lines not shown", not_compared[0].message)
 
+    def test_each_item_points_at_its_blocks_line_in_the_design_and_a_circuit_item_at_none(self):
+        i1 = B("InputBlock", 1, prefix="I")
+        relay = B("LatchingRelayBlock", 1, [In("S", i1), In("R"), In("Par", param=relay_parameter(True))])
+        circuit, text = converted(circuit_bytes([i1, relay, B("OutputBlock", 1, [In("1", i1, neg=True)], prefix="Q")]))
+        designed, _ = circuit_from_spec(text)
+        _, not_compared = compare(designed, circuit)
+        lines = {f.message.split(" not compared")[0]: f.line for f in not_compared}
+        self.assertEqual(lines, {"B1 ret=?": designed.blocks[1].line, "circuit: Q1 reads !I1": None})
+
     def test_a_file_side_placeholder_is_listed_once_not_twice(self):
         circuit, not_compared = self.check(every_kind_of_unknown())
         listed = [f.message for f in not_compared]

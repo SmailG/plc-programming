@@ -207,15 +207,18 @@ def relay_parameter(rem: Optional[bool] = False) -> Inst:
     return Inst(PLAIN_PARAMETER, fRemanence=None if rem is None else Inst(REMANENCE, fRemanence=rem))
 
 
-def amplifier(sensor: str, gain: int, offset: int, measured: Optional[Tuple[int, int]] = None, internal: Tuple[int, int] = (0, 1000),
-              ranges: bool = True) -> Inst:
+def amplifier(sensor: str, gain: int, offset: int, measured: Optional[Tuple[Any, Any]] = None, internal: Tuple[Any, Any] = (0, 1000),
+              ranges: bool = True, range_code: str = "I") -> Inst:
     """An amplifier parameter. The stored measured range is, by default, what the stored gain and offset imply over the internal range
-    (as in every sample that has one); `measured` stores another, `ranges=False` stores none."""
+    (as in every sample that has one); `measured` stores another, `ranges=False` stores none. `range_code` is the field type of the four
+    range fields (`I` as in the samples; `F` or `Z` for a file that stores something else there)."""
     if not ranges:
         sensor_cls = named(PKG + "dialog.comp.Measurement$" + sensor, SENSOR_FIELDS)
         return Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(sensor_cls, fGain=gain, fOffset=offset)))
     low, high = measured if measured is not None else tuple(value * gain // 100 + offset for value in internal)
-    sensor_cls = named(PKG + "dialog.comp.Measurement$" + sensor, SENSOR_FIELDS + RANGE_FIELDS)
+    fields = SENSOR_FIELDS + [(range_code, name, None) for _, name, _ in RANGE_FIELDS]
+    name = PKG + "dialog.comp.Measurement$" + sensor
+    sensor_cls = named(name, fields) if range_code == "I" else Cls(name, fields)  # `named` keeps one layout per class name
     return Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(
         sensor_cls, fGain=gain, fOffset=offset, fMinMeasuredValue=low, fMaxMeasuredValue=high, fMinInternalValue=internal[0], fMaxInternalValue=internal[1])))
 

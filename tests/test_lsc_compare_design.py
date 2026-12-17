@@ -62,9 +62,9 @@ class DesignErrors(unittest.TestCase):
         self.assertNotEqual(run(complete_circuit(), designed=design)[0], 2)
 
     def test_a_design_with_no_logo_line_says_why(self):
-        status, _, err = run(complete_circuit(), designed="B1 NOT I1\nQ1 = B1\n")
+        status, _, err = run(complete_circuit(), designed="BASE 12/24RCE\nB1 NOT I1\nQ1 = B1\n")  # only the LOGO line is missing
         self.assertEqual(status, 2)
-        self.assertIn("error LG005", err)
+        self.assertIn("missing the LOGO <generation> line", err)
 
     def test_a_design_that_cannot_be_read_says_why(self):
         import contextlib, io, tempfile

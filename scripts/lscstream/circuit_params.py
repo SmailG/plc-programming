@@ -107,7 +107,7 @@ def raw_values(root: Any) -> str:
     queue = collections.deque([("", root, 0)])
     seen = {id(root)}
     looked = fields = 0
-    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES and fields < RAW_FIELDS:
+    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):
