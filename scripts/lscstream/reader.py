@@ -57,18 +57,27 @@ def decode_modified_utf8(raw: bytes) -> str:
     return text.encode("utf-16-le", "surrogatepass").decode("utf-16-le")
 
 
+class CellBudget:
+    """The stored values still available to the streams of one container: the members of a zip share the budget one stream has, so many
+    small members cannot each cost a whole one."""
+
+    def __init__(self) -> None:
+        self.remaining = MAX_CELLS
+
+
 class _Reader:
-    def __init__(self, data: bytes):
+    def __init__(self, data: bytes, limit: int):
         self.data = data
         self.end = len(data)
         self.pos = 0
         self.handles: List[Any] = []
         self.cells = 0
+        self.limit = limit
 
     def spend(self, cells: int, at: int) -> None:
         """Count stored values against MAX_CELLS before they are built."""
         self.cells += cells
-        if self.cells > MAX_CELLS:
+        if self.cells > self.limit:
             raise LscError("more than %d stored values (the parse budget)" % MAX_CELLS, at)
 
     def take(self, n: int) -> int:
@@ -305,11 +314,17 @@ def drive(reader: _Reader, root: _Gen) -> Any:
     return result
 
 
-def read_objects(data: bytes) -> Tuple[List[Any], List[Any], int, int]:
-    """Parse the contents after the magic, which the caller has checked. Returns (top-level items, handles, end offset, stored values)."""
+def read_objects(data: bytes, budget: Optional[CellBudget] = None) -> Tuple[List[Any], List[Any], int, int]:
+    """Parse the contents after the magic, which the caller has checked. Returns (top-level items, handles, end offset, stored values).
+
+    The values it stores are taken from `budget` (a stream parsed with none gets a whole one), whether it parses or not."""
     if len(data) > MAX_FILE_BYTES:
         raise LscError("%d bytes is over the %d byte limit" % (len(data), MAX_FILE_BYTES))
-    reader = _Reader(data)
+    budget = budget if budget is not None else CellBudget()
+    reader = _Reader(data, budget.remaining)
     reader.pos = 4
-    items = drive(reader, reader.top_level())
+    try:
+        items = drive(reader, reader.top_level())
+    finally:
+        budget.remaining = max(0, budget.remaining - reader.cells)
     return items, reader.handles, reader.pos, reader.cells

@@ -37,6 +37,7 @@ from lscstream.container import (  # noqa: E402
     ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
 )
 from lscstream.errors import LscError  # noqa: E402
+from lscstream.reader import CellBudget  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
 MAX_TEXT = 120        # characters of one string from a file
@@ -56,7 +57,7 @@ def _header_line(info: Container) -> str:
     return "header: %r  (saver %d.%d, zoom-like value %d, %d figure objects)" % (list(info.header or ()), major, minor, zoom, figures)
 
 
-def summarize_stream(data: bytes, indent: str = "") -> Tuple[List[str], int]:
+def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget] = None) -> Tuple[List[str], int]:
     """Summary lines and an exit code for the bytes of one circuit file."""
     info = classify(data)
     lines = ["kind: " + info.kind, "size: %d bytes" % len(data)]
@@ -69,7 +70,7 @@ def summarize_stream(data: bytes, indent: str = "") -> Tuple[List[str], int]:
         lines.append("not a circuit file: " + _text(info.reason, MAX_MESSAGE))
         return [indent + line for line in lines], EXIT_FATAL
     try:
-        stream = parse_stream(data)
+        stream = parse_stream(data, budget)
     except LscError as exc:
         leftover = len(data) - (exc.offset or 0)
         lines += ["damaged: %s" % _text(exc, MAX_MESSAGE), "leftover bytes: %d (from offset %d)" % (leftover, exc.offset or 0)]
@@ -99,6 +100,7 @@ def summarize_zip(data: bytes, info: Container) -> Tuple[List[str], int]:
     if len(info.members) > MAX_MEMBER_ROWS:
         lines.append("... and %d more members" % (len(info.members) - MAX_MEMBER_ROWS))
     circuits = [member for member in info.members if member.kind is not None]
+    budget = CellBudget()  # the members share what one stream may build
     for member in circuits[:MAX_MEMBER_ROWS]:
         lines.append("--- member %s" % quote_text(member.name, MAX_TEXT))
         try:
@@ -107,7 +109,7 @@ def summarize_zip(data: bytes, info: Container) -> Tuple[List[str], int]:
             lines.append("  damaged: %s" % _text(exc, MAX_MESSAGE))
             code = max(code, EXIT_FATAL)
             continue
-        inner_lines, inner_code = summarize_stream(inner, "  ")
+        inner_lines, inner_code = summarize_stream(inner, "  ", budget)
         lines += inner_lines
         code = max(code, inner_code)
     if len(circuits) > MAX_MEMBER_ROWS:

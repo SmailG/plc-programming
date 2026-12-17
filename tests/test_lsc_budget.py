@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 
 from lscstream import reader  # noqa: E402
 from lscstream.container import parse_stream  # noqa: E402
+from lscstream.errors import LscError  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
 
 from test_lsc_hostile import OBJECT, failure  # noqa: E402
@@ -114,6 +115,36 @@ class Budget(unittest.TestCase):
 
     def test_the_budget_is_far_above_what_a_real_circuit_needs(self):
         self.assertGreaterEqual(reader.MAX_CELLS, 10 * 206_625)  # ten times the cells of the largest sample file
+
+
+class SharedBudget(unittest.TestCase):
+    """The members of one zip share a budget: many small hostile members cost one budget, not one each."""
+
+    def test_streams_parsed_with_one_budget_spend_it_together(self):
+        data = level_chain(10, 3)  # 35 cells
+        with mock.patch.object(reader, "MAX_CELLS", 100):
+            budget = reader.CellBudget()
+            self.assertEqual(parse_stream(data, budget).cells, 35)
+            self.assertEqual(budget.remaining, 65)
+            parse_stream(data, budget)
+            self.assertEqual(budget.remaining, 30)
+            with self.assertRaises(LscError) as caught:
+                parse_stream(data, budget)
+        self.assertIn("100 stored values", caught.exception.reason)
+        self.assertEqual(budget.remaining, 0)
+
+    def test_what_a_stream_spent_before_it_failed_is_not_given_back(self):
+        data = level_chain(10, 3)[:-9]  # truncated: damaged after most of its cells
+        with mock.patch.object(reader, "MAX_CELLS", 100):
+            budget = reader.CellBudget()
+            with self.assertRaises(LscError):
+                parse_stream(data, budget)
+        self.assertLess(budget.remaining, 100)
+
+    def test_a_stream_parsed_with_no_budget_gets_a_whole_one(self):
+        with mock.patch.object(reader, "MAX_CELLS", 40):
+            self.assertEqual(parse_stream(level_chain(10, 3)).cells, 35)
+            self.assertEqual(parse_stream(level_chain(10, 3)).cells, 35)
 
 
 if __name__ == "__main__":

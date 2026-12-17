@@ -20,7 +20,7 @@ import zlib
 from typing import Optional, Tuple
 
 from .errors import LscError
-from .reader import MAGIC, MAX_FILE_BYTES, read_objects
+from .reader import MAGIC, MAX_FILE_BYTES, CellBudget, read_objects
 from .model import Stream
 
 PLAIN = "plain"
@@ -199,12 +199,14 @@ def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Member:
     return Member(info.filename, info.file_size, kind)
 
 
-def parse_stream(data: bytes) -> Stream:
-    """Parse a plain LSC stream into its object graph. An encrypted file, a zip or anything else is an LscError."""
+def parse_stream(data: bytes, budget: Optional[CellBudget] = None) -> Stream:
+    """Parse a plain LSC stream into its object graph. An encrypted file, a zip or anything else is an LscError.
+
+    `budget` is shared by the streams of one zip project (the stored values they may build together); with none, the stream gets its own."""
     info = classify(data)
     if info.kind == ENCRYPTED:
         raise LscError(ENCRYPTED_NOTE)
     if info.kind != PLAIN:
         raise LscError("not a plain LSC stream: " + (info.reason or info.kind))
-    items, handles, end, cells = read_objects(data)
+    items, handles, end, cells = read_objects(data, budget)
     return Stream(info.header, items[1:], handles, end, len(data), cells)  # items[0] is the header block classify read

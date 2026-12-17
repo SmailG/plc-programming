@@ -10,6 +10,7 @@ import io
 import sys
 import unittest
 import zipfile
+from unittest import mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -92,6 +93,20 @@ class Lists(unittest.TestCase):
         self.assertEqual(out.count("--- member "), lsc_stream.MAX_MEMBER_ROWS)
         self.assertIn("3 more circuit members not summarised", out)
         self.assertEqual(code, 1)
+
+
+class SharedParseBudget(unittest.TestCase):
+    def test_the_members_of_a_zip_share_one_parse_budget_in_the_summary(self):
+        from lscstream import reader
+        member = circuit()
+        with mock.patch.object(reader, "MAX_CELLS", 1_000):
+            cells = reader.read_objects(member)[3]
+        data = zip_of([("%d.lsc" % n, member) for n in range(5)])
+        with mock.patch.object(reader, "MAX_CELLS", cells * 2 + cells // 2):  # room for two members and a half
+            code, out, _ = run(data, "p.mnp")
+        self.assertEqual(code, 2)
+        self.assertEqual(out.count("damaged: more than"), 3)
+        self.assertEqual(out.count("saver version"), 2)
 
 
 if __name__ == "__main__":
