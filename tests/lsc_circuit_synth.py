@@ -99,7 +99,7 @@ class Graph:
                 for code, name, _ in cls.fields:
                     self.value(code, v.values.get((cls.name, name), v.values.get(name)))
                 if cls.flags & SC_WRITE_METHOD:
-                    for item in v.annotation:
+                    for item in (v.annotation.get(cls.name, []) if isinstance(v.annotation, dict) else v.annotation):
                         e.block(item) if isinstance(item, bytes) else self.ref_or_write(item)
                     e.end_block()
 
@@ -175,7 +175,7 @@ class B:
             connectors.append(con)
         self.inst.values.update(fInConnectors=Arr("[L" + PKG + "InBlockConnector;", connectors), fOutConnectors=Arr("[L" + PKG + "OutBlockConnector;", [self.out]),
                                 **(extra or {}))
-        links = [Inst(PARAMETER_ANALOG_IN, fPreviousConnector=pin.link[1].out, fOwner=self.inst,
+        links = [Inst(PARAMETER_ANALOG_IN, fPreviousConnector=pin.link[1].out if pin.link[1] else None, fOwner=self.inst,
                       parameterItem=Inst(PARAMETER_ITEM, fIdentifier=pin.link[0])) for pin in inputs if pin.link]
         if links:
             self.inst.values["fParameterInConnectors"] = Inst(VECTOR, elementCount=len(links), elementData=Arr("[Ljava/lang/Object;", links))

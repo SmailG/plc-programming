@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set
 from . import circuit_params
 from .circuit_model import Assignment, Block, Circuit, LscUnsupported, Pin, clean_text, safe_text
 from .circuit_tables import (
-    BLOCK_PKG, CONNECTOR_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, REFUSED_CLASSES, SOURCE_CLASSES,
+    BLOCK_PKG, CONSTANT_CLASSES, FUNCTION_OF_CLASS, GENERATION_OF_HARDWARE, LADDER_DIAGRAM, REFUSED_CLASSES, SOURCE_CLASSES,
     TARGET_CLASSES, hardware_simple_name, terminals,
 )
 from .errors import LscError
@@ -113,7 +113,7 @@ def _read_pin(connector: Obj, where: str) -> Pin:
 
 
 def _is_parameter_pin(connector: Obj) -> bool:
-    return connector.is_a(CONNECTOR_PKG + "ParameterInBlockConnector") or connector.get("fParameter", default=None) is not None
+    return connector.get("fParameter", default=None) is not None
 
 
 def _function_block(source: Obj, function: str, generation: str) -> Block:

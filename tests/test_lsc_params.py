@@ -149,10 +149,16 @@ class Undecoded(unittest.TestCase):
     def test_every_key_of_a_function_that_is_not_decoded_is_a_placeholder_with_the_raw_values(self):
         pulse = B("AsymPulseGeneratorBlock", 1, [In("En"), In("Inv"), In("Par", param=timer("Minutes", 1800000, False))])
         circuit, block = block_of(pulse)
-        self.assertEqual((block.params, block.retentive), ({"TH": "?", "TL": "?"}, "?"))
+        self.assertEqual((block.params, block.retentive), ({"TH": "?", "TL": "?"}, "off"))
         self.assertIn("fTimer.fParamTimeUnit=Minutes", block.notes[0])
         self.assertIn("fTime=1800000", block.notes[0])
-        self.assertEqual(block.unknowns, 3)
+        self.assertEqual(block.unknowns, 2)
+
+    def test_a_stored_true_remanence_is_a_placeholder_because_no_oracle_shows_a_retentive_block(self):
+        pulse = B("AsymPulseGeneratorBlock", 1, [In("En"), In("Inv"), In("Par", param=timer("Minutes", 1800000, True))])
+        _, block = block_of(pulse)
+        self.assertEqual(block.retentive, "?")
+        self.assertIn("stored remanence True", block.notes[-1])
 
     def test_a_function_with_parameters_the_spec_has_no_key_for_says_so(self):
         pulse = B("PulseRelayBlock", 1, [In("Trg"), In("S"), In("R"), In("Par", param=relay_parameter(False))])

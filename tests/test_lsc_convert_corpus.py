@@ -1,0 +1,83 @@
+"""Opt-in: the converter against real Soft Comfort files, which are never committed.
+
+    LSC_SAMPLES=/path/to/dir python3 -m unittest tests.test_lsc_convert_corpus -v
+
+Every plain `.lsc` or `.lld` under the directory either converts or is refused with a reason from the list below (a ladder program, a class
+the spec cannot carry, a device class it does not cover), and never raises anything else. The converted text goes through the validator and every
+finding is collected: the only error allowed is the missing BASE line (the files do not say which base module the program is for), and the
+warnings must be of the kinds below. A finding of any other kind fails the test with its file, so a reader bug is not lost in a count. Encrypted
+files and zips are skipped (the container layer's tests cover them). Without the variable the test is skipped. The files are other
+people's: they are read as bytes, nothing in them is run.
+"""
+
+from __future__ import annotations
+
+import collections
+import os
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE))
+
+from lscstream.circuit import extract_circuit  # noqa: E402
+from lscstream.circuit_model import LscUnsupported  # noqa: E402
+from lscstream.container import PLAIN, classify, parse_stream, read_file  # noqa: E402
+from lscstream.logospec_text import write_logospec  # noqa: E402
+from plccheck.logo import check_logo  # noqa: E402
+
+from test_lsc_corpus import sample_files  # noqa: E402
+
+SAMPLES = os.environ.get("LSC_SAMPLES")
+EXPECTED_REFUSALS = (
+    "this is a ladder (LAD) program",
+    "the device class",                      # Logo4, Logo5, Asi0, Unknown: no generation in the spec
+    "UDFBlock", "DeputyBlock", "DataLogBlock", "KeyInputBlock", "NetworkNodeBlock", "AnalogNetworkNodeBlock", "SOutputBlock", "SAnalogOutputBlock",
+)
+# Warnings a real program legitimately gets: `?` placeholders (LG007), an output nothing reads (LG008), a flag only a partner can write (LG003),
+# a name given to two terminals (LG005).
+EXPECTED_WARNINGS = {"LG003", "LG005", "LG007", "LG008"}
+EXPECTED_ERROR = "missing the BASE <module> line"
+
+
+@unittest.skipUnless(SAMPLES and os.path.isdir(SAMPLES), "set LSC_SAMPLES to a directory of .lsc/.lld files to run the converter corpus test")
+class ConvertCorpus(unittest.TestCase):
+    def test_every_plain_file_converts_or_is_refused_for_a_named_reason_and_the_spec_validates(self):
+        counts = collections.Counter()
+        refusals = collections.Counter()
+        findings = collections.Counter()
+        for path in sample_files(SAMPLES):
+            label = str(path.relative_to(SAMPLES))
+            if not str(path).lower().endswith((".lsc", ".lld")):
+                continue
+            data = read_file(str(path))
+            if classify(data).kind != PLAIN:
+                counts["skipped (not plain)"] += 1
+                continue
+            with self.subTest(label):
+                stream = parse_stream(data)
+                try:
+                    circuit = extract_circuit(stream)
+                except LscUnsupported as exc:
+                    self.assertTrue(any(name in str(exc) for name in EXPECTED_REFUSALS), "%s: %s" % (label, exc))
+                    refusals[str(exc).split(":")[0][:60]] += 1
+                    counts["refused"] += 1
+                    continue
+                text = write_logospec(circuit, path.name)
+                counts["converted, complete" if circuit.total_unknowns() == 0 else "converted, with unknowns"] += 1
+                for finding in check_logo(text):
+                    findings[(finding.severity, finding.code)] += 1
+                    if finding.severity == "error":
+                        self.assertEqual(finding.message, EXPECTED_ERROR, "%s: %s" % (label, finding.format(label)))
+                    else:
+                        self.assertIn(finding.code, EXPECTED_WARNINGS, "%s: %s" % (label, finding.format(label)))
+        self.assertGreater(sum(counts.values()), 0, "no plain .lsc or .lld file under " + str(SAMPLES))
+        print("files: %s" % dict(counts))
+        print("refusals: %s" % dict(refusals))
+        print("validator findings (severity, code): %s" % dict(sorted(findings.items())))
+
+
+if __name__ == "__main__":
+    unittest.main()

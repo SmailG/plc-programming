@@ -3,7 +3,7 @@
 Decoded (each against a PDF print, a screenshot or a README that sits beside a public sample, checked by hand):
   time T of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, stored in milliseconds, for the units HighResolutionSeconds ("05:00s") and Minutes ("02:00m");
   gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100);
-  the retentive setting `ret=off` of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY (stored false is "Rem = off").
+  the retentive setting `ret=off` of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE (stored false is "Rem = off").
 Everything else is `?` with the raw stored values in a comment. No oracle shows a retentive block, so a stored true is `ret=?`.
 """
 
@@ -35,7 +35,7 @@ NOT_CARRIED: Dict[str, str] = {
     "MATH_ERROR": "its settings", "AI_FILTER": "the sample count", "MAX_MIN": "its settings", "SOFTKEY": "its settings",
 }
 CONFIRMED_TIMER_FUNCTIONS = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH")
-CONFIRMED_REM_OFF = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH", "LATCHING_RELAY", "PULSE_RELAY")
+CONFIRMED_REM_OFF = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH", "LATCHING_RELAY", "PULSE_RELAY", "ASYNC_PULSE")
 CONFIRMED_SENSORS = ("Measurement$Sensor0to10V", "Measurement$SensorNoSensor")
 MAX_SECONDS_MS = 99_990       # 99.99 s, the largest a time in seconds can be
 MAX_MINUTES_MS = 99 * 60_000 + 59_000  # 99:59 m
@@ -66,7 +66,7 @@ def time_millis(text: str) -> Optional[int]:
     match = _SECONDS.fullmatch(word)
     if match is not None:
         fraction = match.group(2) or match.group(3) or ""
-        hundredths = int(fraction.ljust(2, "0")) if match.group(2) is not None else int(fraction or 0)
+        hundredths = int(fraction.ljust(2, "0")) if fraction else 0
         return int(match.group(1)) * 1000 + hundredths * 10
     match = _LONG.fullmatch(word)
     if match is None:
@@ -89,7 +89,7 @@ def raw_values(root: Any) -> str:
     queue = collections.deque([("", root, 0)])
     seen = {id(root)}
     looked = 0
-    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES:
+    while queue and looked < RAW_NODES:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):

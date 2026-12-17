@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import Dict, Optional, Tuple
 
 BLOCK_PKG = "DE.siemens.ad.logo.model.block."
-CONNECTOR_PKG = "DE.siemens.ad.logo.model."
 LADDER_DIAGRAM = "DE.siemens.ad.kop.model.WiringDiagramKop"
 
 # Instantiated hardware class (simple name) -> the spec's generation. Assumptions: the class number is the device generation

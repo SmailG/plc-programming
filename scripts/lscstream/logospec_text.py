@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Sequence
 
-from .circuit_model import Block, Circuit, clean_text, safe_text
+from .circuit_model import Block, Circuit, safe_text
 from .circuit_params import PARAM_KEYS
 from .circuit_tables import GENERATION_ASSUMPTIONS, terminals
 
@@ -38,7 +38,6 @@ def input_tokens(block: Block, generation: str) -> List[str]:
 
 def field_words(block: Block) -> List[str]:
     keys = [key for key in PARAM_KEYS.get(block.function, ()) if key in block.params]
-    keys += [key for key in block.params if key not in keys]
     words = ["%s=%s" % (key, block.params[key]) for key in keys]
     if block.retentive is not None:
         words.append("ret=%s" % block.retentive)
@@ -74,6 +73,6 @@ def write_logospec(circuit: Circuit, source: str, saver: Optional[str] = None, h
     for number in sorted(circuit.blocks):
         block = circuit.blocks[number]
         lines.append(block_line(block, circuit.generation))
-        lines += ["#   B%d %s" % (number, clean_text(note, 240)) for note in block.notes]
+        lines += ["#   B%d %s" % (number, note) for note in block.notes]
     lines += ["%s = %s" % (target, circuit.assigns[target].source) for target in sorted(circuit.assigns, key=_terminal_sort_key)]
     return "\n".join(lines) + "\n"
