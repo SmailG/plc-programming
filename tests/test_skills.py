@@ -120,7 +120,7 @@ class CrossReferences(unittest.TestCase):
     def test_skills_named_in_text_exist(self):
         names = {p.parent.name for p in (ROOT / "skills").glob("*/SKILL.md")}
         mention = re.compile(r"`(siemens|schneider|other-platforms|exchange-formats|iec-61131-3|iec-61499|"
-                             r"packml-isa88-opcua|develop|debug|convert|new-pou|review|validate)` skill")
+                             r"packml-isa88-opcua|siemens-logo|develop|debug|convert|new-pou|review|validate)` skill")
         for md in sorted(ROOT.rglob("*.md")):
             for m in mention.finditer(md.read_text(encoding="utf-8")):
                 with self.subTest(file=str(md.relative_to(ROOT)), skill=m.group(1)):

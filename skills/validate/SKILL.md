@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Run the plugin's structural validator on PLC files or directories (ST/SCL, PLCopen XML, IEC 61131-10, SimaticML, SIMATIC SD, TwinCAT, L5X/L5K, Control Expert XEF, IEC 61499, AutomationML, DEXPI, CSV) and explain the findings.
+description: Run the plugin's structural validator on PLC files or directories (ST/SCL, PLCopen XML, IEC 61131-10, SimaticML, SIMATIC SD, TwinCAT, L5X/L5K, Control Expert XEF, IEC 61499, AutomationML, DEXPI, CSV, LOGO! .logospec circuit specs) and explain the findings.
 argument-hint: "[paths...] [--xsd schema.xsd] [--strict]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 *plc_validate.py*)
@@ -30,6 +30,7 @@ Then:
    - `AM` AutomationML
    - `DX` DEXPI
    - `CS` CSV
+   - `LG` LOGO! circuit spec (`.logospec`): `LG001` resource limit, `LG002` double writer, `LG003` undefined or missing connection or a flag nobody writes (a warning for `M`/`AM` on 0BA7 and 0BA8), `LG004` function the generation lacks, `LG005` syntax, `LG006` blocks that feed each other (recursion), `LG007` block parameters (a time that is missing or unreadable, a key twice; an unknown key (for functions with a key list) or a `?` placeholder is a warning), `LG008` a block whose output nothing reads (warning), `LG009` more inputs than the function has terminals. The CLI also prints a `LOGO! <generation> totals:` line per `.logospec`: blocks, program bytes and REM bytes against the limits, to compare with Soft Comfort's Determine LOGO!
    - `XS` XSD
 2. **Say plainly that this is a structural check, not a compile.** Types, library symbols
    and cross-file references are not resolved.

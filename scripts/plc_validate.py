@@ -7,7 +7,7 @@
 Recognised: IEC ST / Siemens SCL (.st .scl), SIMATIC SD (.s7dcl), PLCopen XML TC6
 v2.0/v2.01, IEC 61131-10, SimaticML, TwinCAT (.TcPOU .TcDUT .TcGVL .TcIO), Rockwell
 L5X/L5K, Control Expert XEF/XSY, IEC 61499 (.fbt .adp .sub), AutomationML (.aml),
-DEXPI, CSV tag lists.
+DEXPI, CSV tag lists, LOGO! circuit specs (.logospec).
 
 A clean result means "structurally plausible". It is not a compile: no type checking,
 no cross-file symbol resolution. Say so when reporting results.
@@ -34,6 +34,7 @@ from plccheck.dexpi import check_dexpi  # noqa: E402
 from plccheck.findings import Finding, error, warning  # noqa: E402
 from plccheck.iec61499 import ROOTS as FB_ROOTS, check_iec61499  # noqa: E402
 from plccheck.logix import check_l5k, check_l5x  # noqa: E402
+from plccheck.logo import check_logo, logo_summary  # noqa: E402
 from plccheck.plcopen import IEC_61131_10_NS, TC6_NAMESPACES, check_iec61131_10, check_plcopen  # noqa: E402
 from plccheck.schneider import ROOTS as CX_ROOTS, check_control_expert  # noqa: E402
 from plccheck.simaticml import check_simatic_sd, check_simaticml  # noqa: E402
@@ -43,8 +44,9 @@ from plccheck.twincat import check_twincat  # noqa: E402
 from plccheck.xmlutil import XmlError, parse_bytes, sniff_root  # noqa: E402
 
 FORMATS = ("st", "simatic-sd", "plcopen", "iec61131-10", "simaticml", "twincat", "l5x", "l5k",
-           "control-expert", "iec61499", "aml", "dexpi", "csv")
-TEXT_EXT = {".st": "st", ".scl": "st", ".iecst": "st", ".s7dcl": "simatic-sd", ".l5k": "l5k", ".csv": "csv"}
+           "control-expert", "iec61499", "aml", "dexpi", "csv", "logo")
+TEXT_EXT = {".st": "st", ".scl": "st", ".iecst": "st", ".s7dcl": "simatic-sd", ".l5k": "l5k", ".csv": "csv",
+            ".logospec": "logo"}
 XML_EXT = {".xml", ".tcpou", ".tcdut", ".tcgvl", ".tcio", ".l5x", ".fbt", ".adp", ".sub", ".aml",
            ".xef", ".xsy", ".sys", ".res", ".dev", ".seg"}
 # In hook mode, never judge files that are ambiguous outside PLC work.
@@ -104,7 +106,7 @@ def run_xsd(path: Path, xsd: Path) -> list[Finding]:
     return [error("XS001", e.message, e.line) for e in schema.error_log]
 
 
-def check_file(path: Path, fmt: str | None, xsd: Path | None = None) -> tuple[str | None, list[Finding]]:
+def check_file(path: Path, fmt: str | None, xsd: Path | None = None, summaries: dict[Path, str | None] | None = None) -> tuple[str | None, list[Finding]]:
     fmt = fmt or detect(path)
     if fmt is None:
         return None, []
@@ -115,9 +117,11 @@ def check_file(path: Path, fmt: str | None, xsd: Path | None = None) -> tuple[st
         except XmlError as exc:
             return fmt, [error("XML001", str(exc), exc.line)]
         return None, []
-    if fmt in ("st", "simatic-sd", "l5k"):
+    if fmt in ("st", "simatic-sd", "l5k", "logo"):
         text, _ = decode(data)
-        findings = {"st": check_st_file, "simatic-sd": check_simatic_sd, "l5k": check_l5k}[fmt](text)
+        findings = {"st": check_st_file, "simatic-sd": check_simatic_sd, "l5k": check_l5k, "logo": check_logo}[fmt](text)
+        if fmt == "logo" and summaries is not None:
+            summaries[path] = logo_summary(text)  # from the text the findings came from, not a second read of the file
         return fmt, findings
     if fmt == "csv":
         return fmt, check_csv(data)
@@ -200,6 +204,21 @@ def hook_main() -> int:
     return 0
 
 
+def _print_report(results: list, summaries: dict[Path, str | None]) -> None:
+    """The findings of each file, and after a `.logospec`'s own the LOGO! totals line."""
+    # A message can quote a non-ASCII name (a fullwidth digit); a console encoding such as cp1252 cannot encode it, so escape it.
+    reconfigure = getattr(sys.stdout, "reconfigure", None)
+    if reconfigure is not None:
+        reconfigure(errors="backslashreplace")
+    for path, fmt, findings in results:
+        for f in findings:
+            print(f.format(str(path)))
+        if fmt == "logo":  # also with no findings: the totals to compare with Soft Comfort's Determine LOGO!
+            summary = summaries.get(path)
+            if summary:
+                print(f"{path}: {summary}")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paths", nargs="*")
@@ -215,12 +234,13 @@ def main(argv: list[str] | None = None) -> int:
         ap.print_usage(sys.stderr)
         return 2
     results = []
+    summaries: dict[Path, str | None] = {}
     checked = 0
     for path in iter_paths(args.paths):
         if not path.exists():
             print(f"{path}: not found", file=sys.stderr)
             return 2
-        fmt, findings = check_file(path, args.format, args.xsd)
+        fmt, findings = check_file(path, args.format, args.xsd, summaries)
         if fmt is None:
             continue
         checked += 1
@@ -233,9 +253,7 @@ def main(argv: list[str] | None = None) -> int:
             "files": [{"path": str(p), "format": fmt, "findings": [f.as_dict(str(p)) for f in fs]} for p, fmt, fs in results],
         }, indent=2))
     else:
-        for path, fmt, findings in results:
-            for f in findings:
-                print(f.format(str(path)))
+        _print_report(results, summaries)
         print(f"{checked} file(s) checked: {n_err} error(s), {n_warn} warning(s). Structural checks only, not a compile.")
     if checked == 0:
         print("no recognised PLC files", file=sys.stderr)

@@ -1,0 +1,249 @@
+"""LOGO! circuit spec checker: the checks added in the review of PR 13 (glued `;`, M8, module totals, IO lines, totals line). Each has input it
+must catch and a valid control; the parameter, unread-block, data-log and generation checks are in test_logo_params.py, the rest of the rules in
+test_logo.py, test_logo_checks.py and test_logo_flags.py."""
+
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "scripts"))
+
+from logo_support import HEADER, check_logo, codes, kinds  # noqa: E402
+import plc_validate  # noqa: E402
+from plccheck.logo import logo_summary  # noqa: E402
+
+VALIDATE = HERE.parent / "scripts" / "plc_validate.py"
+
+
+class SemicolonGluedToTheFunction(unittest.TestCase):
+    def test_a_field_may_follow_the_function_name_without_a_blank(self):
+        self.assertEqual(codes(HEADER + "B1 WEEKLY_TIMER; ret=off\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 AND;ret=on\nQ1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "B1 AND I1 I2;ret=off\nQ1 = B1\n"), [])  # control: glued to the last input worked before
+
+    def test_the_glued_field_is_read_not_dropped(self):
+        relays = "".join(f"B{n} EDGE_WIPING_RELAY;ret=on\n" for n in range(1, 64))  # 4 REM bytes each: 63 are over 250
+        self.assertEqual(codes(HEADER + relays), ["LG001@66"])
+        self.assertEqual(codes(HEADER + relays.replace("ret=on", "ret=off")), [])  # control
+        self.assertEqual(codes(HEADER + "B1 AND;ret=maybe\n"), ["LG005@4"])
+
+    def test_an_unknown_function_is_still_reported_by_its_name_alone(self):
+        found = check_logo(HEADER + "B1 FLIPFLOP; ret=off\n")
+        self.assertEqual([(f.code, f.line) for f in found], [("LG004", 4)])
+        self.assertIn("unknown function FLIPFLOP; see", found[0].message)  # the `;` is the message's own, not the name's
+
+
+class ModulesWithoutAKnownBase(unittest.TestCase):
+    def test_an_unknown_base_does_not_hide_a_bad_module(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM99\n"), ["LG005@2", "LG005@3"])
+        self.assertEqual(codes("LOGO 0BA6\nMODULE DM99\n"), ["LG005@None", "LG005@2"])  # no BASE line at all
+        self.assertEqual(codes("LOGO 0BA8\nBASE 777RC\nMODULE AM2 PT100\n"), ["LG005@2", "LG003@3"])  # not in the 0BA8 module list
+
+    def test_a_good_module_on_an_unknown_base_adds_nothing(self):
+        # The supply class of an unknown base is unknown, so the 230 V / low-voltage rule cannot apply.
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM8 230R\nMODULE DM8 24\n"), ["LG005@2"])
+
+    def test_the_generation_limits_still_apply_to_connections(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\nMODULE DM99\nB1 AND I25 X\n"), ["LG005@2", "LG005@3", "LG003@4"])
+
+
+class DuplicateIoName(unittest.TestCase):
+    def test_the_same_name_on_two_terminals_is_a_warning(self):
+        self.assertEqual(kinds(HEADER + "IO I1 start\nIO I2 START\n"), [("warning", "LG005", 5)])
+        self.assertEqual(kinds(HEADER + "IO I1 PB\nIO Q1 PB\n"), [("warning", "LG005", 5)])
+
+    def test_the_same_terminal_twice_and_distinct_names_are_unchanged(self):
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I01 B\n"), [("error", "LG005", 5)])  # one terminal, two lines: still an error
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I1 A\n"), [("error", "LG005", 5), ("warning", "LG005", 5)])  # both repeated
+        self.assertEqual(kinds(HEADER + "IO I1 A\nIO I2 B\n"), [])  # control
+
+
+class IoLines(unittest.TestCase):
+    def test_naming_an_open_connector_is_not_reading_it_as_an_input(self):
+        self.assertEqual(codes(HEADER + "IO X1 UNUSED\nB1 AND I1 X\nX1 = B1\n"), [])
+        self.assertEqual(codes(HEADER + "IO X17 TOO_FAR\n"), ["LG003@4"])  # control: the number is still checked (0BA6 has X1 to X16)
+        self.assertEqual(codes(HEADER + "B1 AND X1 X\n"), ["LG003@4"])  # control: as a block input X1 is still wrong
+
+    def test_naming_a_flag_is_not_reading_it(self):
+        self.assertEqual(codes("LOGO 0BA7\nBASE 230RCE\nIO M5 LATCH_FLAG\nIO NQ1 NET_OUT\n"), [])
+        self.assertEqual(codes(HEADER + "IO M5 LATCH_FLAG\nB1 AND M5 X\n"), ["LG003@5"])  # control: a real read still needs a writer
+
+    def test_an_io_line_for_something_that_is_no_terminal_is_unreadable(self):
+        for terminal in ("!I1", "Hi", "Lo", "X", "hi"):
+            with self.subTest(terminal=terminal):
+                self.assertEqual(codes(HEADER + f"IO {terminal} NAME\n"), ["LG005@4"])
+        self.assertEqual(codes(HEADER + "IO I1 NAME\nIO Q1 NAME2\nIO B1 TEXT\nB1 AND I1 X\n"), [])  # control: terminals and a block
+
+    def test_a_meaningless_io_line_does_not_count_as_a_given_terminal(self):
+        self.assertEqual(codes(HEADER + "IO !I1 A\nIO I1 B\n"), ["LG005@4"])
+
+
+class CliOutputEncoding(unittest.TestCase):
+    def test_a_non_ascii_name_in_a_finding_does_not_crash_a_legacy_console(self):
+        # A fullwidth digit is not ASCII, so the connection is unreadable and the message quotes it; cp1252 cannot encode it.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "wide.logospec"
+            path.write_text(HEADER + "B1 AND I\uff11\nQ1 = B1\n", encoding="utf-8")
+            env = {**os.environ, "PYTHONIOENCODING": "cp1252"}
+            r = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, env=env)
+        self.assertEqual(r.returncode, 1, r.stderr[-300:])
+        self.assertNotIn(b"Traceback", r.stderr)
+        self.assertIn(b"LG005", r.stdout)
+        self.assertIn(b"I\\uff11", r.stdout)  # escaped, not dropped
+
+
+class StartupFlagWrite(unittest.TestCase):
+    BODY = "B1 AND I1 X\n{target} = B1\nB2 AND M8 X\nQ1 = B2\n"
+
+    def test_a_line_that_writes_m8_is_a_warning_on_every_generation(self):
+        # [M] section 4.1, p. 139 and functions.md: the device sets M8 in the first cycle, then it is "usable like any flag", so a
+        # warning, not an error.
+        for gen, base in (("0BA6", "230RC"), ("0BA7", "230RCE"), ("0BA8", "230RCE")):
+            for target in ("M8", "m8", "M08"):
+                with self.subTest(gen=gen, target=target):
+                    found = check_logo(f"LOGO {gen}\nBASE {base}\n" + self.BODY.format(target=target))
+                    self.assertEqual([(f.severity, f.code, f.line) for f in found], [("warning", "LG002", 4)])
+                    self.assertIn("first cycle", found[0].message)
+
+    def test_other_flags_and_a_plain_read_of_m8_are_clean(self):
+        for target in ("M9", "M25", "M7"):  # M25 to M27 are written by the program, so they are ordinary flags here
+            with self.subTest(target=target):
+                self.assertEqual(codes(HEADER + self.BODY.format(target=target).replace("B2 AND M8 X", f"B2 AND {target} X")), [])
+        self.assertEqual(codes(HEADER + "B1 AND M8 X\nQ1 = B1\n"), [])  # control: reading the start-up flag needs no writer
+
+    def test_a_second_writer_of_m8_is_both_a_double_write_and_the_startup_warning(self):
+        text = HEADER + "B1 AND I1 X\nM8 = B1\nM8 = B1\n"
+        self.assertEqual(kinds(text), [("warning", "LG002", 5), ("error", "LG002", 6), ("warning", "LG002", 6)])
+
+
+class ModuleTotals(unittest.TestCase):
+    """A base and its modules cannot give more connectors than the generation addresses (24 I, 8 AI, 16 Q, 2 AQ on 0BA6)."""
+
+    def test_modules_over_the_generation_maximum_are_reported_once_per_kind_at_the_module_that_crosses(self):
+        text = "LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 5 + "MODULE AM2 AQ\n" * 3 + "MODULE AM2\n" * 5
+        found = [(f.code, f.line, f.message) for f in check_logo(text)]
+        self.assertEqual([(c, n) for c, n, _ in found], [("LG003", 4), ("LG003", 5), ("LG003", 9), ("LG003", 15)])
+        self.assertIn("digital outputs", found[0][2])  # 4 + 8 + 8 = 20 over 16, at the second DM16
+        self.assertIn("digital inputs", found[1][2])  # 8 + 8 + 8 + 8 = 32 over 24, at the third
+        self.assertIn("analog outputs", found[2][2])  # 4 over 2, at the second AM2 AQ
+        self.assertIn("analog inputs", found[3][2])  # 10 over 8, at the fifth AM2
+
+    def test_outputs_over_the_maximum_are_only_a_warning_because_inputs_up_to_i24_need_them(self):
+        # Modules have as many outputs as inputs: base 8 I / 4 Q plus two DM16 is 24 I and 20 Q. I24 is in the generation table.
+        found = kinds("LOGO 0BA6\nBASE 230RC\nMODULE DM16 230R\nMODULE DM16 230R\nB1 AND I24 X\nQ1 = B1\n")
+        self.assertEqual(found, [("warning", "LG003", 4)])
+        self.assertEqual([k[0] for k in kinds("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 3)], ["warning", "error"])  # Q, then I
+
+    def test_the_last_module_that_fits_is_clean(self):
+        # 12/24RC (8 I, 4 Q) + DM16 + DM8: 20 I, 16 Q. One AM2 AQ: 2 AQ. Four AM2: 8 AI from the modules alone.
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE DM16 24\nMODULE DM8 24\nMODULE AM2 AQ\n"), [])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM8 24\n" * 3), [])  # 4 + 12 = 16 Q
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM8 24\n" * 4), ["LG003@6"])  # 20 Q
+        self.assertEqual(codes("LOGO 0BA6\nBASE 230RC\n" + "MODULE AM2\n" * 4), [])
+
+    def test_the_onboard_analog_inputs_are_optional_so_they_do_not_make_modules_impossible(self):
+        # generations-and-hardware.md: "configure two or four, and modules added later continue the numbering after them".
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE AM2\n" * 4), [])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\n" + "MODULE AM2\n" * 5), ["LG003@7"])
+
+    def test_the_limits_are_the_generations(self):
+        # 0BA8 has 20 Q and 8 AQ: two DM16 fit, a third does not; four AM2 AQ fit.
+        base = "LOGO 0BA8\nBASE 24RCE\n"
+        self.assertEqual(codes(base + "MODULE DM16 24\n" * 2 + "MODULE AM2 AQ\n" * 4), [])
+        self.assertEqual(codes(base + "MODULE DM16 24\n" * 3), ["LG003@5", "LG003@5"])  # 28 Q and 32 I at once
+        self.assertEqual(codes(base + "MODULE AM2 AQ\n" * 5), ["LG003@7"])
+
+    def test_an_unknown_base_gives_no_totals_and_an_unknown_module_adds_none(self):
+        self.assertEqual(codes("LOGO 0BA6\nBASE 777RC\n" + "MODULE DM16 24\n" * 5), ["LG005@2"])
+        self.assertEqual(codes("LOGO 0BA6\nBASE 12/24RC\nMODULE DM16 24\nMODULE DM99\n"), ["LG005@4"])
+
+    def test_the_connectors_past_the_maximum_stay_unavailable(self):
+        text = "LOGO 0BA6\nBASE 12/24RC\n" + "MODULE DM16 24\n" * 3 + "B1 AND I25 X\nQ1 = B1\nQ17 = B1\n"
+        self.assertEqual(codes(text), ["LG003@4", "LG003@5", "LG003@6", "LG003@8"])  # I25 and Q17 are still not on the hardware
+        self.assertEqual(codes(text.replace("I25", "I24").replace("Q17", "Q16")), ["LG003@4", "LG003@5"])  # control: the limit itself is
+
+
+class TotalsLine(unittest.TestCase):
+    SPEC = HEADER + "B1 AND I1 X\nB2 OFF_DELAY B1 X ; T=1s ; ret=on\nQ1 = B2\n"  # 12 + 12 bytes, 3 REM bytes (ret=on)
+
+    def test_the_summary_is_the_numbers_the_limit_rule_computes(self):
+        self.assertEqual(logo_summary(self.SPEC),
+                         "LOGO! 0BA6 totals: blocks 2/200, program memory 24/3800 bytes, REM 3/250 bytes "
+                         "(estimate; compare Tools -> Determine LOGO!)")
+        self.assertIn("REM 0/250", logo_summary(self.SPEC.replace("ret=on", "ret=off")))  # control: ret=off costs no REM
+        self.assertIn("blocks 0/200", logo_summary(HEADER))  # an empty program still has a line
+
+    def test_the_limits_follow_the_generation(self):
+        self.assertIn("LOGO! 0BA8 totals: blocks 2/400, program memory 28/8500 bytes", logo_summary(self.SPEC.replace("0BA6", "0BA8").replace("230RC", "230RCE")))
+
+    def test_a_udf_is_named_as_left_out_and_no_generation_gives_no_line(self):
+        line = logo_summary("LOGO 0BA7\nBASE 230RCE\nB1 UDF I1 X\nB2 AND I1 X\n")
+        self.assertIn("program memory 12/8400", line)
+        self.assertIn("1 UDF block not counted", line)
+        self.assertIsNone(logo_summary("BASE 230RC\nB1 AND I1 X\n"))  # no LOGO line: no limit to compare with
+
+    def test_the_cli_prints_it_for_a_clean_file_and_for_one_with_findings(self):
+        with tempfile.TemporaryDirectory() as d:
+            clean = Path(d) / "clean.logospec"
+            clean.write_text(self.SPEC, encoding="utf-8")
+            bad = Path(d) / "bad.logospec"
+            bad.write_text(self.SPEC + "B3 AND B9 X\n", encoding="utf-8")
+            text = Path(d) / "notes.st"
+            text.write_text("LOGO 0BA6\nPROGRAM P\nEND_PROGRAM\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), str(clean), str(bad), str(text)], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1, r.stderr[-300:])
+        lines = r.stdout.splitlines()
+        self.assertEqual([ln.split(": ", 1)[0].rsplit("/", 1)[-1] for ln in lines if "totals:" in ln], ["clean.logospec", "bad.logospec"])
+        self.assertEqual(sum("totals:" in ln for ln in lines), 2)  # none for the .st file
+        self.assertTrue(any("bad.logospec:7: error LG003" in ln for ln in lines))
+        self.assertIn("checked", lines[-1])  # the closing summary line is still last
+
+    def test_the_cli_prints_no_totals_line_for_a_file_without_a_generation(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "nogen.logospec"
+            path.write_text("BASE 230RC\nB1 AND I1 X\nQ1 = B1\n", encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), str(path)], capture_output=True, text=True)
+        self.assertIn("error LG005", r.stdout)  # control: the file was read and judged
+        self.assertNotIn("totals", r.stdout)
+        self.assertNotIn("None", r.stdout)
+
+    def test_main_runs_on_a_stdout_that_cannot_be_reconfigured(self):
+        # io.StringIO has no `reconfigure` (a redirected or wrapped stdout can be like it): the escape setting is then skipped, not a crash.
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            out = io.StringIO()
+            self.assertFalse(hasattr(out, "reconfigure"))
+            with contextlib.redirect_stdout(out):
+                code = plc_validate.main([str(path)])
+        self.assertEqual(code, 0)
+        self.assertIn("totals:", out.getvalue())
+
+    def test_the_hook_output_and_exit_code_are_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            event = {"hook_event_name": "PostToolUse", "tool_name": "Write", "tool_input": {"file_path": str(path)}}
+            r = subprocess.run([sys.executable, str(VALIDATE), "--hook"], input=json.dumps(event), capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_json_output_is_unchanged(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "clean.logospec"
+            path.write_text(self.SPEC, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--json", str(path)], capture_output=True, text=True)
+        self.assertEqual(sorted(json.loads(r.stdout)), ["checked", "errors", "files", "warnings"])
+
+
+if __name__ == "__main__":
+    unittest.main()
