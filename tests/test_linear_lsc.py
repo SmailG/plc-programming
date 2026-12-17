@@ -19,7 +19,7 @@ from linear_support import LinearTime  # noqa: E402
 from lscstream import reader  # noqa: E402
 from lscstream.container import classify, parse_stream  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
-from test_lsc_hostile import zip_with  # noqa: E402
+from test_lsc_zip import zip_with  # noqa: E402
 
 OBJECT = 0x73
 DEEPEST = reader.MAX_CLASS_CHAIN

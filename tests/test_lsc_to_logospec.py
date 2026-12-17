@@ -23,7 +23,7 @@ from plccheck.logo import check_logo  # noqa: E402
 
 from lsc_circuit_synth import B, Cls, In, Inst, circuit_bytes, relay_parameter, timer  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, Enc  # noqa: E402
-from test_lsc_hostile import zip_with  # noqa: E402
+from test_lsc_zip import zip_with  # noqa: E402
 from test_lsc_stream import encrypted_bytes  # noqa: E402
 
 

@@ -21,7 +21,7 @@ sys.path.insert(0, str(HERE))
 
 import lsc_stream  # noqa: E402
 from lsc_synth import SC_EXTERNALIZABLE, SC_SERIALIZABLE, Enc  # noqa: E402
-from test_lsc_hostile import lie_about_size, zip_with  # noqa: E402
+from test_lsc_zip import lie_about_size, zip_with  # noqa: E402
 from test_lsc_stream import encrypted_bytes  # noqa: E402
 
 SECRET = "synthetic-stored-text-9f3"

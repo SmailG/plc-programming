@@ -8,21 +8,17 @@ need a huge input.
 
 from __future__ import annotations
 
-import io
 import struct
 import sys
-import tempfile
 import unittest
-import zipfile
 from pathlib import Path
-from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import container, reader  # noqa: E402
-from lscstream.container import PLAIN, UNKNOWN, classify, parse_stream, read_file  # noqa: E402
+from lscstream import reader  # noqa: E402
+from lscstream.container import parse_stream  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lsc_synth import (  # noqa: E402
     SC_EXTERNALIZABLE, SC_SERIALIZABLE, SC_WRITE_METHOD, TC_BLOCKDATALONG, TC_LONGSTRING, Enc,
@@ -286,201 +282,6 @@ class ClassDescriptors(unittest.TestCase):
         e.chain([("d", [], SC_SERIALIZABLE)] * 100_000)
         error = failure(self, e.bytes())
         self.assertEqual(error.reason, "nested more than %d levels deep" % reader.MAX_NESTING)
-
-
-class Nesting(unittest.TestCase):
-    def linked_objects(self, depth: int) -> bytes:
-        """`depth` instances, each the `next` field of the one before."""
-        e = Enc().header()
-        desc = None
-        for _ in range(depth):
-            e.u8(OBJECT)
-            if desc is None:
-                desc = e.classdesc("demo.Link", [("L", "next", "Ldemo/Link;")])
-            else:
-                e.ref(desc)
-            e.handle()
-        e.null()
-        return e.bytes()
-
-    def test_input_depth_is_not_python_recursion(self):
-        depth = 5_000                                                  # five times the default recursion limit
-        self.assertGreater(depth, sys.getrecursionlimit())
-        stream = parse_stream(self.linked_objects(depth))
-        link, walked = stream.items[0], 0
-        while link is not None:
-            link, walked = link.get("next"), walked + 1
-        self.assertEqual(walked, depth)
-
-    def test_objects_nested_past_the_cap(self):
-        error = failure(self, self.linked_objects(reader.MAX_NESTING))
-        self.assertEqual(error.reason, "nested more than %d levels deep" % reader.MAX_NESTING)
-
-    def test_a_parsed_deep_graph_can_be_dropped_and_queried_without_recursion(self):
-        stream = parse_stream(self.linked_objects(5_000))
-        self.assertEqual(len(list(stream.instances("demo.Link"))), 5_000)
-        self.assertEqual(stream.histogram()["demo.Link"], 5_000)
-        del stream
-
-
-class Caps(unittest.TestCase):
-    def test_the_object_count_is_capped(self):
-        e = Enc().header()
-        for i in range(11):
-            e.string("s%d" % i)
-        with mock.patch.object(reader, "MAX_HANDLES", 11):
-            self.assertEqual(len(parse_stream(e.bytes()).handles), 11)
-        with mock.patch.object(reader, "MAX_HANDLES", 10):
-            self.assertEqual(failure(self, e.bytes()).reason, "more than 10 objects")
-
-    def test_the_stream_size_is_capped(self):
-        data = Enc().header().raw(b"\x74\x00\x01x").bytes()
-        with mock.patch.object(reader, "MAX_FILE_BYTES", len(data)):
-            parse_stream(data)
-        with mock.patch.object(reader, "MAX_FILE_BYTES", len(data) - 1):
-            error = failure(self, data)
-        self.assertIn("over the %d byte limit" % (len(data) - 1), error.reason)
-        self.assertIsNone(error.offset)
-
-    def test_a_file_over_the_cap_is_refused_before_it_is_read(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            path = Path(tmp) / "big.lsc"
-            path.write_bytes(b"x" * 11)
-            with mock.patch.object(container, "MAX_FILE_BYTES", 11):
-                self.assertEqual(read_file(str(path)), b"x" * 11)
-            with mock.patch.object(container, "MAX_FILE_BYTES", 10):
-                with self.assertRaises(LscError) as caught:
-                    read_file(str(path))
-            self.assertIn("11 bytes is over the 10 byte limit", caught.exception.reason)
-
-    def test_a_missing_file_and_a_directory_are_lsc_errors(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for path in (str(Path(tmp) / "none.lsc"), tmp):
-                with self.assertRaises(LscError) as caught:
-                    read_file(path)
-                self.assertIn("cannot be read", caught.exception.reason)
-
-
-def read_member(data: bytes, name: str, limit: int = container.MAX_MEMBER_BYTES) -> bytes:
-    return classify(data).read_member(name, limit)
-
-
-def zip_with(members, compression=zipfile.ZIP_STORED) -> bytes:
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression) as z:
-        for name, content in members:
-            z.writestr(name, content)
-    return buf.getvalue()
-
-
-def patch(data: bytes, signature: bytes, offset: int, packed: bytes) -> bytes:
-    """Overwrite bytes at `offset` from the first `signature` in the zip (a local header or a directory entry)."""
-    at = data.index(signature) + offset
-    return data[:at] + packed + data[at + len(packed):]
-
-
-def lie_about_size(data: bytes, size: int) -> bytes:
-    packed = struct.pack("<I", size)
-    return patch(patch(data, b"PK\x03\x04", 22, packed), b"PK\x01\x02", 24, packed)
-
-
-class ZipMembers(unittest.TestCase):
-    def test_a_member_declaring_a_huge_size_is_refused_before_it_is_read(self):
-        data = lie_about_size(zip_with([("a.lsc", b"0123456789")]), 2 ** 31 - 1)
-        with self.assertRaises(LscError) as caught:
-            read_member(data, "a.lsc")
-        self.assertIn("declares 2147483647 bytes, over the %d byte limit" % container.MAX_MEMBER_BYTES, caught.exception.reason)
-        self.assertEqual(classify(data).members[0].size, 2 ** 31 - 1)  # listing it costs nothing
-
-    def test_a_real_bomb_is_refused_by_its_declared_size(self):
-        data = zip_with([("a.lsc", b"\x00" * (container.MAX_MEMBER_BYTES + 1))], zipfile.ZIP_DEFLATED)
-        self.assertLess(len(data), 100_000)
-        with self.assertRaises(LscError) as caught:
-            read_member(data, "a.lsc")
-        self.assertIn("declares %d bytes" % (container.MAX_MEMBER_BYTES + 1), caught.exception.reason)
-
-    def test_the_limit_is_inclusive(self):
-        data = zip_with([("a.lsc", b"x" * 100)], zipfile.ZIP_DEFLATED)
-        self.assertEqual(read_member(data, "a.lsc", limit=100), b"x" * 100)
-        with self.assertRaises(LscError):
-            read_member(data, "a.lsc", limit=99)
-
-    def test_a_size_that_lies_low_is_caught_by_the_checksum_not_returned_short(self):
-        data = lie_about_size(zip_with([("a.lsc", b"x" * 100)], zipfile.ZIP_DEFLATED), 10)
-        with self.assertRaises(LscError) as caught:
-            read_member(data, "a.lsc")
-        self.assertIn("cannot be read", caught.exception.reason)
-
-    def test_a_damaged_deflate_stream_is_an_lsc_error(self):
-        data = bytearray(zip_with([("a.lsc", bytes(range(256)) * 40)], zipfile.ZIP_DEFLATED))
-        at = 30 + len("a.lsc") + 20
-        data[at] ^= 0xFF
-        with self.assertRaises(LscError) as caught:
-            read_member(bytes(data), "a.lsc")
-        self.assertIn("cannot be read", caught.exception.reason)
-
-    def test_an_encrypted_member_is_an_lsc_error_and_listed_as_unknown(self):
-        data = zip_with([("a.lsc", Enc().header().bytes())])
-        data = patch(patch(data, b"PK\x03\x04", 6, b"\x01\x00"), b"PK\x01\x02", 8, b"\x01\x00")
-        with self.assertRaises(LscError) as caught:
-            read_member(data, "a.lsc")
-        self.assertIn("cannot be read", caught.exception.reason)
-        self.assertEqual(classify(data).members[0].kind, UNKNOWN)
-
-    def test_a_zip_directory_that_is_too_large_is_refused_unread(self):
-        data = zip_with([("m%05d" % i, b"") for i in range(6000)])
-        self.assertGreater(len(data), container.ZIP_DIRECTORY_CAP)
-        info = classify(data)
-        self.assertEqual(info.kind, UNKNOWN)
-        self.assertIn("directory of", info.reason)
-        with self.assertRaises(LscError):
-            read_member(data, "m00001")
-
-    def test_members_cannot_add_up_past_the_total(self):
-        data = zip_with([("a.lsc", b"x" * 60), ("b.lsc", b"y" * 60)])
-        with mock.patch.object(container, "MAX_MEMBERS_TOTAL", 120):
-            info = classify(data)
-            self.assertEqual((len(info.read_member("a.lsc")), len(info.read_member("b.lsc"))), (60, 60))
-        with mock.patch.object(container, "MAX_MEMBERS_TOTAL", 119):
-            info = classify(data)
-            info.read_member("a.lsc")
-            with self.assertRaises(LscError) as caught:
-                info.read_member("b.lsc")
-            self.assertIn("together pass 119 bytes", caught.exception.reason)
-            self.assertEqual(classify(data).read_member("b.lsc"), b"y" * 60)  # a fresh container starts again
-
-    def test_only_a_zip_has_members_to_read(self):
-        with self.assertRaises(LscError) as caught:
-            classify(Enc().header().bytes()).read_member("a.lsc")
-        self.assertEqual(caught.exception.reason, "not a zip project")
-
-    def test_a_directory_at_the_cap_is_read(self):
-        data = zip_with([("a.lsc", b"x")])
-        size = struct.unpack_from("<I", data, data.rindex(b"PK\x05\x06") + 12)[0]
-        with mock.patch.object(container, "ZIP_DIRECTORY_CAP", size):
-            self.assertEqual(read_member(data, "a.lsc"), b"x")
-        with mock.patch.object(container, "ZIP_DIRECTORY_CAP", size - 1):
-            self.assertEqual(classify(data).kind, UNKNOWN)
-
-    def test_a_zip_with_a_damaged_directory_is_unknown(self):
-        data = zip_with([("a.lsc", b"x")])
-        damaged = data.replace(b"PK\x01\x02", b"PK\x01\x00")
-        self.assertNotEqual(damaged, data)
-        info = classify(damaged)
-        self.assertEqual(info.kind, UNKNOWN)
-        self.assertIn("unreadable zip", info.reason)
-
-    def test_a_zip_without_an_end_record_is_unknown_and_so_is_one_cut_in_it(self):
-        for data in (b"PK\x03\x04" + b"\x00" * 40, zip_with([("a", b"x")])[:-10]):
-            self.assertEqual((classify(data).kind, classify(data).reason), (UNKNOWN, "zip has no end record"))
-        cut_end = b"PK\x03\x04" + b"\x00" * 10 + b"PK\x05\x06" + b"\x00" * 5
-        self.assertEqual((classify(cut_end).kind, classify(cut_end).reason), (UNKNOWN, "zip has no end record"))
-
-    def test_member_names_with_a_path_are_only_names(self):
-        data = zip_with([("../../etc/x.lsc", Enc().header().bytes())])
-        info = classify(data)
-        self.assertEqual(([m.name for m in info.members], info.members[0].kind), (["../../etc/x.lsc"], PLAIN))
-        self.assertEqual(len(read_member(data, "../../etc/x.lsc")), 22)
 
 
 if __name__ == "__main__":

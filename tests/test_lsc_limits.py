@@ -1,0 +1,96 @@
+"""Depth and size caps of the LSC reader, each with an input that reaches it. SYNTHETIC streams only."""
+
+from __future__ import annotations
+
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE))
+
+from lscstream import container, reader  # noqa: E402
+from lscstream.container import parse_stream, read_file  # noqa: E402
+from lscstream.errors import LscError  # noqa: E402
+from lsc_synth import Enc  # noqa: E402
+
+from test_lsc_hostile import OBJECT, failure  # noqa: E402
+
+class Nesting(unittest.TestCase):
+    def linked_objects(self, depth: int) -> bytes:
+        """`depth` instances, each the `next` field of the one before."""
+        e = Enc().header()
+        desc = None
+        for _ in range(depth):
+            e.u8(OBJECT)
+            if desc is None:
+                desc = e.classdesc("demo.Link", [("L", "next", "Ldemo/Link;")])
+            else:
+                e.ref(desc)
+            e.handle()
+        e.null()
+        return e.bytes()
+
+    def test_input_depth_is_not_python_recursion(self):
+        depth = 5_000                                                  # five times the default recursion limit
+        self.assertGreater(depth, sys.getrecursionlimit())
+        stream = parse_stream(self.linked_objects(depth))
+        link, walked = stream.items[0], 0
+        while link is not None:
+            link, walked = link.get("next"), walked + 1
+        self.assertEqual(walked, depth)
+
+    def test_objects_nested_past_the_cap(self):
+        error = failure(self, self.linked_objects(reader.MAX_NESTING))
+        self.assertEqual(error.reason, "nested more than %d levels deep" % reader.MAX_NESTING)
+
+    def test_a_parsed_deep_graph_can_be_dropped_and_queried_without_recursion(self):
+        stream = parse_stream(self.linked_objects(5_000))
+        self.assertEqual(len(list(stream.instances("demo.Link"))), 5_000)
+        self.assertEqual(stream.histogram()["demo.Link"], 5_000)
+        del stream
+
+
+class Caps(unittest.TestCase):
+    def test_the_object_count_is_capped(self):
+        e = Enc().header()
+        for i in range(11):
+            e.string("s%d" % i)
+        with mock.patch.object(reader, "MAX_HANDLES", 11):
+            self.assertEqual(len(parse_stream(e.bytes()).handles), 11)
+        with mock.patch.object(reader, "MAX_HANDLES", 10):
+            self.assertEqual(failure(self, e.bytes()).reason, "more than 10 objects")
+
+    def test_the_stream_size_is_capped(self):
+        data = Enc().header().raw(b"\x74\x00\x01x").bytes()
+        with mock.patch.object(reader, "MAX_FILE_BYTES", len(data)):
+            parse_stream(data)
+        with mock.patch.object(reader, "MAX_FILE_BYTES", len(data) - 1):
+            error = failure(self, data)
+        self.assertIn("over the %d byte limit" % (len(data) - 1), error.reason)
+        self.assertIsNone(error.offset)
+
+    def test_a_file_over_the_cap_is_refused_before_it_is_read(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "big.lsc"
+            path.write_bytes(b"x" * 11)
+            with mock.patch.object(container, "MAX_FILE_BYTES", 11):
+                self.assertEqual(read_file(str(path)), b"x" * 11)
+            with mock.patch.object(container, "MAX_FILE_BYTES", 10):
+                with self.assertRaises(LscError) as caught:
+                    read_file(str(path))
+            self.assertIn("11 bytes is over the 10 byte limit", caught.exception.reason)
+
+    def test_a_missing_file_and_a_directory_are_lsc_errors(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for path in (str(Path(tmp) / "none.lsc"), tmp):
+                with self.assertRaises(LscError) as caught:
+                    read_file(path)
+                self.assertIn("cannot be read", caught.exception.reason)
+
+
+if __name__ == "__main__":
+    unittest.main()

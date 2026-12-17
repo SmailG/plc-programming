@@ -9,20 +9,17 @@ files by test_lsc_corpus.py, which is opt-in and commits none of them.
 
 from __future__ import annotations
 
-import io
 import math
 import struct
 import sys
 import unittest
-import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
-from lscstream import container  # noqa: E402
-from lscstream.container import ENCRYPTED, PLAIN, UNKNOWN, ZIP, classify, parse_stream  # noqa: E402
+from lscstream.container import parse_stream  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.model import BlockData, ClassRef, JArray, JEnum  # noqa: E402
 from lsc_synth import (  # noqa: E402
@@ -58,67 +55,6 @@ def one_node_stream():
     e.i32(7).string("base label")
     e.i32(9).u8(1).i64(-5).raw(struct.pack(">d", math.pi)).u16(0x20AC).ref(node)
     return e
-
-
-class Classify(unittest.TestCase):
-    def test_a_plain_stream_reports_its_four_ints(self):
-        info = classify(Enc().header(8, 2, 100, 18).bytes())
-        self.assertEqual((info.kind, info.header), (PLAIN, (8, 2, 100, 18)))
-
-    def test_an_encrypted_stream_reports_its_four_ints_and_is_never_parsed(self):
-        data = encrypted_bytes(figures=17)
-        info = classify(data)
-        self.assertEqual((info.kind, info.header), (ENCRYPTED, (8, 4, 100, 17)))
-        with self.assertRaises(LscError) as caught:
-            parse_stream(data)
-        self.assertEqual(caught.exception.reason, container.ENCRYPTED_NOTE)
-        self.assertIn("does not decrypt", caught.exception.reason)
-        self.assertIsNone(caught.exception.offset)
-
-    def test_a_header_cut_short_is_not_a_known_kind(self):
-        plain = Enc().header().bytes()
-        for cut in (4, 5, 6, 21):
-            self.assertEqual(classify(plain[:cut]).kind, UNKNOWN, cut)
-        self.assertEqual(classify(plain).kind, PLAIN)
-        encrypted = encrypted_bytes()
-        for cut in (5, 6, 21):
-            self.assertEqual(classify(encrypted[:cut]).kind, UNKNOWN, cut)
-        self.assertEqual(classify(encrypted[:22]).kind, ENCRYPTED)
-
-    def test_other_files_are_unknown_with_a_reason(self):
-        other_stream = Enc().raw(b"\x74\x00\x03abc").bytes()
-        for data in (b"", b"<?xml version='1.0'?>", bytes(range(256)), other_stream):
-            info = classify(data)
-            self.assertEqual(info.kind, UNKNOWN)
-            self.assertTrue(info.reason)
-        self.assertIn("first block", classify(other_stream).reason)
-        with self.assertRaises(LscError):
-            parse_stream(other_stream)
-
-    def test_a_zip_lists_its_members_and_what_each_circuit_is(self):
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("123/plain.lsc", Enc().header(8, 2, 100, 0).bytes())
-            z.writestr("123/sealed.LLD", encrypted_bytes())
-            z.writestr("123/junk.lsc", b"not a stream")
-            z.writestr("net.xml", b"<x/>")
-        info = classify(buf.getvalue())
-        self.assertEqual(info.kind, ZIP)
-        self.assertEqual([(m.name, m.size, m.kind) for m in info.members], [
-            ("123/plain.lsc", 22, PLAIN), ("123/sealed.LLD", 6 + 113 + 2, ENCRYPTED), ("123/junk.lsc", 12, UNKNOWN),
-            ("net.xml", 4, None)])
-        self.assertEqual(info.read_member("net.xml"), b"<x/>")
-        with self.assertRaises(LscError) as caught:
-            parse_stream(buf.getvalue())
-        self.assertIn("not a plain LSC stream", caught.exception.reason)
-
-    def test_a_member_that_is_not_there_is_an_lsc_error(self):
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w") as z:
-            z.writestr("a.lsc", b"x")
-        with self.assertRaises(LscError) as caught:
-            classify(buf.getvalue()).read_member("b.lsc")
-        self.assertIn("no member named", caught.exception.reason)
 
 
 class ParseObjects(unittest.TestCase):
@@ -316,83 +252,6 @@ class ParseObjects(unittest.TestCase):
         stream = parse(Enc().header(7, 0, 150, 5))
         self.assertEqual((stream.header, stream.items, stream.handles), ((7, 0, 150, 5), [], []))
         self.assertEqual(stream.end_offset, stream.size)
-
-
-class Queries(unittest.TestCase):
-    def build(self, versions=((6, 1), (8, 2)), boards=(True,), drawing=0):
-        """Version objects, then one WiringDiagram per entry of `boards` (True: it names a board), then
-        a drawing whose `fWiringDiagram` is the diagram at index `drawing` (None: no drawing)."""
-        e = Enc().header()
-        version = None
-        for major, minor in versions:
-            e.u8(0x73)
-            if version is None:
-                version = e.classdesc(VERSION, [("I", "majorVersion", None), ("I", "minorVersion", None)])
-            else:
-                e.ref(version)
-            e.handle()
-            e.i32(major).i32(minor)
-        diagram_desc, diagram_objects = None, []
-        for has_board in boards:
-            e.u8(0x73)
-            if diagram_desc is None:
-                diagram_desc = e.classdesc(DIAGRAM, [("L", "fHardware", "Ljava/lang/Object;")])
-            else:
-                e.ref(diagram_desc)
-            diagram_objects.append(e.handle())
-            if has_board:
-                e.u8(0x73).classdesc("demo.hw.Board")
-                e.handle()
-            else:
-                e.null()
-        if drawing is not None:
-            e.u8(0x73).classdesc("demo.Drawing", [("L", "fWiringDiagram", "Ljava/lang/Object;")])
-            e.handle()
-            e.ref(diagram_objects[drawing])
-        return parse(e)
-
-    def test_the_saver_version_is_the_last_version_in_the_stream(self):
-        stream = self.build()
-        version = stream.saver_version()
-        self.assertEqual((version.get("majorVersion"), version.get("minorVersion")), (8, 2))
-
-    def test_no_version_object_means_none(self):
-        self.assertIsNone(parse(Enc().header()).saver_version())
-
-    def test_the_circuit_is_the_diagram_the_drawing_refers_to_not_the_first_one_found(self):
-        for drawing, board in ((0, None), (1, "demo.hw.Board")):
-            stream = self.build(boards=(False, True), drawing=drawing)
-            diagrams = list(stream.instances(DIAGRAM))
-            self.assertEqual(len(diagrams), 2)
-            self.assertIs(stream.wiring_diagram(), diagrams[drawing])
-            self.assertEqual(stream.hardware_class(), board)
-
-    def test_the_hardware_class_is_the_class_name_of_the_field(self):
-        self.assertEqual(self.build().hardware_class(), "demo.hw.Board")
-        self.assertIsNone(self.build(boards=(False,)).hardware_class())
-
-    def test_without_a_drawing_there_is_no_circuit_to_name(self):
-        stream = self.build(drawing=None)
-        self.assertEqual((stream.wiring_diagram(), stream.hardware_class()), (None, None))
-        empty = parse(Enc().header())
-        self.assertEqual((empty.wiring_diagram(), empty.hardware_class()), (None, None))
-
-    def test_a_drawing_whose_diagram_is_null_names_nothing(self):
-        e = Enc().header()
-        e.u8(0x73).classdesc("demo.Drawing", [("L", "fWiringDiagram", "Ljava/lang/Object;")])
-        e.handle()
-        e.null()
-        stream = parse(e)
-        self.assertEqual((stream.wiring_diagram(), stream.hardware_class()), (None, None))
-
-    def test_single_and_histogram(self):
-        stream = self.build()
-        self.assertEqual(stream.single(DIAGRAM).class_name, DIAGRAM)
-        self.assertEqual(dict(stream.histogram()), {VERSION: 2, DIAGRAM: 1, "demo.hw.Board": 1, "demo.Drawing": 1})
-        with self.assertRaises(LookupError):
-            stream.single("demo.Nothing")
-        with self.assertRaises(LookupError):
-            self.build(boards=(False, False)).single(DIAGRAM)
 
 
 class Unsupported(unittest.TestCase):
