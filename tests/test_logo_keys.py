@@ -106,8 +106,12 @@ class PlaceholderForAValueNotKnownYet(unittest.TestCase):
         self.assertEqual(severities("B1 ON_DELAY I1 ; T = ?\nQ1 = B1\n"), ["warning"])
 
     def test_an_unknown_key_with_the_placeholder_warns_once(self):
-        self.assertEqual(severities("B1 ON_DELAY I1 ; T=5s ; foo=?\nQ1 = B1\n"), ["warning"])
-        self.assertEqual(severities("B1 AND I1 X ; T=?\nQ1 = B1\n"), ["warning"])  # the key itself is the finding, the placeholder adds none
+        found = lg("B1 ON_DELAY I1 ; T=5s ; foo=?\nQ1 = B1\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("'foo' is not a parameter of ON_DELAY", found[0][1])  # the key itself is the finding, the placeholder adds none
+        found = lg("B1 AND I1 X ; T=?\nQ1 = B1\n")
+        self.assertEqual(len(found), 1)
+        self.assertIn("AND takes no 't'", found[0][1])
 
     def test_the_placeholder_is_not_a_time_and_a_repeated_key_is_still_an_error(self):
         for value in ("??", "?s", "5?", "B?"):
