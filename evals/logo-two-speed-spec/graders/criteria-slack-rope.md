@@ -3,10 +3,8 @@ type: llm
 focus: { source: file, path: hoist.logospec }
 arm: with-only
 ---
-<!-- coderabbit-ai-generated:v1 -->
 
-
-I9 is the normally closed slack rope input: 1 means the rope is under tension and 0 means slack. Q2 commands lowering.
+The task: a two-speed hoist on a LOGO! 0BA7, written into hoist.logospec; I9 (SLACK_ROPE, the first input of the DM16 230R) is a normally closed slack-rope switch, 1 = rope under tension, and it must stop lowering; Q2 (K_LOWER) is the lowering contactor.
 
 PASS if the connections in the submitted spec show that changing I9 to 0 stops an active lowering command and that Q2 cannot energize while I9 is 0.
 
