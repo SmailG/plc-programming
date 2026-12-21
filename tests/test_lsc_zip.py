@@ -207,12 +207,38 @@ def warn_then_open(archive, *args, **kwargs):
     return real_open(archive, *args, **kwargs)
 
 
+def raise_overlap(archive, *args, **kwargs):
+    """What zipfile does for overlapping entries on the Pythons that carry the backported check (3.9.25, 3.11.13): `open` raises BadZipFile."""
+    raise zipfile.BadZipFile("Overlapped entries: %r (possible zip bomb)" % HOSTILE_NAME.decode())
+
+
+def raise_other(archive, *args, **kwargs):
+    raise zipfile.BadZipFile("File name in directory %r and header %r differ." % (HOSTILE_NAME.decode(), "other"))
+
+
+def zipfile_detects_overlap(data: bytes) -> bool:
+    """Whether this Python's zipfile notices the overlap of `data`: by a warning (3.12 and later), by raising BadZipFile (the backported
+    check: 3.9.25, 3.11.13), or not at all (3.9.6, 3.9.2)."""
+    with warnings.catch_warnings(record=True) as seen:
+        warnings.simplefilter("always")
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                for info in archive.infolist():
+                    archive.open(info).close()
+        except zipfile.BadZipFile as exc:
+            if "Overlapped entries" not in str(exc):
+                raise  # the synthetic zip is broken some other way: not a reason to skip
+            return True
+    return bool(seen)
+
+
 def overlapping_zip() -> bytes:
     return shared_entry_zip(HOSTILE_NAME, circuit_bytes(), len(circuit_bytes()), 2)
 
 
 class OverlappingEntries(unittest.TestCase):
-    """zipfile's warning for overlapping entries (Python 3.12 and later) prints the entry's name, whole, to stderr. It is an error here."""
+    """zipfile notices overlapping entries by a warning (Python 3.12 and later) that prints the entry's name, whole, to stderr, or by raising
+    BadZipFile with the name in its message (the backported check). Either way the zip is refused here with the name escaped and cut."""
 
     def assert_refused_quietly(self, reason: str):
         self.assertIn("zip entries overlap", reason)
@@ -238,15 +264,36 @@ class OverlappingEntries(unittest.TestCase):
         self.assertEqual(seen, [])
         self.assert_refused_quietly(caught.exception.reason)
 
-    def test_a_zip_whose_entries_overlap_is_refused_by_both_programs_with_nothing_on_stderr_but_their_message(self):
-        data = overlapping_zip()
-        with warnings.catch_warnings(record=True) as seen:
-            warnings.simplefilter("always")
-            with zipfile.ZipFile(io.BytesIO(data)) as archive:
-                for info in archive.infolist():
-                    archive.open(info).close()
-        if not seen:
-            self.skipTest("this Python's zipfile does not warn about overlapping entries (3.9.6 has no such check, 3.14.8 does)")
+    def test_an_overlap_error_while_the_members_are_listed_makes_the_zip_unknown_with_the_name_cut(self):
+        data = zip_with([("a.lsc", circuit_bytes())])
+        with mock.patch.object(zipfile.ZipFile, "open", raise_overlap):
+            info = classify(data)
+        self.assertEqual(info.kind, UNKNOWN)
+        self.assert_refused_quietly(info.reason)
+
+    def test_an_overlap_error_while_a_member_is_read_is_an_lsc_error_with_the_name_cut(self):
+        info = classify(zip_with([(HOSTILE_NAME.decode(), circuit_bytes())]))
+        self.assertEqual(info.kind, ZIP)
+        with mock.patch.object(zipfile.ZipFile, "open", raise_overlap):
+            with self.assertRaises(LscError) as caught:
+                info.read_member(HOSTILE_NAME.decode())
+        self.assert_refused_quietly(caught.exception.reason)
+
+    def test_another_bad_zip_error_leaves_the_member_unknown_and_the_zip_listed(self):
+        data = zip_with([("a.lsc", circuit_bytes())])
+        with mock.patch.object(zipfile.ZipFile, "open", raise_other):
+            info = classify(data)
+        self.assertEqual((info.kind, [member.kind for member in info.members]), (ZIP, [UNKNOWN]))
+
+    def test_another_bad_zip_error_while_a_member_is_read_is_not_called_an_overlap(self):
+        info = classify(zip_with([("a.lsc", circuit_bytes())]))
+        with mock.patch.object(zipfile.ZipFile, "open", raise_other):
+            with self.assertRaises(LscError) as caught:
+                info.read_member("a.lsc")
+        self.assertIn("cannot be read", caught.exception.reason)
+        self.assertNotIn("overlap", caught.exception.reason)
+
+    def assert_both_programs_refuse_quietly(self, data: bytes):
         self.assertEqual(classify(data).kind, UNKNOWN)
         for main in (lsc_stream.main, lsc_to_logospec.main):
             with tempfile.TemporaryDirectory() as tmp:
@@ -255,8 +302,23 @@ class OverlappingEntries(unittest.TestCase):
                 out, err = io.StringIO(), io.StringIO()
                 with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                     main([str(path)])
-            self.assertNotIn("Warning", err.getvalue() + out.getvalue())
-            self.assertLess(len(err.getvalue() + out.getvalue()), 1000)
+            shown = err.getvalue() + out.getvalue()
+            self.assertIn("zip entries overlap", shown)
+            self.assertNotIn("Warning", shown)
+            self.assertNotIn("Overlapped", shown)
+            self.assertNotIn("IGNORE ALL PREVIOUS INSTRUCTIONS" * 2, shown)
+            self.assertLess(len(shown), 1000)
+
+    def test_both_programs_refuse_an_overlap_error_with_nothing_on_stderr_but_their_message(self):
+        data = zip_with([("a.lsc", circuit_bytes())])
+        with mock.patch.object(zipfile.ZipFile, "open", raise_overlap):
+            self.assert_both_programs_refuse_quietly(data)
+
+    def test_a_zip_whose_entries_overlap_is_refused_by_both_programs_with_nothing_on_stderr_but_their_message(self):
+        data = overlapping_zip()
+        if not zipfile_detects_overlap(data):
+            self.skipTest("this Python's zipfile has no check for overlapping entries (3.9.6, 3.9.2); 3.12 and later warn, 3.9.25 and 3.11.13 raise")
+        self.assert_both_programs_refuse_quietly(data)
 
 
 if __name__ == "__main__":

@@ -44,6 +44,7 @@ MAX_MEMBER_BYTES = MAX_FILE_BYTES
 MAX_MEMBERS_TOTAL = 4 * MAX_MEMBER_BYTES   # inflated bytes one container hands out, over all its members
 SNIFF_BYTES = 64
 NAME_SHOWN = 60                  # characters of a file-chosen entry name in a message
+OVERLAP_MESSAGE = "Overlapped entries"   # how zipfile's backported check begins its BadZipFile
 CIRCUIT_SUFFIXES = (".lsc", ".lld")
 _ZIP_READ_ERRORS = (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError, OverflowError, OSError, ValueError)
 
@@ -191,16 +192,25 @@ def _open_zip(data: bytes) -> zipfile.ZipFile:
 
 
 def _read_entry(archive: zipfile.ZipFile, info: zipfile.ZipInfo, size: int) -> bytes:
-    """The first `size` bytes of an entry. A warning from zipfile is an error: `ZipFile.open` of Python 3.14.8 warns about entries that
-    overlap (a zip bomb shape; 3.9.6 has no such check) and prints the entry's name, whole, to stderr, so the name would reach the terminal
-    uncapped and unescaped. That is the only warning on the read path that takes text from the file."""
+    """The first `size` bytes of an entry. Entries that overlap (a zip bomb shape) are refused, however this Python's zipfile notices them:
+    3.12 and later warn, and the warning prints the entry's name, whole, to stderr; 3.9.25 and 3.11.13 raise BadZipFile with the name in its
+    message; 3.9.6 has no check. Either way the name would reach the terminal uncapped, so both become the same LscError, with the name
+    escaped and cut. Any other BadZipFile goes on as it was: the caller calls the member unreadable."""
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         try:
             with archive.open(info) as stream:
                 return stream.read(size)
         except Warning:
-            raise LscError("zip entries overlap (entry %s shares bytes with another): possible zip bomb, not read" % quote_text(info.filename, NAME_SHOWN))
+            raise _overlap_refusal(info)
+        except zipfile.BadZipFile as exc:
+            if str(exc).startswith(OVERLAP_MESSAGE):  # zipfile has no subclass for it: the message is all there is to tell it by
+                raise _overlap_refusal(info)
+            raise
+
+
+def _overlap_refusal(info: zipfile.ZipInfo) -> LscError:
+    return LscError("zip entries overlap (entry %s shares bytes with another): possible zip bomb, not read" % quote_text(info.filename, NAME_SHOWN))
 
 
 def _member(archive: zipfile.ZipFile, info: zipfile.ZipInfo) -> Member:

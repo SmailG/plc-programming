@@ -108,6 +108,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | zip members | 256 | `container.MAX_MEMBERS` | 2 (one sample project only) |
 | inflated bytes per container | 64 MiB, each member's declared size counted before it is read | `container.MAX_MEMBERS_TOTAL` | 6,085 |
 | compression methods | stored and deflate only | `container.OPENED_METHODS` | |
+| overlapping zip entries | refused, with the entry name escaped and cut; how Python's `zipfile` notices them differs: a warning on 3.12 and later (measured 3.12.14, 3.13.13, 3.14.8), `BadZipFile` on the Pythons with the backported check (measured 3.11.13; 3.9.25 reported by CI), no check on 3.9.2 and 3.9.6. The reader refuses the first two the same way; on the third it reads them, bounded by the inflated-bytes cap above | `container._read_entry` | |
 | input connectors of one block | 32 | `circuit.MAX_IN_CONNECTORS` | 5 |
 | parameter connections of one block | 32 | `circuit.MAX_PARAMETER_LINKS` | 4 |
 | block number | 1 to 9999 | `circuit.MAX_BLOCK_NUMBER` | |
