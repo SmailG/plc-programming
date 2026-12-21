@@ -202,13 +202,13 @@ def circuit_bytes() -> bytes:
 
 
 def warn_then_open(archive, *args, **kwargs):
-    """What zipfile does for overlapping entries on Python 3.12 and later: a UserWarning that names the entry, then the open goes on."""
+    """What zipfile does for overlapping entries on the Pythons that warn (measured 3.12.14, 3.13.13, 3.14.8): a UserWarning that names the entry, then the open goes on."""
     warnings.warn("Overlapped entries: %r (possible zip bomb)" % HOSTILE_NAME.decode(), UserWarning)
     return real_open(archive, *args, **kwargs)
 
 
 def raise_overlap(archive, *args, **kwargs):
-    """What zipfile does for overlapping entries on the Pythons that carry the backported check (3.9.25, 3.11.13): `open` raises BadZipFile."""
+    """What zipfile does for overlapping entries on the Pythons that raise (measured 3.11.13, 3.12.3; 3.9.25 by CI): `open` raises BadZipFile."""
     raise zipfile.BadZipFile("Overlapped entries: %r (possible zip bomb)" % HOSTILE_NAME.decode())
 
 
@@ -217,8 +217,8 @@ def raise_other(archive, *args, **kwargs):
 
 
 def zipfile_detects_overlap(data: bytes) -> bool:
-    """Whether this Python's zipfile notices the overlap of `data`: by a warning (3.12 and later), by raising BadZipFile (the backported
-    check: 3.9.25, 3.11.13), or not at all (3.9.6, 3.9.2)."""
+    """Whether this Python's zipfile notices the overlap of `data`: by a warning (3.12.14, 3.13.13, 3.14.8), by raising BadZipFile (3.11.13,
+    3.12.3, and 3.9.25 by CI), or not at all (3.9.6, 3.9.2). It is not a matter of the minor version: 3.12.3 raises and 3.12.14 warns."""
     with warnings.catch_warnings(record=True) as seen:
         warnings.simplefilter("always")
         try:
@@ -237,7 +237,7 @@ def overlapping_zip() -> bytes:
 
 
 class OverlappingEntries(unittest.TestCase):
-    """zipfile notices overlapping entries by a warning (Python 3.12 and later) that prints the entry's name, whole, to stderr, or by raising
+    """zipfile notices overlapping entries by a warning (measured 3.12.14, 3.13.13, 3.14.8) that prints the entry's name, whole, to stderr, or by raising
     BadZipFile with the name in its message (the backported check). Either way the zip is refused here with the name escaped and cut."""
 
     def assert_refused_quietly(self, reason: str):
@@ -317,7 +317,7 @@ class OverlappingEntries(unittest.TestCase):
     def test_a_zip_whose_entries_overlap_is_refused_by_both_programs_with_nothing_on_stderr_but_their_message(self):
         data = overlapping_zip()
         if not zipfile_detects_overlap(data):
-            self.skipTest("this Python's zipfile has no check for overlapping entries (3.9.6, 3.9.2); 3.12 and later warn, 3.9.25 and 3.11.13 raise")
+            self.skipTest("this Python's zipfile has no check for overlapping entries (3.9.6, 3.9.2); 3.12.14, 3.13.13 and 3.14.8 warn, 3.9.25, 3.11.13 and 3.12.3 raise")
         self.assert_both_programs_refuse_quietly(data)
 
 

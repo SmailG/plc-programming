@@ -193,7 +193,7 @@ def _open_zip(data: bytes) -> zipfile.ZipFile:
 
 def _read_entry(archive: zipfile.ZipFile, info: zipfile.ZipInfo, size: int) -> bytes:
     """The first `size` bytes of an entry. Entries that overlap (a zip bomb shape) are refused, however this Python's zipfile notices them:
-    3.12 and later warn, and the warning prints the entry's name, whole, to stderr; 3.9.25 and 3.11.13 raise BadZipFile with the name in its
+    3.12.14, 3.13.13 and 3.14.8 warn, and the warning prints the entry's name, whole, to stderr; 3.9.25, 3.11.13 and 3.12.3 raise BadZipFile with the name in its
     message; 3.9.6 has no check. Either way the name would reach the terminal uncapped, so both become the same LscError, with the name
     escaped and cut. Any other BadZipFile goes on as it was: the caller calls the member unreadable."""
     with warnings.catch_warnings():
