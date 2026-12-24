@@ -103,7 +103,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | Cap | Value | Where | What the samples reach |
 |---|---|---|---|
 | file size | 16 MiB (the design for `--compare`: 256 KiB; a converted spec over that, many comment lines say, cannot be compared and is exit 2) | `reader.MAX_FILE_BYTES`, `lsc_to_logospec.MAX_SPEC_BYTES` | 781,436 bytes |
-| stream handles | 1,000,000 | `reader.MAX_HANDLES` | 34,591 |
+| stream handles | 250,000 | `reader.MAX_HANDLES` | 34,591 |
 | stored values (the parse budget) | 1,000,000, shared by the members of one zip (the `lsc_stream.py` summary prints `not read: the parse budget of the whole project ... is spent` for a member that meets a budget the members before it used: that says nothing about the member, which is not called damaged; a stream over a whole budget of its own is `damaged: more than N stored values`) | `byte_reader.MAX_CELLS` | 206,625 (about 5 times that) |
 | nesting | 50,000 | `reader.MAX_NESTING` | 836 |
 | class chain | 100 | `reader.MAX_CLASS_CHAIN` | 12 |

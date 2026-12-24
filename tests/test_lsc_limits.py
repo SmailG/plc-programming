@@ -7,6 +7,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import tracemalloc
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -18,9 +19,44 @@ sys.path.insert(0, str(HERE))
 from lscstream import container, reader  # noqa: E402
 from lscstream.container import parse_stream, read_file  # noqa: E402
 from lscstream.errors import LscError  # noqa: E402
-from lsc_synth import Enc  # noqa: E402
+from lsc_synth import SC_SERIALIZABLE, Enc  # noqa: E402
 
 from test_lsc_hostile import OBJECT, failure  # noqa: E402
+
+def classes_over_one_chain(n: int, length: int) -> bytes:
+    """A chain of `length` classes, then `n` objects each of its own class extending it."""
+    e = Enc().header()
+    e.u8(OBJECT)
+    chain = e.chain([("demo.L%d" % i, [], SC_SERIALIZABLE) for i in range(length)])
+    e.handle()
+    for i in range(n):
+        e.u8(OBJECT)
+        e.classdesc("demo.C%d" % i, sup=chain[0])
+        e.handle()
+    return e.bytes()
+
+
+class ClassMemory(unittest.TestCase):
+    def kept_after_queries(self, data: bytes) -> int:
+        """Bytes still held after a parse and a question about what each class extends."""
+        tracemalloc.start()
+        try:
+            before = tracemalloc.get_traced_memory()[0]
+            stream = parse_stream(data)
+            self.assertEqual(list(stream.instances("demo.NoSuchClass")), [])
+            return tracemalloc.get_traced_memory()[0] - before
+        finally:
+            tracemalloc.stop()
+
+    def test_the_length_of_a_chain_costs_nothing_for_each_class_on_it(self):
+        """A file can hold hundreds of thousands of classes on one long chain: a tuple of the chain kept per class is gigabytes."""
+        short = self.kept_after_queries(classes_over_one_chain(3_000, 1))
+        long = self.kept_after_queries(classes_over_one_chain(3_000, reader.MAX_CLASS_CHAIN - 1))
+        self.assertLess(long - short, 300_000)  # a chain kept for each of the 3,000 classes would be over 2 MB
+
+    def test_the_handle_cap_is_far_over_the_largest_sample_and_small_enough_to_hold(self):
+        self.assertEqual(reader.MAX_HANDLES, 250_000)
+
 
 class Nesting(unittest.TestCase):
     def linked_objects(self, depth: int) -> bytes:

@@ -26,7 +26,7 @@ Field = collections.namedtuple("Field", "type_code name class_name")
 class ClassDesc:
     """A class descriptor. `depth` is None until the descriptor is complete (its superclass read)."""
 
-    __slots__ = ("name", "suid", "flags", "fields", "annotation", "super", "depth", "_chain", "_levels")
+    __slots__ = ("name", "suid", "flags", "fields", "annotation", "super", "depth", "_levels")
 
     def __init__(self, name: str, suid: int):
         self.name = name
@@ -36,22 +36,18 @@ class ClassDesc:
         self.annotation: List[Any] = []
         self.super: Optional["ClassDesc"] = None
         self.depth: Optional[int] = None
-        self._chain: Optional[Tuple["ClassDesc", ...]] = None
         self._levels: Optional[Tuple["ClassDesc", ...]] = None
 
     def __repr__(self) -> str:
         return "<ClassDesc %s>" % self.name
 
-    def chain(self) -> Tuple["ClassDesc", ...]:
-        """This class, then its superclasses, most derived first. Only meaningful once `depth` is set."""
-        if self._chain is None:
-            links = []
-            cls: Optional[ClassDesc] = self
-            while cls is not None:
-                links.append(cls)
-                cls = cls.super
-            self._chain = tuple(links)
-        return self._chain
+    def chain(self) -> Iterator["ClassDesc"]:
+        """This class, then its superclasses, most derived first. Only meaningful once `depth` is set. Walked on each call and
+        kept by nobody: a tuple for each of the classes a file can hold, a hundred long, is gigabytes."""
+        cls: Optional[ClassDesc] = self
+        while cls is not None:
+            yield cls
+            cls = cls.super
 
     def is_a(self, name: str) -> bool:
         return any(cls.name == name for cls in self.chain())
@@ -63,7 +59,7 @@ class ClassDesc:
         left out: the work and memory of an instance stay bounded by the bytes it was read from.
         """
         if self._levels is None:
-            self._levels = tuple(cls for cls in reversed(self.chain()) if cls.writes_data())
+            self._levels = tuple(cls for cls in self.chain() if cls.writes_data())[::-1]
         return self._levels
 
     def writes_data(self) -> bool:

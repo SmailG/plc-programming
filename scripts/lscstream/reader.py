@@ -22,8 +22,8 @@ from .model import (
 )
 
 MAGIC = b"\xac\xed\x00\x05"
-MAX_FILE_BYTES = 16 * 1024 * 1024  # the largest sample is under 0.5 MB
-MAX_HANDLES = 1_000_000          # strings, descriptors, instances and arrays together
+MAX_FILE_BYTES = 16 * 1024 * 1024  # the largest sample is 781,436 bytes
+MAX_HANDLES = 250_000            # strings, descriptors, instances and arrays together; the largest sample has 34,591
 MAX_NESTING = 50_000             # generators on the explicit stack (memory, not Python recursion); the samples reach 836
 MAX_CLASS_CHAIN = 100            # a class and its superclasses (the samples reach 12)
 HANDLE_BASE = 0x7E0000
