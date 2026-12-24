@@ -52,7 +52,7 @@ class MessagesAreBounded(unittest.TestCase):
 
     def test_no_message_grows_with_the_token(self):
         big = "A" * 100_000
-        for line in (f"LOGO 0BA6\nBASE {big}", f"LOGO {big}", f"MODULE {big}", f"IO !{big}1", f"IO {big}1", f"IO I1 {big}\nIO I2 {big}", f"B1 {big} I1",
+        for line in (f"LOGO 0BA6\nBASE {big}\nQ1 = I99", f"LOGO {big}", f"MODULE {big}", f"IO !{big}1", f"IO {big}1", f"IO I1 {big}\nIO I2 {big}", f"B1 {big} I1",
                      f"B1 AND {big}", f"B1 AND {big}1", f"B1 AND ?{big}", f"{big}1 = B1", f"Q1 = !{big}", f"Q1 = {big}", big,
                      f"B1 AND I1 ; {big}=1", f"B1 AND I1 ; ret={big}", f"B1 ON_DELAY I1 ; T={big}"):
             with self.subTest(line=line[:16]):
@@ -65,11 +65,14 @@ class MessagesAreBounded(unittest.TestCase):
 class Example(unittest.TestCase):
     def test_the_latch_arms_through_an_on_delay(self):
         """At power return a held button may be read after I7: an undelayed arm condition would take it as released and start the motor."""
-        blocks = {number: (func, inputs) for _, number, func, inputs, _ in parse(EXAMPLE.read_text(encoding="utf-8")).blocks}
+        spec = parse(EXAMPLE.read_text(encoding="utf-8"))
+        blocks = {number: (func, inputs) for _, number, func, inputs, _ in spec.blocks}
         latches = [inputs for func, inputs in blocks.values() if func == "LATCHING_RELAY"]
         self.assertEqual(len(latches), 1)
-        func, inputs = blocks[int(latches[0][0][1:])]
+        delay = int(latches[0][0][1:])
+        func, inputs = blocks[delay]
         self.assertEqual(func, "ON_DELAY")
+        self.assertIn(("t", "0.50s"), spec.params[delay])  # the docs state 0.5 s; a zero delay protects nothing
         self.assertEqual(blocks[int(inputs[0][1:])][0], "AND")
 
     def test_the_documented_totals_line_is_the_examples(self):

@@ -40,7 +40,7 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
     avail = dict(LIMITS[spec.gen])
     base = BASES.get(spec.base) if spec.base is not None else None
     if spec.base is not None and base is None:
-        spec.out.append(error("LG005", f"unknown base module {spec.base[:60]!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
+        spec.out.append(error("LG005", f"unknown base module {spec.base!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
     supply = base[2] if base else None  # unknown: the 230 V / low-voltage rule cannot apply
     if base and spec.gen not in base[0]:
         spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})", spec.header.get("BASE")))

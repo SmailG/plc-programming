@@ -85,7 +85,7 @@ def _header(spec: Spec, key: str, value: str, no: int) -> None:
         return
     spec.header[key] = no
     if key == "BASE":
-        spec.base = _norm(value)
+        spec.base = _norm(value)[:60]  # every message about the hardware quotes it
     elif value.upper() in GENERATIONS:
         spec.gen = value.upper()
     else:
