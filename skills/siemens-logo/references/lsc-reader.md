@@ -106,9 +106,10 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | class chain | 100 | `reader.MAX_CLASS_CHAIN` | 12 |
 | zip directory | 256 KiB; no zip64 record | `container.ZIP_DIRECTORY_CAP` | about 141 bytes |
 | zip members | 256 | `container.MAX_MEMBERS` | 2 (one sample project only) |
+| zip inside a zip | a member that is itself a zip is reported, never opened or listed | `container.classify_member` | |
 | inflated bytes per container | 64 MiB, each member's declared size counted before it is read | `container.MAX_MEMBERS_TOTAL` | 6,085 |
 | compression methods | stored and deflate only | `container.OPENED_METHODS` | |
-| overlapping zip entries | refused, with the entry name escaped and cut; how Python's `zipfile` notices them differs: a warning (measured 3.12.14, 3.13.13, 3.14.8), `BadZipFile` (measured 3.11.13 and 3.12.3; 3.9.25 reported by CI), so it is a matter of the patch release and not of the minor version, no check on 3.9.2 and 3.9.6. The reader refuses the first two the same way; on the third it reads them, bounded by the inflated-bytes cap above | `container._read_entry` | |
+| overlapping zip entries | refused before any entry is opened when the compressed sizes of all entries add up to more than the file, so reading every entry once reads at most the file; an overlap that stays under that is refused where Python's `zipfile` notices it: measured, for entries with one header offset 3.14.8 (also 3.12.14, 3.13.13) warns and 3.12.3 (also 3.11.13) raises `BadZipFile`; for a partial overlap 3.14.8 and 3.12.3 raise; 3.9.2 and 3.9.6 notice neither and read it. A warning about anything else is a refusal too. The entry name is escaped and cut | `container._refuse_shared_bytes`, `container._read_entry` | |
 | input connectors of one block | 32 | `circuit.MAX_IN_CONNECTORS` | 5 |
 | parameter connections of one block | 32 | `circuit.MAX_PARAMETER_LINKS` | 4 |
 | block number | 1 to 9999 | `circuit.MAX_BLOCK_NUMBER` | |

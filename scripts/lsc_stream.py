@@ -18,8 +18,9 @@ build time), the zip member names and the messages that quote them. Each is esca
 becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters; the class list shows 40 rows and the member list 64,
 each with a count of the rest. Block texts, names, comments and the stored password field are never printed.
 
-Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, a zip member that was not a plain
-circuit, or circuit members past the 64 summarised), 2 usage or a file that is unreadable or damaged. A zip member that meets the
+Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, or circuit members past the 64 summarised),
+2 usage, or a file or a zip member that is unreadable, damaged or not a circuit (a `.lsc` member that is junk, a zip, or
+compressed in a way that is not read, such as bzip2). A zip member that meets the
 budget its project shares (the members together may build as many stored values as one stream) is reported as `not read`, not as `damaged`:
 the members before it used the budget, and nothing is known about the member itself.
 Standard library only; Python 3.9 or later.
@@ -36,7 +37,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lscstream.circuit_model import quote_text, safe_text  # noqa: E402
 from lscstream.container import (  # noqa: E402
-    ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, parse_stream, read_file,
+    ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, Container, classify, classify_member, parse_stream, read_file,
 )
 from lscstream.errors import LscBudgetSpent, LscError  # noqa: E402
 from lscstream.byte_reader import CellBudget  # noqa: E402
@@ -59,9 +60,10 @@ def _header_line(info: Container) -> str:
     return "header: %r  (saver %d.%d, zoom-like value %d, %d figure objects)" % (list(info.header or ()), major, minor, zoom, figures)
 
 
-def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget] = None) -> Tuple[List[str], int]:
-    """Summary lines and an exit code for the bytes of one circuit file."""
-    info = classify(data)
+def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget] = None,
+                     info: Optional[Container] = None) -> Tuple[List[str], int]:
+    """Summary lines and an exit code for the bytes of one circuit file; `info` for a caller that has classified them."""
+    info = info or classify(data)
     lines = ["kind: " + info.kind, "size: %d bytes" % len(data)]
     if info.header is not None:
         lines.append(_header_line(info))
@@ -114,7 +116,7 @@ def summarize_zip(data: bytes, info: Container) -> Tuple[List[str], int]:
             lines.append("  damaged: %s" % _text(exc, MAX_MESSAGE))
             code = max(code, EXIT_FATAL)
             continue
-        inner_lines, inner_code = summarize_stream(inner, "  ", budget)
+        inner_lines, inner_code = summarize_stream(inner, "  ", budget, classify_member(inner))
         lines += inner_lines
         code = max(code, inner_code)
     if len(circuits) > MAX_MEMBER_ROWS:
