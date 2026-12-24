@@ -1,5 +1,5 @@
 """A crafted text file must not make a checker spin: TwinCAT comments, L5K and SIMATIC SD blocks, Logix
-rungs and ST routines in L5K.
+rungs, ST routines in L5K and LOGO! circuit specs.
 
 Each scaling test feeds a checker an input whose size grows 4x and asserts the CPU time grows
 about 4x, not 16x (a rescan per element). Each semantics test beside it pins what the linear
@@ -20,6 +20,7 @@ sys.path.insert(0, str(HERE))
 from linear_support import LinearTime  # noqa: E402
 from plccheck import twincat  # noqa: E402
 from plccheck.logix import check_l5k, check_rung  # noqa: E402
+from plccheck.logo import check_logo  # noqa: E402
 from plccheck.simaticml import check_simatic_sd  # noqa: E402
 from plccheck.st import lint_st  # noqa: E402
 
@@ -285,6 +286,61 @@ class LogixRungOperands(LinearTime):
             finally:
                 tracemalloc.stop()
             self.assertLess(peak, 10_000_000)
+
+
+class LogoSpecCheck(LinearTime):
+    """Every reference is a set lookup; a block list must not be rescanned per block or per reference."""
+
+    @staticmethod
+    def spec(n: int, ref) -> str:
+        return "LOGO 0BA8\nBASE 230RCE\n" + "".join(f"B{i} AND I1 {ref(i)}\n" for i in range(1, n + 1))
+
+    def test_check_time_grows_linearly_with_the_blocks(self):
+        # Blocks past the 400-block limit still get every reference checked; only one LG001 is reported.
+        self.assert_linear(lambda n: (lambda text=self.spec(n, lambda i: f"B{i - 1}" if i > 1 else "X"): check_logo(text)), 2_000, 8_000)
+
+    def test_check_time_grows_linearly_with_the_findings(self):
+        self.assert_linear(lambda n: (lambda text=self.spec(n, lambda i: f"B{n + i}"): check_logo(text)), 2_000, 8_000)
+
+    HEAD = "LOGO 0BA8\nBASE 230RCE\n"
+
+    def test_a_long_run_of_blanks_is_scanned_once(self):
+        # The comment pattern once began with `\s*`, so every blank of a run started its own scan to the end of the run.
+        for name, line in (("spaces", lambda n: " " * n), ("blank and tab", lambda n: " \t" * n),
+                           ("before a comment", lambda n: " " * n + "# x"), ("in a field", lambda n: "B1 AND I1 X ; ret" + " \t" * n + "= on"),
+                           ("in a field, no equals", lambda n: "B1 AND I1 X ; T" + " \t" * n + "5s"),
+                           ("after a target", lambda n: "Q1" + " " * n + "x")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + line(n) + "\n": check_logo(text)), 10_000, 40_000)
+
+    def test_a_long_run_of_glued_equals_signs_in_a_field_is_joined_once(self):
+        # `a= a= a=` glues each word onto the one before; appending to the last token each time copied it again every time.
+        for name, unit in (("key", "a= "), ("ret", "ret= ")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, unit=unit: (lambda text=self.HEAD + "B1 AND I1 X ; " + unit * n + "\n": check_logo(text)),
+                                   50_000, 200_000)
+        self.assertEqual([f.code for f in check_logo(self.HEAD + "B1 ON_DELAY I1 ; ret= on ; T= 5s\nQ1 = B1\n")], [])  # glued words still read
+
+    def test_check_time_grows_linearly_with_assign_module_and_io_lines(self):
+        # One writer map, one IO map and one module list: a repeated target, terminal or module is a lookup, not a rescan.
+        for name, line in (("assign", lambda i: f"Q{i} = B1"), ("module", lambda i: "MODULE DM8 230R"), ("io", lambda i: f"IO I{i} NAME{i}"),
+                           ("io repeated", lambda i: "IO I1 NAME")):
+            with self.subTest(name):
+                self.assert_linear(lambda n, line=line: (lambda text=self.HEAD + "B1 AND I1 X\n" + "".join(line(i) + "\n" for i in range(1, n + 1)):
+                                                           check_logo(text)), 2_000, 8_000)
+
+    def test_a_ring_of_blocks_is_one_finding_and_linear(self):
+        def ring(n: int) -> str:
+            return self.HEAD + "".join(f"B{i} AND B{i % n + 1} X\n" for i in range(1, n + 1))
+
+        self.assert_linear(lambda n: (lambda text=ring(n): check_logo(text)), 2_000, 8_000)
+        self.assertEqual(sorted(f.code for f in check_logo(ring(300))), ["LG006"])
+
+    def test_one_finding_per_bad_reference_and_one_per_limit(self):
+        found = check_logo(self.spec(500, lambda i: f"B{500 + i}"))
+        self.assertEqual(sorted({f.code for f in found}), ["LG001", "LG003", "LG008"])  # and the 500 blocks nothing reads (LG008)
+        self.assertEqual(sum(f.code == "LG003" for f in found), 500)
+        self.assertEqual(sum(f.code == "LG001" for f in found), 1)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ description: >-
   (namespace versions per TIA version), SIMATIC SD (.s7dcl), instruction and data-type
   specifics (TON_TIME/IEC_TIMER, DTL, Variant), PROFINET/S7/OPC UA/Modbus communication,
   diagnostics, and Safety Integrated context. Use whenever the target is a Siemens PLC or
-  TIA Portal, the code uses #local/"global" SCL syntax, or the file is a TIA export.
+  TIA Portal, the code uses #local/"global" SCL syntax, or the file is a TIA export. For LOGO!
+  small controllers (6ED1052, 0BA6/0BA7/0BA8, Soft Comfort) use `siemens-logo`.
 ---
 
 # Siemens TIA Portal / SIMATIC S7
