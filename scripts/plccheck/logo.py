@@ -40,7 +40,7 @@ def _hardware(spec: Spec) -> dict[str, int] | None:
     avail = dict(LIMITS[spec.gen])
     base = BASES.get(spec.base) if spec.base is not None else None
     if spec.base is not None and base is None:
-        spec.out.append(error("LG005", f"unknown base module {spec.base!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
+        spec.out.append(error("LG005", f"unknown base module {spec.base[:60]!r}; known: {', '.join(sorted(BASES))}", spec.header.get("BASE")))
     supply = base[2] if base else None  # unknown: the 230 V / low-voltage rule cannot apply
     if base and spec.gen not in base[0]:
         spec.out.append(error("LG003", f"base {spec.base} is not a LOGO! {spec.gen} device (it is {' / '.join(base[0])})", spec.header.get("BASE")))
@@ -59,7 +59,7 @@ def _module_rules(spec: Spec, supply: str | None, totals: dict[str, int] | None,
     for no, name in spec.modules:
         module = MODULES.get(name)
         if module is None:
-            spec.out.append(error("LG005", f"unknown module {name!r}; known: {', '.join(sorted(MODULES))}", no))
+            spec.out.append(error("LG005", f"unknown module {name[:60]!r}; known: {', '.join(sorted(MODULES))}", no))
             continue
         di, do, ai, aq, voltage, module_gens = module
         if spec.gen not in module_gens:
@@ -85,14 +85,14 @@ def _io_rules(spec: Spec, avail: dict[str, int] | None) -> None:
     for no, terminal, name in spec.ios:
         m = REF.match(terminal)
         if m and (m.group(1) or (m.group(3) is None and m.group(2).upper() in CONSTANTS)):
-            spec.out.append(error("LG005", f"IO {terminal!r} is not a terminal: name one such as I1, Q1 or M5 (not an inverted input or a constant)", no))
+            spec.out.append(error("LG005", f"IO {terminal[:60]!r} is not a terminal: name one such as I1, Q1 or M5 (not an inverted input or a constant)", no))
             continue
         check_ref(terminal, spec, avail, no, sink=True)  # naming X1 is not reading it
         for what, seen, value in (("terminal", terminals, _key(terminal) or terminal.upper()),
                                   ("name", names, name.upper() if name else None)):
             if value is not None and value in seen:
                 make = error if what == "terminal" else warning  # a repeated name is a naming slip that blocks nothing
-                spec.out.append(make("LG005", f"IO {what} {value} is given again (first on line {seen[value]})", no))
+                spec.out.append(make("LG005", f"IO {what} {value[:60]} is given again (first on line {seen[value]})", no))
             elif value is not None:
                 seen[value] = no
 
@@ -111,11 +111,13 @@ def _connection_rules(spec: Spec, avail: dict[str, int] | None) -> None:
         reads.append((no, source))  # a read even when the line is rejected below: no LG008 cascade for its source
         kind = re.match(r"[A-Za-z]+", target).group(0)
         if kind not in WRITABLE:
-            spec.out.append(error("LG005", f"{target} cannot be written; only {', '.join(sorted(WRITABLE))} take a source", no))
+            spec.out.append(error("LG005", f"{target[:60]} cannot be written; only {', '.join(sorted(WRITABLE))} take a source", no))
             continue
         check_ref(target, spec, avail, no, sink=True)
         if source.startswith("!"):
-            spec.out.append(error("LG005", f"{target} = {source}: only function inputs can be inverted; put a NOT block in between", no))
+            spec.out.append(error("LG005", f"{target} = {source[:60]}: only function inputs can be inverted; put a NOT block in between", no))
+        elif source.upper() == "X":
+            spec.out.append(error("LG005", f"{target} = X: an open input is no source; write Lo for a constant 0, or leave the line out", no))
         else:
             check_ref(source, spec, avail, no)
         key = _key(target)
@@ -184,7 +186,7 @@ def _resource_rules(spec: Spec) -> tuple[int, int, int, int]:
             is_data_log = func.replace("_", "").replace("-", "") == "DATALOG"
             spec.out.append(error("LG004", f"B{number}: a data log is not a block of this spec: it is the element L, one per circuit program with "
                                            "input En (0BA7 and later), which Soft Comfort configures; leave it out and configure it there"
-                                  if is_data_log else f"B{number}: unknown function {func}; see references/functions.md for the names", no))
+                                  if is_data_log else f"B{number}: unknown function {func[:60]}; see references/functions.md for the names", no))
         elif gen is not None and gen not in costs:
             spec.out.append(error("LG004", f"B{number}: {func} does not exist on LOGO! {gen}", no))
         elif gen is not None:

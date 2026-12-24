@@ -23,9 +23,9 @@ def _shift_bit(token: str, digits: str, spec: Spec, no: int) -> None:
 def check_ref(token: str, spec: Spec, avail: dict[str, int] | None, no: int, sink: bool = False) -> None:
     m = REF.match(token)
     if m is None:
-        spec.out.append(error("LG005", f"cannot read connection {token!r}", no))
+        spec.out.append(error("LG005", f"cannot read connection {token[:60]!r}", no))
         return
-    name, kind, digits = token.lstrip("!"), m.group(2).upper(), m.group(3)
+    name, kind, digits = token.lstrip("!")[:60], m.group(2).upper(), m.group(3)
     if kind in CONSTANTS and digits is None:
         return
     if kind == "B" and digits is not None:
