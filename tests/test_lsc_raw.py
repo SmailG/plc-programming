@@ -37,10 +37,11 @@ class Credentials(unittest.TestCase):
     def test_a_name_with_none_of_those_words_is_shown(self):
         self.assertEqual(raw_of([("I", "fPas"), ("I", "fPw")], fPas=1, fPw=2), "fPas=1, fPw=2")
 
-    def test_a_credential_word_past_the_window_a_name_is_searched_in_does_not_hide_it(self):
+    def test_a_name_longer_than_the_window_it_is_searched_in_is_reported_as_not_shown(self):
         field = "fxxxxxxxxxxxxpassword"
         with mock.patch.object(circuit_params, "RAW_NAME_LOOK", 10):
-            self.assertIn("=1", raw_of([("I", field)], **{field: 1}))
+            self.assertNotIn("=1", raw_of([("I", field)], **{field: 1}))
+            self.assertIn("not shown", raw_of([("I", field)], **{field: 1}))
         self.assertEqual(raw_of([("I", field)], **{field: 1}), "")  # the real window reaches it
 
 

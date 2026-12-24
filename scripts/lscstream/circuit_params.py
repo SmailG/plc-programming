@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import collections
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from .circuit_model import PLACEHOLDER, Block, quote_text, safe_text
 from .circuit_tables import RETENTIVE_FUNCTIONS
@@ -34,6 +34,7 @@ NOT_CARRIED: Dict[str, str] = {
     "AI_MUX": "the values V1 to V4", "PI_CONTROLLER": "all its parameters", "MATH": "operands and operators",
     "MATH_ERROR": "its settings", "AI_FILTER": "the sample count", "MAX_MIN": "its settings", "SOFTKEY": "its settings",
 }
+LINKED = "not written, because the file takes a parameter from elsewhere for this"
 CONFIRMED_TIMER_FUNCTIONS = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH")
 CONFIRMED_REM_OFF = ("ON_DELAY", "OFF_DELAY", "STAIRWAY_SWITCH", "LATCHING_RELAY", "PULSE_RELAY", "ASYNC_PULSE")
 CONFIRMED_SENSORS = ("Measurement$Sensor0to10V", "Measurement$SensorNoSensor")
@@ -45,6 +46,8 @@ RAW_NODES = 60                # objects looked at for one raw summary
 RAW_DEPTH = 3
 RAW_ENTRIES = 10
 RAW_FIELDS = 500              # fields looked at for one raw summary, whatever they are (a parameter object that many blocks share is summarised once per circuit)
+RAW_FIELD_BUDGET = 200_000    # fields looked at for all raw summaries of one circuit (the largest sample: 2,086); spent, only the raw text is lost
+RAW_SPENT = "not shown: the circuit's budget of fields for raw values is spent"
 RAW_NAME_LOOK = 100           # characters of a field name the deny tests read
 RAW_NAME_CHARS = 24           # of a field name, and RAW_PATH_CHARS of the whole path to it
 RAW_PATH_CHARS = 48
@@ -101,28 +104,41 @@ def raw_values(root: Any) -> str:
     """The scalar fields stored in an object, a few levels deep, for a comment. Bounded, breadth first, no recursion.
 
     Only numbers, flags and short strings are shown (a string by its length when long), a field whose name looks like a credential is
-    neither shown nor entered, and a field name and the path to it are cut, so the stored names cannot lengthen or forge a line.
+    neither shown nor entered, a field whose name is too long to be tested for that is not shown either, and a field name and the path
+    to it are cut, so the stored names cannot lengthen or forge a line.
     """
+    return _summary(root, RAW_FIELDS)[0]
+
+
+def _summary(root: Any, allowed: int) -> Tuple[str, int, bool]:
+    """(text, fields looked at, whether `allowed` ran out with fields left to look at) for `raw_values`."""
     found: List[str] = []
     queue = collections.deque([("", root, 0)])
     seen = {id(root)}
     looked = fields = 0
-    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES:
+    cut = False
+    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES and not cut:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):
-            fields += 1
-            if fields > RAW_FIELDS or len(found) >= RAW_ENTRIES:
+            if len(found) >= RAW_ENTRIES:
                 break
+            if fields >= allowed:
+                cut = True
+                break
+            fields += 1
             head = name[:RAW_NAME_LOOK]  # a name can be 64 KB long and many objects share it
             if name in _SKIP_FIELDS or "ataVersion" in head or _SECRET_NAME.search(head):
+                continue
+            if len(name) > RAW_NAME_LOOK:
+                found.append("%s=<not shown: a field name of %d characters>" % (_field_path(path, name), len(name)))
                 continue
             if isinstance(value, Obj) and depth < RAW_DEPTH and id(value) not in seen:
                 seen.add(id(value))
                 queue.append((_field_path(path, name) + ".", value, depth + 1))
             elif isinstance(value, (bool, int, float, str)):
                 found.append(_raw_entry(_field_path(path, name), value))
-    return ", ".join(found)
+    return ", ".join(found), fields, cut or (fields >= allowed and bool(queue) and len(found) < RAW_ENTRIES)
 
 
 def _field_path(path: str, name: str) -> str:
@@ -151,41 +167,59 @@ def parameter_objects(block: Obj) -> List[Tuple[str, Obj]]:
 
 class Raws:
     """`raw_values` of each parameter object a circuit shows, computed once however many keys, notes or blocks ask for it. One per circuit:
-    the objects stay alive as long as the stream does, so an `id` names one of them."""
+    the objects stay alive as long as the stream does, so an `id` names one of them. All of them together look at most at
+    RAW_FIELD_BUDGET fields: many small objects around one wide object would otherwise each walk it again."""
 
     def __init__(self) -> None:
         self._done: Dict[int, str] = {}
+        self._left = RAW_FIELD_BUDGET
 
     def of(self, parameter: Any) -> str:
         key = id(parameter)
         if key not in self._done:
-            self._done[key] = raw_values(parameter)
+            if self._left <= 0:
+                return RAW_SPENT
+            allowed = min(RAW_FIELDS, self._left)
+            text, looked, cut = _summary(parameter, allowed)
+            self._left -= looked
+            if cut and allowed < RAW_FIELDS:  # the circuit's budget cut it, not the cap of one summary
+                text = text + ", " + RAW_SPENT if text else RAW_SPENT
+            self._done[key] = text
         return self._done[key]
 
 
-def decode(block: Block, source: Obj, raws: Raws, links: Optional[Dict[str, str]] = None) -> None:
+def decode(block: Block, source: Obj, raws: Raws, links: Sequence[Tuple[str, str]] = (), wired: bool = False) -> None:
     """Fill the block's parameters, retentive setting, notes and unknowns from the file's block object.
 
-    `links` are the parameters the file takes from another block (parameter identifier -> source token). Only a time of
-    STAIRWAY_SWITCH, ON_DELAY or OFF_DELAY taken from a block is written (`T=B4`, as the README beside a sample describes it);
-    any other link is reported and not carried. `raws` is the circuit's cache of raw summaries.
+    `links` are the parameters the file takes from another block, (parameter identifier, source token) each; `wired` says that
+    a parameter's own connector is connected too. Only one time of STAIRWAY_SWITCH, ON_DELAY or OFF_DELAY taken from one block
+    is written (`T=B4`, as the README beside a sample describes it); any other link is reported and not carried, and then no
+    stored constant of the block is written, since it may not be what runs. `raws` is the circuit's cache of raw summaries.
     """
-    links = links or {}
+    links = list(links)
     pars = parameter_objects(source)
     first = pars[0][1] if pars else None
     keys = PARAM_KEYS.get(block.function, ())
     if block.function in CONFIRMED_TIMER_FUNCTIONS and first is not None:
-        if links.get("T", "").startswith("B"):
-            block.params["T"] = links.pop("T")
+        times = [token for ident, token in links if ident == "T"]
+        if len(times) == 1 and times[0].startswith("B") and not wired:
+            block.params["T"] = times[0]
+            links.remove(("T", times[0]))
+        elif links or wired:
+            _unknown_param(block, "T", first, raws, LINKED)
         else:
             _time(block, first)
     elif block.function == "AI_AMPLIFIER" and first is not None:
-        _amplifier(block, first, raws)
+        if links or wired:
+            for key in keys:
+                _unknown_param(block, key, first, raws, LINKED)
+        else:
+            _amplifier(block, first, raws)
     else:
         for key in keys:
             _unknown_param(block, key, first, raws)
     _retention(block, first)
-    for ident, token in sorted(links.items()):
+    for ident, token in sorted(links):
         block.unknown("parameter %s is taken from %s" % (quote_text(ident, 20), token))
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
     if block.function in NOT_CARRIED:
@@ -194,10 +228,10 @@ def decode(block: Block, source: Obj, raws: Raws, links: Optional[Dict[str, str]
         block.notes.append("not carried (the spec has no key): %s; raw: %s" % (NOT_CARRIED[block.function], "; ".join(shown) or "none"))
 
 
-def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: Raws) -> None:
+def _unknown_param(block: Block, key: str, parameter: Optional[Obj], raws: Raws, why: str = "not decoded for") -> None:
     block.params[key] = PLACEHOLDER
     block.unknown("%s=?" % key)
-    block.notes.append("%s=? not decoded for %s; raw: %s" % (key, block.function, raws.of(parameter) if parameter is not None else "none"))
+    block.notes.append("%s=? %s %s; raw: %s" % (key, why, block.function, raws.of(parameter) if parameter is not None else "none"))
 
 
 def _time(block: Block, parameter: Obj) -> None:

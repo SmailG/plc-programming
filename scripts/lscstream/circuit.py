@@ -10,7 +10,7 @@ cannot be named and a ladder program are an `LscUnsupported` that names the clas
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, FrozenSet, List, Optional, Set
+from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
 
 from . import circuit_params
 from .circuit_comments import cap_comment_lines, read_comments, terminal_names
@@ -146,12 +146,14 @@ def _unconfirmed(block: Block, pin: Pin) -> None:
         block.notes.append("input %s reads %s: %s is a mapping no oracle confirmed" % (pin.name, pin.source, pin.source))
 
 
-def _connected_parameter_pin(block: Block, connector: Obj, where: str, members: FrozenSet[int]) -> None:
-    """A connector that carries a parameter is not a terminal; a connection on it would be lost silently, so it is reported."""
+def _connected_parameter_pin(block: Block, connector: Obj, where: str, members: FrozenSet[int]) -> bool:
+    """A connector that carries a parameter is not a terminal; a connection on it would be lost silently, so it is reported.
+    True when there is one."""
     pin = _read_pin(connector, where, members)
     if pin.source is not None:
-        block.unknown("parameter pin %s also reads %s" % (pin.name, pin.source))
+        block.unknown("parameter pin %s also reads %s" % (quote_text(pin.name, 24), pin.source))
         block.notes.append("parameter pin %s also reads %s: the connection is not carried" % (quote_text(pin.name, 24), pin.source))
+    return pin.source is not None
 
 
 def _function_block(source: Obj, function: str, generation: str, members: FrozenSet[int], raws: circuit_params.Raws) -> Block:
@@ -160,9 +162,10 @@ def _function_block(source: Obj, function: str, generation: str, members: Frozen
     if source.get("fBlockNumberPrefix", default=None) != "B":
         raise LscUnsupported("%s: a function block whose prefix is not B" % where)
     allowed = terminals(function, generation)
+    wired = False
     for connector in in_connectors(source, where):
         if _is_parameter_pin(connector):
-            _connected_parameter_pin(block, connector, where, members)
+            wired = _connected_parameter_pin(block, connector, where, members) or wired
             continue
         pin = _read_pin(connector, where, members)
         if pin.name not in allowed:
@@ -174,13 +177,14 @@ def _function_block(source: Obj, function: str, generation: str, members: Frozen
         _unconfirmed(block, pin)
     title = source.get("fUserDefinedName", default="")
     block.title = clean_text(title, MAX_TITLE) if isinstance(title, str) else ""
-    circuit_params.decode(block, source, raws, _parameter_links(source, where, members))
+    circuit_params.decode(block, source, raws, _parameter_links(source, where, members), wired)
     return block
 
 
-def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> Dict[str, str]:
-    """Parameters this block takes from another block: parameter identifier (`T`, `Off`, `P1`) -> source token."""
-    links: Dict[str, str] = {}
+def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> List[Tuple[str, str]]:
+    """Parameters this block takes from another block: (parameter identifier such as `T`, `Off`, `P1`; source token) for each
+    connection, two with one identifier both."""
+    links: List[Tuple[str, str]] = []
     what = "%s: the parameter connections" % where
     for connector in vector_items(source.get("fParameterInConnectors", default=None), what, MAX_PARAMETER_LINKS):
         previous = connector.get("fPreviousConnector", default=None) if isinstance(connector, Obj) else None
@@ -188,7 +192,8 @@ def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> Dict[s
             continue
         item = connector.get("parameterItem", default=None)
         ident = str(item.get("fIdentifier", default="?"))[:MAX_IDENT] if isinstance(item, Obj) else "?"
-        links[ident] = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, safe_text(ident, MAX_IDENT)), members)
+        token = _source_token(previous.get("fOwner", default=None), "%s parameter %s" % (where, quote_text(ident, MAX_IDENT)), members)
+        links.append((ident, token))
     return links
 
 

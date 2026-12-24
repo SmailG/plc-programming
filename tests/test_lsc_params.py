@@ -66,12 +66,12 @@ class Times(unittest.TestCase):
         circuit = extract_circuit(parse_stream(circuit_bytes([i1, source, stairs])))
         self.assertEqual(circuit.blocks[1].params, {"T": "B4"})
 
-    def test_a_time_link_to_something_that_is_not_a_block_is_reported_and_not_carried(self):
+    def test_a_time_link_to_something_that_is_not_a_block_is_reported_and_the_stored_time_is_not_written(self):
         i1 = B("InputBlock", 1, prefix="I")
         ai = B("AnalogInputBlock", 2, prefix="AI")
         delayed = B("OnDelayBlock", 1, [In("Trg", i1), In("T", param=timer("HighResolutionSeconds", 1000)), In("T", link=("T", ai))])
         _, block = block_of(delayed, ai, i1)
-        self.assertEqual(block.params, {"T": "1.00s"})
+        self.assertEqual(block.params, {"T": "?"})
         self.assertIn('parameter "T" is taken from AI2: not carried', block.notes)
 
     def test_time_parsing_reads_every_form_the_spec_allows_and_nothing_else(self):

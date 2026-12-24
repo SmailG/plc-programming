@@ -137,7 +137,7 @@ class RawSummary(unittest.TestCase):
         self.assertNotIn("f4=4", note)
 
     def test_the_raw_summary_of_one_parameter_is_computed_once_for_all_its_keys(self):
-        with mock.patch.object(circuit_params, "raw_values", wraps=circuit_params.raw_values) as spy:
+        with mock.patch.object(circuit_params, "_summary", wraps=circuit_params._summary) as spy:
             block = self.convert_wide(5)
         self.assertEqual((len(circuit_params.PARAM_KEYS["ONOFF_DELAY"]), spy.call_count), (2, 1))
         self.assertEqual(len(block.notes), 3)  # TH, TL and the retentive setting
@@ -145,7 +145,7 @@ class RawSummary(unittest.TestCase):
     def test_a_parameter_object_that_many_blocks_hold_is_summarised_once_for_the_whole_circuit(self):
         shared = [Inst(Cls(PKG + "Shared%d" % j, [("I", "v", None)]), v=j) for j in range(3)]
         blocks = [B("MessageBlock", k, [In("P%d" % j, param=shared[j]) for j in range(3)]) for k in range(1, 7)]
-        with mock.patch.object(circuit_params, "raw_values", wraps=circuit_params.raw_values) as spy:
+        with mock.patch.object(circuit_params, "_summary", wraps=circuit_params._summary) as spy:
             circuit = extract_circuit(parse_stream(circuit_bytes(blocks)))
         self.assertEqual(spy.call_count, 3)  # six blocks, three objects
         notes = [block.notes[-1] for block in circuit.blocks.values()]

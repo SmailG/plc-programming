@@ -72,7 +72,7 @@ class ConnectedParameterPin(unittest.TestCase):
         i1 = B("InputBlock", 1, prefix="I")
         delay = B("OnDelayBlock", 1, [In("Trg", i1), In("Par", i1, param=timer("HighResolutionSeconds", 5000))])
         circuit = read([i1, delay])
-        self.assertEqual(circuit.blocks[1].unknown_items, ["parameter pin Par also reads I1"])
+        self.assertEqual(circuit.blocks[1].unknown_items, ['parameter pin "Par" also reads I1', "T=?"])
         self.assertIn("also reads I1: the connection is not carried", circuit.blocks[1].notes[0])
 
     def test_a_parameter_pin_that_is_not_wired_adds_nothing(self):
