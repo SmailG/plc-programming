@@ -13,6 +13,11 @@ from .errors import LscError
 
 PLACEHOLDER = "?"
 CLEAN_WINDOW = 8  # clean_text looks at this many times `limit` characters of its input, so a huge string costs the same as a short one
+# Characters `isprintable` accepts that show as nothing (fillers, variation selectors, the blank braille pattern): text a reader of
+# the spec would not see. Combining marks in general (category Mn) stay, since accents are among them.
+_INVISIBLE_RANGES = ((0x34F, 0x34F), (0x115F, 0x1160), (0x17B4, 0x17B5), (0x180B, 0x180F), (0x2800, 0x2800), (0x3164, 0x3164),
+                     (0xFE00, 0xFE0F), (0xFFA0, 0xFFA0), (0xE0100, 0xE01EF))
+_INVISIBLE = frozenset(chr(code) for first, last in _INVISIBLE_RANGES for code in range(first, last + 1))
 
 
 class LscUnsupported(LscError):
@@ -56,11 +61,11 @@ def quote_text(value: object, limit: int = 80) -> str:
 
 
 def clean_text(value: object, limit: int = 80) -> str:
-    """Text from a file for a name in the spec or a quoted comment: printable characters only (any other becomes a blank, so a title
-    cannot end its line and start another), blanks collapsed, at most `limit` characters."""
+    """Text from a file for a name in the spec or a quoted comment: printable characters that show only (any other becomes a blank,
+    so a title cannot end its line and start another), blanks collapsed, at most `limit` characters."""
     text = str(value)
     window = text[:limit * CLEAN_WINDOW]
-    cleaned = " ".join("".join(ch if ch.isprintable() else " " for ch in window).split())
+    cleaned = " ".join("".join(ch if ch.isprintable() and ch not in _INVISIBLE else " " for ch in window).split())
     return cleaned if len(cleaned) <= limit and len(window) == len(text) else cleaned[:limit - 3] + "..."
 
 
