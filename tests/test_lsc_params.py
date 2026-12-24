@@ -61,7 +61,7 @@ class Times(unittest.TestCase):
 
     def test_a_time_taken_from_another_block_is_written_as_that_block(self):
         i1 = B("InputBlock", 1, prefix="I")
-        source = B("AmplifierBlock", 4, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 30, 10))])
+        source = B("AmplifierBlock", 4, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 40, 7))])
         stairs = B("StairsSwitchBlock", 1, [In("Trg", i1), In("T", param=timer("Reference", 0)), In("T", link=("T", source))])
         circuit = extract_circuit(parse_stream(circuit_bytes([i1, source, stairs])))
         self.assertEqual(circuit.blocks[1].params, {"T": "B4"})
@@ -125,16 +125,16 @@ class Retention(unittest.TestCase):
 class Amplifier(unittest.TestCase):
     def test_gain_is_stored_times_100_and_offset_in_units(self):
         for sensor in ("Sensor0to10V", "SensorNoSensor"):
-            for gain, offset, text in ((30, 10, "gain=0.3 ; offset=10"), (300, 0, "gain=3.0 ; offset=0"), (-75, 450, "gain=-0.75 ; offset=450"),
-                                       (1000, -400, "gain=10.0 ; offset=-400"), (33, 0, "gain=0.33 ; offset=0"), (100, 0, "gain=1.0 ; offset=0")):
+            for gain, offset, text in ((40, 7, "gain=0.4 ; offset=7"), (700, 0, "gain=7.0 ; offset=0"), (-65, 230, "gain=-0.65 ; offset=230"),
+                                       (2000, -150, "gain=20.0 ; offset=-150"), (27, 0, "gain=0.27 ; offset=0"), (200, 0, "gain=2.0 ; offset=0")):
                 with self.subTest((sensor, gain, offset)):
                     line = spec_line(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, gain, offset))]))
                     self.assertEqual(line, "B1 AI_AMPLIFIER ; " + text)
 
     def test_a_0_to_10_v_amplifier_whose_stored_range_does_not_agree_with_its_gain_and_offset_is_placeholders(self):
-        """A stored gain of 0 with a measured range of 0..1000 over 0..1000 is a gain of 1.0, not 0.0 (the same record says so)."""
-        for name, gain, offset, measured in (("zero gain", 0, 0, (0, 1000)), ("offset off by one", 30, 10, (10, 311)), ("gain off by one", 31, 0, (0, 300)),
-                                              ("low end only", 100, 0, (1, 1000)), ("high end only", 100, 0, (0, 999))):
+        """A stored gain of 0 beside a measured range that is not flat over the internal range is not a gain of 0.0 (the same record says so)."""
+        for name, gain, offset, measured in (("zero gain", 0, 0, (0, 700)), ("offset off by one", 40, 7, (7, 408)), ("gain off by one", 41, 0, (0, 400)),
+                                              ("low end only", 200, 0, (1, 2000)), ("high end only", 200, 0, (0, 1999))):
             with self.subTest(name):
                 _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", gain, offset, measured))]))
                 self.assertEqual((block.params, block.unknowns), ({"gain": "?", "offset": "?"}, 2))
@@ -142,22 +142,22 @@ class Amplifier(unittest.TestCase):
                 self.assertIn("do not agree with the stored measured range", block.notes[0])
 
     def test_a_0_to_10_v_amplifier_with_no_stored_range_is_placeholders_because_nothing_confirms_it(self):
-        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 30, 10, ranges=False))]))
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 40, 7, ranges=False))]))
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
 
     def test_a_range_that_is_not_whole_numbers_is_not_a_confirmation(self):
-        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 100, 0, (0, True)))]))
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 200, 0, (0, True)))]))
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
 
     def test_the_consistency_check_is_in_whole_numbers_so_a_fraction_of_a_unit_is_not_lost(self):
-        # 33 % of 1000 is 330 exactly; 33 % of 999 is 329.67: the range stored for it cannot be both 329 and 330
-        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 33, 0, (0, 329), internal=(0, 999)))]))
+        # 27 % of 1000 is 270 exactly; 27 % of 999 is 269.73: the range stored for it cannot be both 269 and 270
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 27, 0, (0, 269), internal=(0, 999)))]))
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
 
     def test_a_no_sensor_amplifier_keeps_decoding_whatever_its_stored_range(self):
-        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("SensorNoSensor", -75, 450, (450, -300)))]))
-        self.assertEqual(block.params, {"gain": "-0.75", "offset": "450"})
-        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("SensorNoSensor", 0, 0, (0, 1000)))]))
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("SensorNoSensor", -65, 230, (230, -420)))]))
+        self.assertEqual(block.params, {"gain": "-0.65", "offset": "230"})
+        _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("SensorNoSensor", 0, 0, (0, 700)))]))
         self.assertEqual(block.params, {"gain": "0.0", "offset": "0"})
 
     def test_a_pt100_sensor_amplifier_is_placeholders_because_the_stored_values_are_not_the_displayed_ones(self):
@@ -167,7 +167,7 @@ class Amplifier(unittest.TestCase):
         self.assertIn("SensorPT100", block.notes[0])
 
     def test_format_gain(self):
-        for stored, text in ((30, "0.3"), (300, "3.0"), (-100, "-1.0"), (5, "0.05"), (0, "0.0"), (1050, "10.5")):
+        for stored, text in ((40, "0.4"), (700, "7.0"), (-200, "-2.0"), (5, "0.05"), (0, "0.0"), (1250, "12.5")):
             with self.subTest(stored):
                 self.assertEqual(format_gain(stored), text)
         self.assertIsNone(format_gain(True))

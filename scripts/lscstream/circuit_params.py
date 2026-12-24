@@ -87,7 +87,7 @@ def time_millis(text: str) -> Optional[int]:
 
 
 def format_gain(stored: Any) -> Optional[str]:
-    """A gain stored times 100 (300 is 3.0, -75 is -0.75)."""
+    """A gain stored times 100 (700 is 7.0, -65 is -0.65)."""
     if not isinstance(stored, int) or isinstance(stored, bool):
         return None
     text = ("%.2f" % (stored / 100)).rstrip("0")
@@ -254,7 +254,8 @@ def _is_whole(value: Any) -> bool:
 def _agrees_with_range(sensor: Obj, stored_gain: Any, offset: Any) -> bool:
     """Whether the sensor's stored measured range is what its stored gain (percent) and offset give over its internal range, in whole numbers:
     measured * 100 == internal * gain + offset * 100 at both ends. Every 0-10 V sample block with a stored gain that was checked against a
-    printed circuit satisfies it; a stored gain of 0 beside a range of 0..1000 over 0..1000 does not, and is not the 0.0 it would print as."""
+    printed circuit satisfies it; a stored gain of 0 beside a range that rises over the internal range does not, and is not the
+    0.0 it would print as."""
     low, high, internal_low, internal_high = (sensor.get(name, default=None) for name in RANGE_FIELDS)
     if not all(_is_whole(value) for value in (low, high, internal_low, internal_high, stored_gain, offset)):
         return False

@@ -96,7 +96,7 @@ class Structure(unittest.TestCase):
         self.assertIn('file text, comment: "seen"', text([i1, gate], comments={"B1": "seen"}))
 
     def test_terminal_names_become_io_lines_without_the_flags_the_software_names_itself(self):
-        out = text([inp()], names={"I1": "Start", "Q1": "", "M8": "Initialization Flag", "M27": "x", "M3": "Pump  run", "I2": "a#b"})
+        out = text([inp()], names={"I1": "Start", "Q1": "", "M8": "Boot marker", "M27": "x", "M3": "Pump  run", "I2": "a#b"})
         self.assertEqual([ln for ln in out.splitlines() if ln.startswith("IO")], ["IO I1 Start", "IO I2 a_b", "IO M3 Pump run"])
 
     def test_a_name_that_tries_to_start_a_new_line_stays_one_line(self):

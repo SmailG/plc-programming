@@ -52,7 +52,7 @@ def hostile_circuit() -> bytes:
     blocks = [i1,
               B("OnOffDelayBlock", 1, [In("Trg", i1), In("Par", param=hostile_parameter())], title=EVIL),
               B("OnDelayBlock", 2, [In("Trg", i1), In("T", param=timer(EVIL, 5000))]),
-              B("AmplifierBlock", 3, [In("Ax", i1), In("Par", param=amplifier(EVIL, 100, 0))]),
+              B("AmplifierBlock", 3, [In("Ax", i1), In("Par", param=amplifier(EVIL, 200, 0))]),
               B("OnDelayBlock", 4, [In("Trg", i1), In("T", param=timer("HighResolutionSeconds", 1000)), In("x", link=(EVIL, i1))])]
     blocks.append(B("OutputBlock", 1, [In("1", blocks[1])], prefix="Q"))
     return circuit_bytes(blocks, names={"I1": EVIL, "Q1": EVIL}, comments={"B1": EVIL, "I1": EVIL, "Q1": EVIL})

@@ -96,13 +96,13 @@ class Differences(unittest.TestCase):
 
     def test_an_amplifier_gain_compares_as_a_number(self):
         i1 = i(1)
-        amp = B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 30, 10))])
+        amp = B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 40, 7))])
         actual = extract_circuit(parse_stream(circuit_bytes([i1, amp])))
-        design = "LOGO 0BA8\nB1 AI_AMPLIFIER AI1 ; gain=0.30 ; offset=10\n"
+        design = "LOGO 0BA8\nB1 AI_AMPLIFIER AI1 ; gain=0.40 ; offset=7\n"
         differences, _ = compare(circuit_from_spec(design)[0], actual)
         self.assertEqual([d.message for d in differences], ["B1 input Ax: design AI1, file I1"])
-        differences, _ = compare(circuit_from_spec(design.replace("AI1", "I1").replace("0.30", "0.31"))[0], actual)
-        self.assertEqual([d.message for d in differences], ["B1 parameter gain: design 0.31, file 0.3"])
+        differences, _ = compare(circuit_from_spec(design.replace("AI1", "I1").replace("0.40", "0.41"))[0], actual)
+        self.assertEqual([d.message for d in differences], ["B1 parameter gain: design 0.41, file 0.4"])
 
     def test_a_retentive_setting_that_differs(self):
         self.assertIn("B1 retentive: design on, file off", self.only(DESIGN.replace("B1 LATCHING_RELAY I1 I2 ; ret=off", "B1 LATCHING_RELAY I1 I2 ; ret=on"), "LC006"))

@@ -72,7 +72,7 @@ class RangeFieldsOfOtherTypes(unittest.TestCase):
         return extract_circuit(parse_stream(circuit_bytes([i1, B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=parameter)])]))).blocks[1]
 
     def test_floats_that_would_agree_are_not_a_confirmation(self):
-        block = self.block(amplifier("Sensor0to10V", 100, 0, (0.0, 1000.0), (0.0, 1000.0), range_code="F"))
+        block = self.block(amplifier("Sensor0to10V", 200, 0, (0.0, 2000.0), (0.0, 1000.0), range_code="F"))
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
 
     def test_booleans_that_would_agree_are_not_a_confirmation(self):
@@ -80,10 +80,10 @@ class RangeFieldsOfOtherTypes(unittest.TestCase):
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
 
     def test_a_fraction_of_a_unit_at_the_low_end_is_not_lost_either(self):
-        # 33 % of 1 is 0.33: a stored low end of 0 is not what that gives
-        block = self.block(amplifier("Sensor0to10V", 33, 0, (0, 330), (1, 1000)))
+        # 27 % of 1 is 0.27: a stored low end of 0 is not what that gives
+        block = self.block(amplifier("Sensor0to10V", 27, 0, (0, 270), (1, 1000)))
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
-        self.assertEqual(self.block(amplifier("Sensor0to10V", 100, 0, (1, 1000), (1, 1000))).params, {"gain": "1.0", "offset": "0"})
+        self.assertEqual(self.block(amplifier("Sensor0to10V", 200, 0, (2, 2000), (1, 1000))).params, {"gain": "2.0", "offset": "0"})
 
 
 class Windows(unittest.TestCase):

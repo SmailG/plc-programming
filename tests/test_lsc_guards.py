@@ -199,7 +199,7 @@ class Parameters(unittest.TestCase):
     def test_an_amplifier_whose_offset_is_not_a_number_is_a_placeholder(self):
         sensor = Cls(PKG + "dialog.comp.Measurement$Sensor0to10V", [("I", "fGain", None), ("L", "fOffset", STR)])
         from lsc_circuit_synth import AMPLIFIER_PARAMETER, MEASUREMENT
-        parameter = Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(sensor, fGain=30, fOffset="x")))
+        parameter = Inst(AMPLIFIER_PARAMETER, fMeasurement=Inst(MEASUREMENT, fSensor=Inst(sensor, fGain=40, fOffset="x")))
         i1 = inp()
         block = read([i1, B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=parameter)])]).blocks[1]
         self.assertEqual(block.params, {"gain": "?", "offset": "?"})
