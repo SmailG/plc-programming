@@ -227,6 +227,9 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str], m
         raise LscUnsupported("%s is in the file twice" % target)
     targets.add(target)
     if pin.source is None:
+        if pin.negated:
+            circuit.unknown("%s reads !X" % target)
+            circuit.notes.append("not carried: %s is an inverted, unconnected input (!X): the spec cannot write it" % target)
         return
     if _UNCONFIRMED_SOURCE.fullmatch(pin.source):
         circuit.unknown("%s reads %s" % (target, pin.source))
