@@ -47,20 +47,20 @@ def terminal_names(drawing: Any) -> Tuple[Dict[str, str], Dict[str, str]]:
 
 
 def _is_default_comment(text: str) -> bool:
-    """A blank text, or the placeholder Soft Comfort writes in parentheses (`(AND)`). Only the first TEXT_WINDOW characters are read:
-    a longer text is never a placeholder."""
-    head = text[:TEXT_WINDOW].strip()
-    return not head or (len(text) <= TEXT_WINDOW and _DEFAULT_COMMENT.fullmatch(head) is not None)
+    """The placeholder Soft Comfort writes under a block, in parentheses (`(AND)`): a rule for block keys only, since under a
+    terminal the parentheses may be the user's. Only the first TEXT_WINDOW characters are read: a longer text is never one."""
+    return len(text) <= TEXT_WINDOW and _DEFAULT_COMMENT.fullmatch(text.strip()) is not None
 
 
 def read_comments(drawing: Any, circuit: Circuit) -> None:
     for key, value in hashtable(drawing.get("fCommentManager", default=None)).items():
         text = value.get("fText", default=None) if isinstance(value, Obj) else None
-        if not isinstance(text, str) or _is_default_comment(text):
+        if not isinstance(text, str) or not text[:TEXT_WINDOW].strip():
             continue
         match = re.fullmatch(r"B(\d{1,4})", key, re.A)
         if match and int(match.group(1)) in circuit.blocks:
-            circuit.blocks[int(match.group(1))].notes.append("file text, comment: " + quote_clean(text, MAX_COMMENT))
+            if not _is_default_comment(text):
+                circuit.blocks[int(match.group(1))].notes.append("file text, comment: " + quote_clean(text, MAX_COMMENT))
         elif _TERMINAL_NAME.fullmatch(key):
             circuit.terminal_comments[key] = clean_text(text, MAX_COMMENT)
 
