@@ -32,7 +32,7 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lscstream.circuit import extract_circuit  # noqa: E402
-from lscstream.circuit_compare import circuit_from_spec, compare, design_errors  # noqa: E402
+from lscstream.circuit_compare import circuit_from_spec, compare, design_errors, flag_note  # noqa: E402
 from lscstream.circuit_model import Circuit, LscUnsupported, safe_text  # noqa: E402
 from lscstream.circuit_tables import NOT_READ_FIELDS  # noqa: E402
 from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file, read_regular  # noqa: E402
@@ -93,10 +93,13 @@ def run_compare(args: argparse.Namespace) -> int:
     for finding in differences:
         print(safe_text(finding.format(args.compare), MAX_LINE))
     if not_compared:
-        print("not compared (items the file holds that the spec cannot carry, and a ? in the design):")
+        print("not compared (items the file holds that the spec cannot carry, and a ? or a word without a value in the design):")
         for finding in not_compared:
             print(safe_text(finding.format(args.compare), MAX_LINE))
     print(SETTINGS_NOTE)
+    note = flag_note(designed, actual)
+    if note:
+        print(safe_text(note, MAX_LINE))
     print("%d difference(s), %d item(s) not compared; compared by block number only" % (len(differences), len(not_compared)))
     if differences:
         return EXIT_DIFFERENT

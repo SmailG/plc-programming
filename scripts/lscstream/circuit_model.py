@@ -90,6 +90,7 @@ class Block:
     unknown_items: List[str] = field(default_factory=list)      # one entry per placeholder or item not carried, in the words the compare lists
     line: Optional[int] = None                                  # line in the spec this came from (designed side only)
     extra_inputs: int = 0                                       # inputs written past the function's terminals (designed side only)
+    unread_words: List[str] = field(default_factory=list)       # `;` words with no value, so nothing to compare (designed side only)
 
     def unknown(self, what: str) -> None:
         self.unknown_items.append(what)
@@ -112,6 +113,7 @@ class Circuit:
     blocks: Dict[int, Block] = field(default_factory=dict)
     assigns: Dict[str, Assignment] = field(default_factory=dict)  # target token -> source
     ios: Dict[str, str] = field(default_factory=dict)             # terminal token -> name
+    flag_names: Dict[str, str] = field(default_factory=dict)      # names the file keeps on the device flags (no IO line; file side only)
     terminal_comments: Dict[str, str] = field(default_factory=dict)  # terminal token -> the comment under it in the diagram
     notes: List[str] = field(default_factory=list)                # circuit-level comment lines (assumptions, items not carried)
     unknown_items: List[str] = field(default_factory=list)        # as on a Block: the circuit-level items not carried

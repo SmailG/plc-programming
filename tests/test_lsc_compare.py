@@ -165,8 +165,10 @@ class Spellings(unittest.TestCase):
     def test_an_extra_open_terminal_past_the_functions_own_is_not_a_difference(self):
         self.assertEqual(run(DESIGN.replace("I1 I2", "I1 I2 X")), ([], []))
 
-    def test_a_key_with_no_value_in_the_design_is_not_a_parameter(self):
-        self.assertEqual(run(DESIGN.replace("T=5s", "T=5s ; flag")), ([], []))
+    def test_a_key_with_no_value_in_the_design_is_not_a_difference_and_is_listed(self):
+        differences, skipped = run(DESIGN.replace("T=5s", "T=5s ; flag"))
+        self.assertEqual(differences, [])
+        self.assertEqual(skipped, ["d.logospec:4: warning LC090: B2 word 'flag' not compared: the design gives it no value"])
 
     def test_a_block_reference_as_a_value_compares_in_any_case(self):
         linked = B("OnDelayBlock", 4)

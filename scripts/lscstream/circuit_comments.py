@@ -7,7 +7,7 @@ TEXT_WINDOW characters of a text are ever read, and at most MAX_COMMENT_LINES co
 from __future__ import annotations
 
 import re
-from typing import Any, Dict
+from typing import Any, Dict, Tuple
 
 from .circuit_model import Circuit, clean_text, quote_clean
 from .model import BlockData, Obj
@@ -33,12 +33,17 @@ def hashtable(manager: Any) -> Dict[str, Any]:
     return pairs
 
 
-def terminal_names(drawing: Any) -> Dict[str, str]:
-    names = {}
+def terminal_names(drawing: Any) -> Tuple[Dict[str, str], Dict[str, str]]:
+    """(names of terminals, names on the device flags). Soft Comfort names those flags itself, so the spec gets no IO line for
+    them; a compare still holds a design that names one against the file's name."""
+    names: Dict[str, str] = {}
+    flags: Dict[str, str] = {}
     for key, value in hashtable(drawing.get("fInputNamesManager", default=None) if isinstance(drawing, Obj) else None).items():
-        if isinstance(value, str) and value[:TEXT_WINDOW].strip() and _TERMINAL_NAME.fullmatch(key) and key not in _SOFTWARE_FLAGS:
-            names[key] = clean_text(value, 80).replace("#", "_")
-    return names
+        if isinstance(value, str) and value[:TEXT_WINDOW].strip() and _TERMINAL_NAME.fullmatch(key):
+            cleaned = clean_text(value, 80).replace("#", "_")
+            if cleaned:  # a name of invisible characters only is no name
+                (flags if key in _SOFTWARE_FLAGS else names)[key] = cleaned
+    return names, flags
 
 
 def _is_default_comment(text: str) -> bool:

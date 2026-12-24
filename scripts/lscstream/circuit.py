@@ -254,7 +254,7 @@ def extract_circuit(stream: Stream) -> Circuit:
     try:
         _blocks(stream, circuit)
         drawing = stream.items[-1] if stream.items else None
-        circuit.ios.update(terminal_names(drawing))
+        circuit.ios, circuit.flag_names = terminal_names(drawing)
         read_comments(drawing, circuit)
     except (KeyError, AttributeError, TypeError, IndexError, ValueError) as exc:
         if isinstance(exc, LscError):

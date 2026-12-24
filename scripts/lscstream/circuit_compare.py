@@ -14,20 +14,22 @@ means that nothing the spec can express was left out (the program-wide settings 
 from __future__ import annotations
 
 import dataclasses
+import re
 from typing import List, Optional, Tuple
 
 from plccheck.findings import Finding, error, warning
 from plccheck.logo import check_logo
-from plccheck.logo_data import GLOBAL_PARAMS
+from plccheck.logo_data import ALWAYS_RETENTIVE, GLOBAL_PARAMS
 from plccheck.logo_parse import REF, Spec, key as terminal_key, parse
 
-from .circuit_model import PLACEHOLDER, Assignment, Block, Circuit, Pin
+from .circuit_model import PLACEHOLDER, Assignment, Block, Circuit, Pin, quote_text
 from .circuit_params import time_millis
 from .circuit_tables import TERMINALS, terminals
 
 TIME_KEYS = ("t", "th", "tl")
 NUMERIC_KEYS = ("gain", "offset")
 MAX_LONELY_SHOWN = 12
+_BLOCK_REF = re.compile(r"B\d{1,4}", re.I | re.A)
 KEY_SPELLING = {key.lower(): key for key in GLOBAL_PARAMS}  # the spec reads keys in any case; one spelling for both sides
 
 
@@ -56,9 +58,11 @@ def _spec_block(spec: Spec, line: int, number: int, function: str, tokens: List[
         elif pin.source is not None or pin.negated:
             block.extra_inputs += 1
     for name, value in spec.params.get(number, []):
-        if name == "ret":
-            block.retentive = (value or "").lower() or None
-        elif value is not None:
+        if value is None or (name == "ret" and not value):
+            block.unread_words.append(name)
+        elif name == "ret":
+            block.retentive = value.lower()
+        else:
             block.params[KEY_SPELLING.get(name, name)] = value
     return block
 
@@ -85,6 +89,8 @@ def circuit_from_spec(text: str) -> Tuple[Circuit, List[Finding]]:
 
 def _same_value(key: str, designed: str, actual: str) -> bool:
     key = key.lower()
+    if _BLOCK_REF.fullmatch(designed) and _BLOCK_REF.fullmatch(actual):
+        return canon(designed) == canon(actual)
     if key in TIME_KEYS and time_millis(designed) is not None and time_millis(actual) is not None:
         return time_millis(designed) == time_millis(actual)
     if key in NUMERIC_KEYS:
@@ -122,16 +128,22 @@ def _compare_params(number: int, designed: Block, actual: Block, out: List[Findi
         d, a = designed.params.get(name), actual.params.get(name)
         if a == PLACEHOLDER:  # the file side's `?` is listed with the block's unknown items, once, whatever the design holds
             continue
-        if d == PLACEHOLDER:
+        if d == PLACEHOLDER and a is not None:
             _design_placeholder(number, name, designed.line, skipped)
         elif d is None or a is None:
             out.append(error("LC005", "B%d parameter %s: %s" % (number, name, "only in the file (%s)" % a if d is None else "only in the design (%s)" % d), designed.line))
         elif not _same_value(name, d, a):
             out.append(error("LC005", "B%d parameter %s: design %s, file %s" % (number, name, d, a), designed.line))
+    _compare_retention(number, designed, actual, out, skipped)
+
+
+def _compare_retention(number: int, designed: Block, actual: Block, out: List[Finding], skipped: List[Finding]) -> None:
     d_ret, a_ret = designed.retentive or "off", actual.retentive or "off"
-    if a_ret == PLACEHOLDER:
+    if designed.function in ALWAYS_RETENTIVE or a_ret == PLACEHOLDER:  # nothing to set, or the file's `?`, listed with the block
         return
-    if d_ret == PLACEHOLDER:
+    if d_ret == PLACEHOLDER and actual.retentive is None:  # the function has no such setting
+        out.append(error("LC005", "B%d parameter ret: only in the design (?)" % number, designed.line))
+    elif d_ret == PLACEHOLDER:
         _design_placeholder(number, "ret", designed.line, skipped)
     elif d_ret != a_ret:
         out.append(error("LC006", "B%d retentive: design %s, file %s" % (number, d_ret, a_ret), designed.line))
@@ -142,6 +154,8 @@ def _compare_blocks(designed: Circuit, actual: Circuit, out: List[Finding], skip
         d, a = designed.blocks.get(number), actual.blocks.get(number)
         for item in (a.unknown_items if a else ()):
             skipped.append(warning("LC090", "B%d %s not compared: not carried from the file" % (number, item), d.line if d else None))
+        for word in (d.unread_words if d else ()):
+            skipped.append(warning("LC090", "B%d word %r not compared: the design gives it no value" % (number, word[:40]), d.line))
         if d is None or a is None:
             out.append(error("LC001", "B%d only in the %s (%s)" % (number, "file" if d is None else "design", (a or d).function), d.line if d else None))
         elif d.function != a.function:
@@ -158,10 +172,21 @@ def _compare_assigns_and_names(designed: Circuit, actual: Circuit, out: List[Fin
             out.append(error("LC007", "%s is driven only in the %s (%s)" % (target, "file" if d is None else "design", (a or d).source), d.line if d else None))
         elif d.source != a.source:
             out.append(error("LC007", "%s source: design %s, file %s" % (target, d.source, a.source), d.line))
-    for token in sorted(set(designed.ios) | set(actual.ios)):
-        d, a = designed.ios.get(token), actual.ios.get(token)
+    in_file = dict(actual.ios, **{token: name for token, name in actual.flag_names.items() if token in designed.ios})
+    for token in sorted(set(designed.ios) | set(in_file)):
+        d, a = designed.ios.get(token), in_file.get(token)
         if (d or "").lower() != (a or "").lower():
             out.append(error("LC008", "IO %s name: design %s, file %s" % (token, d or "none", a or "none")))
+
+
+def flag_note(designed: Circuit, actual: Circuit) -> Optional[str]:
+    """What to say about the names on device flags that the design does not give: they cannot be told from the names Soft Comfort
+    puts there itself, so they are no difference, and they are said rather than left out in silence."""
+    left = ["%s %s" % (token, quote_text(name, 40)) for token, name in sorted(actual.flag_names.items()) if token not in designed.ios]
+    if not left:
+        return None
+    return ("note: names the file keeps on device flags, which Soft Comfort names itself, are not compared where the design gives none: %s"
+            % ", ".join(left))
 
 
 def _canonical(circuit: Circuit) -> Circuit:
