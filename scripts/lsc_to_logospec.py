@@ -17,6 +17,9 @@ could not carry out of the file, listed under its block: this is NOT "identical"
 design cannot be read or has an error the validator reports, which are printed). One fixed note, printed every time before the count,
 says the program-wide settings are not read and not compared; they are no part of any exit code.
 
+-o writes only a regular file or a new one: a symbolic link, a named pipe or a device is refused (exit 2). Redirected output
+is UTF-8. A standard output that is closed or whose reader is gone is exit 2. A compare prints at most 2000 lines of each list.
+
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """
 
@@ -39,10 +42,14 @@ from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify,
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 from lscstream.model import Stream  # noqa: E402
+from lscstream.output import silence_stdout, write_file  # noqa: E402
+from plccheck.findings import Finding  # noqa: E402
+from plccheck.tabular import decode  # noqa: E402
 
 EXIT_OK, EXIT_UNKNOWNS, EXIT_REFUSED = 0, 1, 2
 EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
-MAX_SPEC_BYTES = 4 * 1024 * 1024
+MAX_SPEC_BYTES = 256 * 1024  # of a design: a full 400-block spec written by hand is far under it
+MAX_COMPARE_LINES = 2000  # of each list a compare prints; the counts and the exit code are over the whole list
 MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
 SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code"
                  % ", ".join(NOT_READ_FIELDS))
@@ -71,9 +78,10 @@ def convert(args: argparse.Namespace) -> int:
     text = write_logospec(circuit, Path(args.file).name, "%d.%d" % header[:2], (stream.hardware_class() or "").rsplit(".", 1)[-1],
                           args.base, args.module)
     if args.output:
-        Path(args.output).write_text(text, encoding="utf-8")
+        write_file(args.output, text)
     else:
         sys.stdout.write(text)
+        sys.stdout.flush()  # a reader that is gone is an error before the summary says what was converted
     unknowns = circuit.total_unknowns()
     print("lsc_to_logospec: %d blocks, %d assignments, %d unknowns (? placeholders and items not carried)" % (
         len(circuit.blocks), len(circuit.assigns), unknowns), file=sys.stderr)
@@ -81,7 +89,7 @@ def convert(args: argparse.Namespace) -> int:
 
 
 def run_compare(args: argparse.Namespace) -> int:
-    text = read_regular(args.compare, MAX_SPEC_BYTES).decode("utf-8")
+    text, _ = decode(read_regular(args.compare, MAX_SPEC_BYTES))  # as the validator reads it: a BOM, UTF-16, or else cp1252
     errors = design_errors(text)  # the validator's errors, a missing LOGO or BASE line included; its warnings do not stop the compare
     if errors:
         for finding in errors[:MAX_DESIGN_ERRORS]:
@@ -90,12 +98,10 @@ def run_compare(args: argparse.Namespace) -> int:
     designed, _ = circuit_from_spec(text)
     _, actual = load_circuit(args.file)
     differences, not_compared = compare(designed, actual)
-    for finding in differences:
-        print(safe_text(finding.format(args.compare), MAX_LINE))
+    _print_findings(differences, args.compare)
     if not_compared:
         print("not compared (items the file holds that the spec cannot carry, and a ? or a word without a value in the design):")
-        for finding in not_compared:
-            print(safe_text(finding.format(args.compare), MAX_LINE))
+        _print_findings(not_compared, args.compare)
     print(SETTINGS_NOTE)
     note = flag_note(designed, actual)
     if note:
@@ -107,6 +113,13 @@ def run_compare(args: argparse.Namespace) -> int:
         print("no difference found, but %d item(s) were not compared: this is not a statement that the two are identical" % len(not_compared))
         return EXIT_UNCOMPARED
     return EXIT_IDENTICAL
+
+
+def _print_findings(findings: List[Finding], path: str) -> None:
+    for finding in findings[:MAX_COMPARE_LINES]:
+        print(safe_text(finding.format(path), MAX_LINE))
+    if len(findings) > MAX_COMPARE_LINES:
+        print("... and %d more" % (len(findings) - MAX_COMPARE_LINES))
 
 
 def _module_name(text: str) -> str:
@@ -124,11 +137,24 @@ def _refuse_output(args: argparse.Namespace, parser: argparse.ArgumentParser) ->
 
 
 def _make_output_safe() -> None:
-    """A console that cannot encode a character (cp1252, a pipe set to ASCII) gets an escape for it instead of a traceback.
-    Only stdout needs it: Python's stderr already escapes what it cannot encode."""
+    """Redirected output is UTF-8, so that a spec written to a file is read back as it was. A terminal that cannot encode a
+    character (cp1252) gets an escape for it instead of a traceback. Only stdout needs it: Python's stderr already escapes."""
     reconfigure = getattr(sys.stdout, "reconfigure", None)
-    if reconfigure is not None:
+    if reconfigure is None:
+        return
+    if sys.stdout.isatty():
         reconfigure(errors="backslashreplace")
+    else:
+        reconfigure(encoding="utf-8", errors="backslashreplace")
+
+
+def _run(args: argparse.Namespace) -> int:
+    if sys.stdout is None and not args.output:
+        raise LscError("there is no standard output to write to")
+    code = run_compare(args) if args.compare else convert(args)
+    if sys.stdout is not None:
+        sys.stdout.flush()  # inside the caller's try: what cannot be written is exit 2, not a traceback at shutdown
+    return code
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -145,11 +171,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.output:
         _refuse_output(args, parser)
     try:
-        return run_compare(args) if args.compare else convert(args)
+        return _run(args)
     except (LscError, OSError, UnicodeDecodeError) as exc:
         print("lsc_to_logospec: %s%s" % ("refused: " if isinstance(exc, LscUnsupported) else "", safe_text(exc, 300)), file=sys.stderr)
     except Exception as exc:  # nothing planned for this: exit 2, never the 1 that means "converted with unknowns"
         print("lsc_to_logospec: unexpected error (%s): %s" % (type(exc).__name__, safe_text(exc, 300)), file=sys.stderr)
+    silence_stdout()
     return EXIT_REFUSED if not args.compare else EXIT_CANNOT
 
 

@@ -126,9 +126,7 @@ class Encodings(unittest.TestCase):
             path.write_bytes(titled_circuit(self.TITLE))
             done = self.run_script("lsc_to_logospec.py", path, "cp1252")
         self.assertEqual((done.returncode, done.stderr.decode("cp1252")[:15]), (0, "lsc_to_logospec"), done.stderr)
-        text = done.stdout.decode("cp1252")
-        self.assertIn("\\u4e2d\\u6587", text)  # what cp1252 cannot encode is written as an escape
-        self.assertIn("\xfc", text)               # and what it can is written as itself
+        self.assertIn(self.TITLE, done.stdout.decode("utf-8"))  # redirected output is UTF-8, so nothing needs an escape
 
     def test_a_usage_error_naming_a_character_the_console_cannot_encode_is_exit_2_in_both(self):
         for script in ("lsc_to_logospec.py", "lsc_stream.py"):

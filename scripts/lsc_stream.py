@@ -41,6 +41,7 @@ from lscstream.container import (  # noqa: E402
 )
 from lscstream.errors import LscBudgetSpent, LscError  # noqa: E402
 from lscstream.byte_reader import CellBudget  # noqa: E402
+from lscstream.output import silence_stdout  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
 MAX_TEXT = 120        # characters of one string from a file
@@ -155,7 +156,20 @@ def main(argv: Optional[List[str]] = None) -> int:
     except Exception as exc:  # nothing planned for this: exit 2, never the 1 that means "recognised but not read"
         print("lsc_stream: unexpected error (%s): %s" % (type(exc).__name__, _text(exc, MAX_MESSAGE)), file=sys.stderr)
         return EXIT_FATAL
-    print("\n".join(lines))
+    return _write(lines, code)
+
+
+def _write(lines: List[str], code: int) -> int:
+    """Print the summary; with no standard output, or a reader that is gone, exit 2."""
+    try:
+        if sys.stdout is None:
+            raise OSError("there is no standard output")
+        print("\n".join(lines))
+        sys.stdout.flush()
+    except (OSError, ValueError) as exc:
+        print("lsc_stream: the summary could not be written (%s)" % _text(exc, MAX_MESSAGE), file=sys.stderr)
+        silence_stdout()
+        return EXIT_FATAL
     return code
 
 

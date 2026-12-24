@@ -19,6 +19,8 @@ python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
 | compare | 2 | could not compare: the file is refused, or the designed spec cannot be read or has any error the validator reports in the design, for example an inverted output source, a key or an assignment written twice, a missing `LOGO` or `BASE` line, an output the hardware does not have (Q5 to Q8 without the `MODULE` line: LG003), a `?` as an input source (LG005) or inputs past the function's terminals (LG009); the errors are printed, its warnings do not stop the compare |
 | compare | 3 | no difference found, but items were not compared (see below): **this is not "identical"** |
 
+`-o` writes only a new file or a regular file: a symbolic link, a named pipe or a device is refused (exit 2). A spec redirected to a file or a pipe is UTF-8; a design handed to `--compare` is decoded as the validator decodes it (UTF-8 with or without a byte order mark, UTF-16 with one, else cp1252). A standard output that is closed, or whose reader has gone, is exit 2.
+
 The spec starts with a `LOGO <generation>` line. The base module and the expansion modules are **not stored in the files read**: without `--base` there is no `BASE` line and the validator reports the missing line once (LG005); with `--base` and `--module` a complete circuit validates clean. A design handed to `--compare` goes through the same validator first, so it needs the right `BASE` and `MODULE` lines before it can be compared. A file saved encrypted is reported with the container message and never read; ask for a PDF print or screenshots instead.
 
 ## What is read
@@ -99,7 +101,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 
 | Cap | Value | Where | What the samples reach |
 |---|---|---|---|
-| file size | 16 MiB (the design for `--compare`: 4 MiB) | `reader.MAX_FILE_BYTES`, `lsc_to_logospec.MAX_SPEC_BYTES` | 781,436 bytes |
+| file size | 16 MiB (the design for `--compare`: 256 KiB; a converted spec over that, many comment lines say, cannot be compared and is exit 2) | `reader.MAX_FILE_BYTES`, `lsc_to_logospec.MAX_SPEC_BYTES` | 781,436 bytes |
 | stream handles | 1,000,000 | `reader.MAX_HANDLES` | 34,591 |
 | stored values (the parse budget) | 1,000,000, shared by the members of one zip (the `lsc_stream.py` summary prints `not read: the parse budget of the whole project ... is spent` for a member that meets a budget the members before it used: that says nothing about the member, which is not called damaged; a stream over a whole budget of its own is `damaged: more than N stored values`) | `byte_reader.MAX_CELLS` | 206,625 (about 5 times that) |
 | nesting | 50,000 | `reader.MAX_NESTING` | 836 |
@@ -117,6 +119,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | raw summary | 10 entries, 60 objects, 500 fields, 3 levels | `circuit_params.RAW_*` | |
 | text from a file | 100 characters in the spec, 120 on the summary, 300 in a message | `logospec_text.MAX_SHOWN`, `lsc_stream.MAX_TEXT`, `MAX_MESSAGE` | |
 | summary rows | 40 classes, 64 members | `lsc_stream.MAX_CLASS_ROWS`, `MAX_MEMBER_ROWS` | |
+| lines a compare prints | 2000 of differences and 2000 of items not compared, then `... and N more`; the counts line and the exit code are over the whole lists | `lsc_to_logospec.MAX_COMPARE_LINES` | |
 | validator errors printed for a design | 20 | `lsc_to_logospec.MAX_DESIGN_ERRORS` | |
 
 Work is bounded as well as size: a shared object is walked once however many blocks hold it, and the tests `test_lsc_shared_linear.py` and `test_linear_lsc.py` check that the time grows linearly with the input.
