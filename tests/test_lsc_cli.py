@@ -111,7 +111,7 @@ class Summary(unittest.TestCase):
         e.classdesc("demo.Bad\nName", flags=SC_SERIALIZABLE | SC_EXTERNALIZABLE)
         code, out, _ = run(e.bytes())
         self.assertEqual(code, 2)
-        self.assertIn("damaged: class demo.Bad\\nName is both serializable and externalizable", out)
+        self.assertIn("damaged: class \"demo.Bad\\nName\" is both serializable and externalizable", out)
 
     def test_an_encrypted_file_is_reported_and_exits_1(self):
         code, out, _ = run(encrypted_bytes(figures=9))

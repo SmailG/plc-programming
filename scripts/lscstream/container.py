@@ -168,11 +168,19 @@ def _classify_zip(data: bytes) -> Container:
             raise LscError("zip project with %d members, over the %d the reader lists" % (len(infos), MAX_MEMBERS))
         _refuse_shared_bytes(infos, len(data))
         members = tuple(_member(archive, info) for info in infos)
+        _refuse_repeated_names(infos)
     except LscError as exc:
         return Container(UNKNOWN, reason=exc.reason)
     except _ZIP_READ_ERRORS as exc:
         return Container(UNKNOWN, reason="unreadable zip (%s)" % exc)
     return Container(ZIP, members=members, archive=archive)
+
+
+def _refuse_repeated_names(infos: List[zipfile.ZipInfo]) -> None:
+    """zipfile finds a member by its name and returns the last of that name: the others would never be read, and that one would be
+    read (and inflated) once for each."""
+    if len({info.filename for info in infos}) != len(infos):
+        raise LscError("zip project with two members of one name, which cannot be told apart: not read")
 
 
 def classify_member(data: bytes) -> Container:

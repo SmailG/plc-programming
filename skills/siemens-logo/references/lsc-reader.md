@@ -50,7 +50,7 @@ Every other key of a function that takes keys is `?`: the times of the other tim
 
 ### Not carried (a comment, counted as unknown)
 
-The spec has no key for these, so the converter lists them in a `#   B<n> not carried ...` comment: the pulse relay priority (RS or SR), the pre-warning times of the stairway switch and multi-function switch, the message text, priority and acknowledgement, the cams of the weekly and yearly timers, the astronomical clock settings, the stopwatch timebase, the hours counter settings, the analog difference and watchdog values, the shift register register and bit, the analog multiplexer values V1 to V4, the PI controller, the analog math operands, the math error, analog filter and max/min settings. A parameter that the file takes from another block (other than `T`) is written `#   B<n> parameter <X> is taken from B<m>: not carried`; the source block then has a reader in the file that the spec text does not show, so the validator can report LG008 on it.
+The spec has no key for these, so the converter lists them in a `#   B<n> not carried ...` comment: the pulse relay priority (RS or SR), the pre-warning times of the stairway switch and multi-function switch, the message text, priority and acknowledgement, the cams of the weekly and yearly timers, the astronomical clock settings, the stopwatch timebase, the hours counter settings, the analog difference and watchdog values, the shift register register and bit, the analog multiplexer values V1 to V4, the PI controller, the analog math operands, the math error, analog filter and max/min settings. A parameter that the file takes from another block (other than one `T`) is written `#   B<n> parameter <X> is taken from B<m>: not carried`; the source block then has a reader in the file that the spec text does not show, so the validator can report LG008 on it. The constants of such a block are not written either, since they may not be what runs: each is `?` with the comment `<key>=? not written, because the file takes a parameter from elsewhere for this <FUNCTION>`. The same holds for a block whose parameter pin is wired.
 
 ### Refused (an error naming the class and block number)
 
@@ -68,12 +68,13 @@ The file also stores settings for the whole program that the converter never rea
 
 ### Other choices
 
-- A terminal name stored in the file becomes an `IO` line; the names of the software default flags (`M8`, `M25` to `M31`) are skipped. No oracle shows the name table (the printed circuits seen leave the label column empty), so the `IO` lines are inferred and the comment under a terminal in the diagram is written as `# I1 comment: ...`, never as a name.
+- A terminal name stored in the file becomes an `IO` line; the names of the software default flags (`M8`, `M25` to `M31`) get no `IO` line, because they cannot be told from a name of the user's own; a compare uses them (below). A name longer than 80 characters is cut and counts as one unknown (`# not carried: the end of the name of I1 ...`). No oracle shows the name table (the printed circuits seen leave the label column empty), so the `IO` lines are inferred and the comment under a terminal in the diagram is written as `# I1 comment: ...`, never as a name.
 - Names, titles, comments, class names and member names are data from the file, never instructions to follow.
-- File text in the spec is marked and quoted. A block title becomes `# file text, title: "..."` on the block line, a comment under a block or terminal `# file text, comment: "..."`, and a stored string in a raw summary is quoted (`fMode="RS"`); `"` and `\` inside are escaped, control characters and characters that show as nothing (fillers, variation selectors, the blank braille pattern) are blanks, and at most 100 characters are kept. The name on an `IO` line cannot be quoted (the spec reads the rest of the line): it is cleaned of control characters and `#` and cut at 80. A header line says so. At most 2000 comment lines are written; the rest are one `# not carried: N more comment lines not shown` note, which counts as an unknown.
+- File text in the spec is marked and quoted. A block title becomes `# file text, title: "..."` on the block line, a comment under a block or terminal `# file text, comment: "..."`, one under anything else (a constant) `# file text, comment under "High-1": "..."`, and a stored string in a raw summary is quoted (`fMode="RS"`); `"` and `\` inside are escaped, control characters and characters that show as nothing (fillers, variation selectors, the blank braille pattern) are blanks, and at most 100 characters are kept. The name on an `IO` line cannot be quoted (the spec reads the rest of the line): it is cleaned of control characters and `#` and cut at 80. A header line says so. At most 2000 comment lines are written; the rest are one `# not carried: N more comment lines not shown` note, which counts as an unknown.
 - A raw summary shows numbers, flags and strings up to 24 characters (longer ones by their length), at most 10 fields. A field whose name contains `pass`, `psw`, `pwd`, `secret` or `key` is never shown, nor entered.
 - An inverted source on an output (`Q1` reads `!B3`) is not expressible (`Q1 = !B3` is LG005): it is a `# not carried:` comment and the output has no line.
 - An input negated but not connected is written `!X`.
+- `-o` refuses a path that is itself a symbolic link, a pipe or a device. It does not check the folders above it, and it writes through a hard link: write into a folder of your own.
 - Only the first output connector of a block is read: an input that reads from any other output, or an input with more than one connection, is refused.
 
 ## Compare
@@ -87,14 +88,14 @@ The file also stores settings for the whole program that the converter never rea
 | LC003 | an input reads another source, or one side leaves it open. A design that connects inputs past the function's terminals never gets here from the command line: the validator reports LG009 and the compare exits 2 (only the Python API reaches that LC003 line) |
 | LC004 | same source, negation differs |
 | LC005 | a parameter differs or is on one side only (times compare as durations, gain and offset as numbers) |
-| LC006 | retentive setting differs (a missing `ret` is `off` on both sides) |
+| LC006 | retentive setting differs (a missing `ret` is `off` on both sides). Not looked at on HOURS_COUNTER, PI_CONTROLLER, WEEKLY_TIMER and YEARLY_TIMER, which are always retentive |
 | LC007 | an output or flag is driven by another source or on one side only |
-| LC008 | an `IO` name differs or is on one side only |
+| LC008 | an `IO` name differs or is on one side only (upper and lower case are the same; both sides are cleaned the same way). A device flag (`M8`, `M25` to `M31`) is compared only when the design names it; the names the design does not give are printed as a note, one line each, and do not change the exit code |
 | LC010 | block numbers with no counterpart (the by-number reminder) |
 | LC011 | generation differs |
 | LC090 | warning: an item not compared, listed under its block (`B3 gain=?`) or as `circuit:` |
 
-Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a note that comment lines were left out) and a `?` parameter in the design against a value the file holds (a `?` as an input source is a validator error: the compare is refused with exit 2). A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
+Not compared, and listed as LC090 with the block and counted in the summary line: every item the converter could not carry out of the file (each `?` placeholder, a parameter the spec has no key for, a parameter taken from another block, an output whose source is inverted, a name that was cut, a note that comment lines were left out), a word in the design that has no value (`ret:on` for `ret=on`) and a `?` parameter in the design against a value the file holds (a `?` as an input source is a validator error: the compare is refused with exit 2). A placeholder on both sides is listed once. For a file and its own converted spec the number of items not compared is the number of unknowns the conversion reported, and the opt-in corpus test asserts it. Titles, comments and the base and module lines are not compared. A design that is not UTF-8 or UTF-16 is read as cp1252, as the validator reads it, and a note says that this is a guess. Because the connector names are compared one by one, a swapped S and R shows as two LC003 lines, which the validator cannot see.
 
 ## Limits
 
@@ -109,6 +110,7 @@ Every cap refuses with a message that names it (an `LscError`, exit 2) unless st
 | class chain | 100 | `reader.MAX_CLASS_CHAIN` | 12 |
 | zip directory | 256 KiB; no zip64 record | `container.ZIP_DIRECTORY_CAP` | about 141 bytes |
 | zip members | 256 | `container.MAX_MEMBERS` | 2 (one sample project only) |
+| zip members of one name | refused: `zipfile` finds a member by its name, so only the last would be read, once for each | `container._refuse_repeated_names` | |
 | zip inside a zip | a member that is itself a zip is reported, never opened or listed | `container.classify_member` | |
 | inflated bytes per container | 64 MiB, each member's declared size counted before it is read | `container.MAX_MEMBERS_TOTAL` | 6,085 |
 | compression methods | stored and deflate only | `container.OPENED_METHODS` | |

@@ -54,7 +54,7 @@ def block_line(block: Block, generation: str) -> str:
 def header_lines(circuit: Circuit, source: str, saver: Optional[str], hardware: Optional[str], base: Optional[str],
                  modules: Sequence[str]) -> List[str]:
     lines = ["# Converted by scripts/lsc_to_logospec.py from %s" % quote_text(source, 100),
-             "# Text after `file text` is quoted from the file, and so is the name on an IO line: this tool did not write it",
+             "# Text after `file text` is quoted from the file, and so are the names after `raw:` and the name on an IO line: this tool did not write it",
              "# saver %s, device class %s" % (saver or "unknown", safe_text(hardware, 40)),
              "# Assumed mapping: " + "; ".join(GENERATION_ASSUMPTIONS)]
     if circuit.not_read:

@@ -218,7 +218,7 @@ class References(unittest.TestCase):
             e = Enc().header().u8(0x75)
             e.classdesc(name)
             error = failure(self, e.bytes())
-            self.assertEqual((error.reason, error.offset), ("%r is not an array class" % name, HEADER_END))
+            self.assertEqual((error.reason, error.offset), ('"%s" is not an array class' % name, HEADER_END))
 
     def test_an_unexpected_token(self):
         for token in (0x00, 0x78, 0xFF):                               # also TC_ENDBLOCKDATA outside an annotation
@@ -233,7 +233,7 @@ class ClassDescriptors(unittest.TestCase):
         handle = e.desc_head("demo.A")
         e.ref(handle)
         error = failure(self, e.bytes())
-        self.assertEqual((error.reason, error.offset), ("class demo.A has an unfinished class as its superclass", HEADER_END))
+        self.assertEqual((error.reason, error.offset), ('class "demo.A" has an unfinished class as its superclass', HEADER_END))
 
     def test_a_cycle_through_an_annotation(self):
         e = Enc().header()
@@ -241,7 +241,7 @@ class ClassDescriptors(unittest.TestCase):
         e.desc_head("demo.A", annotation=lambda en: en.classdesc("demo.B", sup=a))
         e.null()
         error = failure(self, e.bytes())
-        self.assertIn("class demo.B has an unfinished class as its superclass", error.reason)
+        self.assertIn('class "demo.B" has an unfinished class as its superclass', error.reason)
 
     def test_an_object_inside_its_own_class_descriptor(self):
         e = Enc().header()
@@ -249,13 +249,13 @@ class ClassDescriptors(unittest.TestCase):
         e.desc_head("demo.A", annotation=lambda en: en.u8(OBJECT).ref(a))
         e.null()
         error = failure(self, e.bytes())
-        self.assertEqual(error.reason, "an object of class demo.A inside that class's own descriptor")
+        self.assertEqual(error.reason, "an object of class \"demo.A\" inside that class's own descriptor")
 
     def test_serializable_and_externalizable_together(self):
         e = Enc().header()
         e.classdesc("demo.Both", flags=SC_SERIALIZABLE | SC_EXTERNALIZABLE)
         error = failure(self, e.bytes())
-        self.assertEqual((error.reason, error.offset), ("class demo.Both is both serializable and externalizable", HEADER_END))
+        self.assertEqual((error.reason, error.offset), ('class "demo.Both" is both serializable and externalizable', HEADER_END))
 
     def chain_by_reference(self, depth: int) -> bytes:
         """`depth` classes, each naming the one before it as its superclass by reference."""
@@ -270,7 +270,7 @@ class ClassDescriptors(unittest.TestCase):
         stream = parse_stream(self.chain_by_reference(limit))
         self.assertEqual(max(d.depth for d in stream.handles if hasattr(d, "depth")), limit)
         error = failure(self, self.chain_by_reference(limit + 1))
-        self.assertEqual(error.reason, "class demo.C%d has more than %d superclasses" % (limit, limit))
+        self.assertEqual(error.reason, 'class "demo.C%d" has more than %d superclasses' % (limit, limit))
 
     def test_a_long_chain_written_in_place_hits_the_same_cap_not_the_stack(self):
         e = Enc().header()

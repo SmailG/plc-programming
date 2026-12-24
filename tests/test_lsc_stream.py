@@ -277,7 +277,7 @@ class Unsupported(unittest.TestCase):
         e = Enc().header().u8(0x73)
         e.classdesc("demo.OldExt", flags=SC_EXTERNALIZABLE)
         e.handle()
-        self.check(e, "externalizable class demo.OldExt", 22)
+        self.check(e, 'externalizable class "demo.OldExt"', 22)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,7 @@ from plccheck.logo import check_logo
 from plccheck.logo_data import ALWAYS_RETENTIVE, GLOBAL_PARAMS
 from plccheck.logo_parse import REF, Spec, key as terminal_key, parse
 
+from .circuit_comments import clean_name
 from .circuit_model import PLACEHOLDER, Assignment, Block, Circuit, Pin, quote_text
 from .circuit_params import time_millis
 from .circuit_tables import TERMINALS, terminals
@@ -29,6 +30,8 @@ from .circuit_tables import TERMINALS, terminals
 TIME_KEYS = ("t", "th", "tl")
 NUMERIC_KEYS = ("gain", "offset")
 MAX_LONELY_SHOWN = 12
+MAX_NAME_SHOWN = 120
+NO_RETENTION_SETTING = ALWAYS_RETENTIVE | {"WEEKLY_TIMER", "YEARLY_TIMER"}  # always retentive too (functions.md); they cost no Rem memory, so not in the first
 _BLOCK_REF = re.compile(r"B\d{1,4}", re.I | re.A)
 KEY_SPELLING = {key.lower(): key for key in GLOBAL_PARAMS}  # the spec reads keys in any case; one spelling for both sides
 
@@ -83,7 +86,7 @@ def circuit_from_spec(text: str) -> Tuple[Circuit, List[Finding]]:
         circuit.assigns[canon(target)] = Assignment(canon(target), canon(source), line)
     for line, token, name in spec.ios:
         if name is not None and terminal_key(token):
-            circuit.ios[terminal_key(token)] = name
+            circuit.ios[terminal_key(token)] = clean_name(name)
     return circuit, list(spec.out)  # the spec reader reports only errors
 
 
@@ -139,7 +142,7 @@ def _compare_params(number: int, designed: Block, actual: Block, out: List[Findi
 
 def _compare_retention(number: int, designed: Block, actual: Block, out: List[Finding], skipped: List[Finding]) -> None:
     d_ret, a_ret = designed.retentive or "off", actual.retentive or "off"
-    if designed.function in ALWAYS_RETENTIVE or a_ret == PLACEHOLDER:  # nothing to set, or the file's `?`, listed with the block
+    if designed.function in NO_RETENTION_SETTING or a_ret == PLACEHOLDER:  # nothing to set, or the file's `?`, listed with the block
         return
     if d_ret == PLACEHOLDER and actual.retentive is None:  # the function has no such setting
         out.append(error("LC005", "B%d parameter ret: only in the design (?)" % number, designed.line))
@@ -176,17 +179,21 @@ def _compare_assigns_and_names(designed: Circuit, actual: Circuit, out: List[Fin
     for token in sorted(set(designed.ios) | set(in_file)):
         d, a = designed.ios.get(token), in_file.get(token)
         if (d or "").lower() != (a or "").lower():
-            out.append(error("LC008", "IO %s name: design %s, file %s" % (token, d or "none", a or "none")))
+            out.append(error("LC008", "IO %s name: design %s, file %s" % (token, _shown_name(d), _shown_name(a))))
 
 
-def flag_note(designed: Circuit, actual: Circuit) -> Optional[str]:
+def _shown_name(name: Optional[str]) -> str:
+    return quote_text(name, MAX_NAME_SHOWN) if name else "none"
+
+
+def flag_notes(designed: Circuit, actual: Circuit) -> List[str]:
     """What to say about the names on device flags that the design does not give: they cannot be told from the names Soft Comfort
     puts there itself, so they are no difference, and they are said rather than left out in silence."""
-    left = ["%s %s" % (token, quote_text(name, 40)) for token, name in sorted(actual.flag_names.items()) if token not in designed.ios]
+    left = sorted((token for token in actual.flag_names if token not in designed.ios), key=lambda token: int(token[1:]))
     if not left:
-        return None
-    return ("note: names the file keeps on device flags, which Soft Comfort names itself, are not compared where the design gives none: %s"
-            % ", ".join(left))
+        return []
+    return ["note: Soft Comfort names the device flags itself. The design gives no name for these, so they are not compared and not in the count:"] + [
+        "  %s %s" % (token, quote_text(actual.flag_names[token], MAX_NAME_SHOWN)) for token in left]
 
 
 def _canonical(circuit: Circuit) -> Circuit:

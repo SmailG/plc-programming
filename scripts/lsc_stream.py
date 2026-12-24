@@ -15,7 +15,7 @@ Siemens. This is the container layer: it does not read circuits out of the strea
 
 The only text from a file that is printed is class names, the saving program's version fields (major, minor, build,
 build time), the zip member names and the messages that quote them. Each is escaped (anything but printable ASCII
-becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters, and class and member names stand in quotes; the class list shows 40 rows and the member list 64,
+becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters, and class names, member names and a version field that is not digits stand in quotes; the class list shows 40 rows and the member list 64,
 each with a count of the rest. Block texts, names, comments and the stored password field are never printed.
 
 Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, or circuit members past the 64 summarised),
@@ -29,6 +29,7 @@ Standard library only; Python 3.9 or later.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
@@ -44,6 +45,7 @@ from lscstream.byte_reader import CellBudget  # noqa: E402
 from lscstream.output import silence_stdout  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
+_DIGITS = re.compile(r"[0-9 .:/?-]+")
 MAX_TEXT = 120        # characters of one string from a file
 MAX_MESSAGE = 300     # characters of an error message that quotes one
 MAX_VERSION_FIELD = 40
@@ -54,6 +56,12 @@ MAX_MEMBER_ROWS = 64  # members listed, and circuit members summarised
 def _text(value: object, limit: int = MAX_TEXT) -> str:
     """Text that came from a file, safe for a terminal and for line-based reading: escaped, cut."""
     return safe_text(value, limit)
+
+
+def _version_field(value: object) -> str:
+    """A version number or a date in digits as it is; any other text is the file's own words, so it stands in quotes."""
+    text = _text(value, MAX_VERSION_FIELD)
+    return text if _DIGITS.fullmatch(text) else quote_text(value, MAX_VERSION_FIELD)
 
 
 def _header_line(info: Container) -> str:
@@ -85,7 +93,7 @@ def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget]
         return [indent + line for line in lines], EXIT_FATAL
     version = stream.saver_version()
     lines.append("saver version: " + ("none in the file" if version is None else "%s.%s.%s built %s" % tuple(
-        _text(version.get(name, default="?"), MAX_VERSION_FIELD) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
+        _version_field(version.get(name, default="?")) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
     diagram = stream.wiring_diagram()
     lines.append("wiring diagram: %s" % ("none" if diagram is None else quote_text(diagram.class_name, MAX_TEXT)))
     hardware = stream.hardware_class()

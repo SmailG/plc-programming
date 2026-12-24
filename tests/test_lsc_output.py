@@ -155,7 +155,7 @@ class DesignEncodings(TemporaryFiles):
         (self.tmp / "d.logospec").write_bytes((self.DESIGN % "Ventil Süd").encode("cp1252"))
         code, out, _ = main_of(lsc_to_logospec, [str(self.input), "--compare", str(self.tmp / "d.logospec")])
         self.assertEqual(code, 1, out)
-        self.assertIn("IO I1 name: design Ventil S\\xfcd", out)
+        self.assertIn('IO I1 name: design "Ventil S\\xfcd"', out)
 
 
 class ClosedOutput(TemporaryFiles):

@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any, Generator, List, Optional, Tuple
 
 from .byte_reader import I32, PRIMITIVES, U8, U16, U32, U64, ByteReader, CellBudget
+from .circuit_model import quote_text
 from .errors import LscError
 from .model import (
     SC_BLOCK_DATA, SC_EXTERNALIZABLE, SC_SERIALIZABLE, SC_WRITE_METHOD, BlockData, ClassData, ClassDesc, ClassRef, Field, JArray,
@@ -26,6 +27,7 @@ MAX_FILE_BYTES = 16 * 1024 * 1024  # the largest sample is 781,436 bytes
 MAX_HANDLES = 250_000            # strings, descriptors, instances and arrays together; the largest sample has 34,591
 MAX_NESTING = 50_000             # generators on the explicit stack (memory, not Python recursion); the samples reach 836
 MAX_CLASS_CHAIN = 100            # a class and its superclasses (the samples reach 12)
+NAME_SHOWN = 60                  # characters of a class name in a message
 HANDLE_BASE = 0x7E0000
 
 TC_NULL, TC_REFERENCE, TC_CLASSDESC, TC_OBJECT, TC_STRING, TC_ARRAY, TC_CLASS = range(0x70, 0x77)
@@ -155,12 +157,12 @@ class _Reader(ByteReader):
 
     def finish_desc(self, desc: ClassDesc, sup: Any, start: int) -> None:
         if sup is not None and sup.depth is None:
-            raise LscError("class %s has an unfinished class as its superclass" % desc.name, start)
+            raise LscError("class %s has an unfinished class as its superclass" % quote_text(desc.name, NAME_SHOWN), start)
         if desc.flags & SC_SERIALIZABLE and desc.flags & SC_EXTERNALIZABLE:
-            raise LscError("class %s is both serializable and externalizable" % desc.name, start)
+            raise LscError("class %s is both serializable and externalizable" % quote_text(desc.name, NAME_SHOWN), start)
         desc.depth = 1 if sup is None else sup.depth + 1
         if desc.depth > MAX_CLASS_CHAIN:
-            raise LscError("class %s has more than %d superclasses" % (desc.name, MAX_CLASS_CHAIN), start)
+            raise LscError("class %s has more than %d superclasses" % (quote_text(desc.name, NAME_SHOWN), MAX_CLASS_CHAIN), start)
         desc.super = sup
 
     def required_desc(self, what: str) -> _Gen:
@@ -174,11 +176,11 @@ class _Reader(ByteReader):
         start = self.pos - 1
         desc = yield self.required_desc("an object")
         if desc.depth is None:
-            raise LscError("an object of class %s inside that class's own descriptor" % desc.name, start)
+            raise LscError("an object of class %s inside that class's own descriptor" % quote_text(desc.name, NAME_SHOWN), start)
         obj = self.add(Obj(desc))
         for level in desc.data_levels():
             if level.flags & SC_EXTERNALIZABLE and not level.flags & SC_BLOCK_DATA:
-                raise LscError("externalizable class %s does not write block data (protocol version 1)" % level.name, start)
+                raise LscError("externalizable class %s does not write block data (protocol version 1)" % quote_text(level.name, NAME_SHOWN), start)
             self.spend(1, start)
             part = ClassData(level)
             obj.data.append(part)
@@ -197,7 +199,7 @@ class _Reader(ByteReader):
         start = self.pos - 1
         desc = yield self.required_desc("an array")
         if len(desc.name) < 2 or desc.name[0] != "[" or desc.name[1] not in _FIELD_CODES:
-            raise LscError("%r is not an array class" % desc.name, start)
+            raise LscError("%s is not an array class" % quote_text(desc.name, NAME_SHOWN), start)
         array = self.add(JArray(desc))
         at = self.pos
         count = self.num(I32)

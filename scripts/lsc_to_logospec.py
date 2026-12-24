@@ -35,7 +35,7 @@ from typing import List, Optional, Tuple
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from lscstream.circuit import extract_circuit  # noqa: E402
-from lscstream.circuit_compare import circuit_from_spec, compare, design_errors, flag_note  # noqa: E402
+from lscstream.circuit_compare import circuit_from_spec, compare, design_errors, flag_notes  # noqa: E402
 from lscstream.circuit_model import Circuit, LscUnsupported, safe_text  # noqa: E402
 from lscstream.circuit_tables import NOT_READ_FIELDS  # noqa: E402
 from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify, parse_stream, read_file, read_regular  # noqa: E402
@@ -53,6 +53,8 @@ MAX_COMPARE_LINES = 2000  # of each list a compare prints; the counts and the ex
 MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
 SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code"
                  % ", ".join(NOT_READ_FIELDS))
+GUESSED_NOTE = ("note: the design is not UTF-8 or UTF-16 and was read as cp1252, a guess: letters outside Western European may be read wrong "
+                "and show as a different name; save it as UTF-8 to be sure")
 MAX_LINE = 400  # of one line printed from a finding or a message
 CIRCUIT_SUFFIXES = (".lsc", ".lld", ".mnp")  # an output with one of these names is refused: it would pass for a circuit file
 _MODULE_NAME = re.compile(r"[ -~]{1,60}")  # printable ASCII only, which is what the names of the spec are (`230RC`, `DM8 230R`, `LOGO! 24CE`)
@@ -89,7 +91,7 @@ def convert(args: argparse.Namespace) -> int:
 
 
 def run_compare(args: argparse.Namespace) -> int:
-    text, _ = decode(read_regular(args.compare, MAX_SPEC_BYTES))  # as the validator reads it: a BOM, UTF-16, or else cp1252
+    text, encoding = decode(read_regular(args.compare, MAX_SPEC_BYTES))  # as the validator reads it: a BOM, UTF-16, or else cp1252
     errors = design_errors(text)  # the validator's errors, a missing LOGO or BASE line included; its warnings do not stop the compare
     if errors:
         for finding in errors[:MAX_DESIGN_ERRORS]:
@@ -103,8 +105,9 @@ def run_compare(args: argparse.Namespace) -> int:
         print("not compared (items the file holds that the spec cannot carry, and a ? or a word without a value in the design):")
         _print_findings(not_compared, args.compare)
     print(SETTINGS_NOTE)
-    note = flag_note(designed, actual)
-    if note:
+    if "guessed" in encoding:
+        print(GUESSED_NOTE)
+    for note in flag_notes(designed, actual):
         print(safe_text(note, MAX_LINE))
     print("%d difference(s), %d item(s) not compared; compared by block number only" % (len(differences), len(not_compared)))
     if differences:

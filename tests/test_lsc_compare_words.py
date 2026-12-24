@@ -110,17 +110,21 @@ class DeviceFlagNames(unittest.TestCase):
 
     def test_another_name_than_the_file_holds_is_a_difference(self):
         differences, _ = compared(self.DESIGN % "IO M8 Start flag\n", self.data({"M8": "Boot marker"}))
-        self.assertEqual(differences, ["IO M8 name: design Start flag, file Boot marker"])
+        self.assertEqual(differences, ['IO M8 name: design "Start flag", file "Boot marker"'])
         differences, _ = compared(self.DESIGN % "IO M8 Start flag\n", self.data({}))
-        self.assertEqual(differences, ["IO M8 name: design Start flag, file none"])
+        self.assertEqual(differences, ['IO M8 name: design "Start flag", file none'])
 
     def test_a_flag_name_the_design_does_not_give_is_said_to_be_left_out(self):
         code, out, _ = run(self.data({"M8": "Boot marker", "M27": "Blink"}), designed=self.DESIGN % "IO M8 Boot marker\n")
         self.assertEqual(code, 0, out)
-        notes = [line for line in out.splitlines() if "device flag" in line]
-        self.assertEqual(len(notes), 1, out)
-        self.assertIn('M27 "Blink"', notes[0])
-        self.assertNotIn("M8 ", notes[0])
+        self.assertIn('not in the count:\n  M27 "Blink"\n', out)
+        self.assertNotIn("M8 ", out)
+
+    def test_eight_long_flag_names_are_all_shown_in_the_order_of_their_numbers(self):
+        numbers = [8] + list(range(25, 32))
+        code, out, _ = run(self.data({"M%d" % n: "%d " % n + "w" * 70 for n in numbers}), designed=self.DESIGN % "")
+        shown = [line for line in out.splitlines() if line.startswith("  M")]
+        self.assertEqual((code, shown), (0, ['  M%d "%d %s"' % (n, n, "w" * 70) for n in numbers]))
 
     def test_no_note_when_the_file_names_no_device_flag_or_the_design_names_each(self):
         for names, io_lines in (({}, ""), ({"M8": "Boot marker"}, "IO M8 Boot marker\n")):

@@ -117,7 +117,7 @@ class Differences(unittest.TestCase):
         actual.ios["I1"] = "Start"
         designed, _ = circuit_from_spec(DESIGN + "IO I1 start\nIO I2 Stop\n")
         differences, _ = compare(designed, actual)
-        self.assertEqual([d.message for d in differences], ["IO I2 name: design Stop, file none"])
+        self.assertEqual([d.message for d in differences], ['IO I2 name: design "Stop", file none'])
 
     def test_a_block_on_one_side_only_and_the_numbering_reminder(self):
         differences, _ = run(DESIGN + "B3 NOT B2\n")
@@ -200,7 +200,7 @@ class Spellings(unittest.TestCase):
         actual = sample_file()
         actual.ios["I3"] = "Reset"
         differences, _ = compare(circuit_from_spec(DESIGN)[0], actual)
-        self.assertEqual([f.message for f in differences], ["IO I3 name: design none, file Reset"])
+        self.assertEqual([f.message for f in differences], ['IO I3 name: design none, file "Reset"'])
 
     def test_a_constant_is_one_thing_in_any_spelling(self):
         high = B("HighBlock", 0, prefix="High")
