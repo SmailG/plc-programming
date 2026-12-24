@@ -151,14 +151,15 @@ COMMENT = Cls(PKG + "CommentParameter", [("L", "fText", STR)])
 DRAWING = Cls("DE.siemens.ad.pdraw.standard.LogoDrawing", [("L", "fWiringDiagram", "L" + PKG + "WiringDiagram;"),
                                                            ("L", "fInputNamesManager", "L" + PKG + "InputNamesManager;"),
                                                            ("L", "fCommentManager", "L" + PKG + "CommentManager;")])
-_class_cache: Dict[str, Cls] = {}
+_class_cache: Dict[Any, Cls] = {}
 
 
 def named(name: str, fields: Sequence = (), parent: Optional[Cls] = None) -> Cls:
-    """One Cls per name, so two instances of a class share a descriptor."""
-    if name not in _class_cache:
-        _class_cache[name] = Cls(name, fields, parent)
-    return _class_cache[name]
+    """One Cls per name and layout, so two instances of a class share a descriptor and no test depends on which layout came first."""
+    key = (name, tuple(fields), id(parent))
+    if key not in _class_cache:
+        _class_cache[key] = Cls(name, fields, parent)
+    return _class_cache[key]
 
 
 def hashtable(pairs: Dict[str, Any]) -> Inst:

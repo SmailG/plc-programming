@@ -79,7 +79,7 @@ def convert(args: argparse.Namespace) -> int:
     header = stream.header
     text = write_logospec(circuit, Path(args.file).name, "%d.%d" % header[:2], (stream.hardware_class() or "").rsplit(".", 1)[-1],
                           args.base, args.module)
-    if args.output:
+    if args.output is not None:
         write_file(args.output, text)
     else:
         sys.stdout.write(text)
@@ -152,9 +152,9 @@ def _make_output_safe() -> None:
 
 
 def _run(args: argparse.Namespace) -> int:
-    if sys.stdout is None and not args.output:
+    if sys.stdout is None and args.output is None:
         raise LscError("there is no standard output to write to")
-    code = run_compare(args) if args.compare else convert(args)
+    code = run_compare(args) if args.compare is not None else convert(args)  # an empty name (an unset variable) is no file, not no option
     if sys.stdout is not None:
         sys.stdout.flush()  # inside the caller's try: what cannot be written is exit 2, not a traceback at shutdown
     return code
@@ -169,9 +169,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--module", type=_module_name, action="append", default=[], help="an expansion module, as MODULE writes it (repeatable)")
     parser.add_argument("--compare", metavar="DESIGNED", help="compare this designed .logospec with the circuit in FILE")
     args = parser.parse_args(argv)
-    if args.compare and (args.base or args.module or args.output):
+    if args.compare is not None and (args.base or args.module or args.output is not None):
         parser.error("--compare cannot be combined with --base, --module or -o: they belong to the conversion")
-    if args.output:
+    if args.output is not None:
         _refuse_output(args, parser)
     try:
         return _run(args)
@@ -180,7 +180,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except Exception as exc:  # nothing planned for this: exit 2, never the 1 that means "converted with unknowns"
         print("lsc_to_logospec: unexpected error (%s): %s" % (type(exc).__name__, safe_text(exc, 300)), file=sys.stderr)
     silence_stdout()
-    return EXIT_REFUSED if not args.compare else EXIT_CANNOT
+    return EXIT_REFUSED if args.compare is None else EXIT_CANNOT
 
 
 if __name__ == "__main__":

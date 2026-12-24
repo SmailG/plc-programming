@@ -70,6 +70,14 @@ class Corners(unittest.TestCase):
         self.assertEqual(code, 0, err)
         self.assertIn("Q1 = I1\n", out)
 
+    def test_a_connection_on_a_parameter_pin_of_an_output_is_an_unknown(self):
+        i1, i2 = B("InputBlock", 1, prefix="I"), B("InputBlock", 2, prefix="I")
+        data = circuit_bytes([i1, i2, B("OutputBlock", 1, [In("1", i1), In("Par", i2, param=relay_parameter())], prefix="Q")])
+        code, out, err = run(data)
+        self.assertEqual(code, 1, err)
+        self.assertIn('# not carried: Q1 parameter pin "Par" also reads I2\n', out)
+        self.assertIn("Q1 = I1\n", out)
+
 
 if __name__ == "__main__":
     unittest.main()

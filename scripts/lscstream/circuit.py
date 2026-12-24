@@ -190,7 +190,8 @@ def _function_block(source: Obj, function: str, generation: str, members: Frozen
 
 def _parameter_links(source: Obj, where: str, members: FrozenSet[int]) -> List[Tuple[str, str]]:
     """Parameters this block takes from another block: (parameter identifier such as `T`, `Off`, `P1`; source token) for each
-    connection, two with one identifier both."""
+    connection, two with one identifier both. In every sample link the source is a connector of its own class
+    (`ParameterAnalogOutBlockConnector`) that is not among the block's `fOutConnectors`, so the first-output rule of an input does not apply."""
     links: List[Tuple[str, str]] = []
     what = "%s: the parameter connections" % where
     for connector in vector_items(source.get("fParameterInConnectors", default=None), what, MAX_PARAMETER_LINKS):
@@ -232,6 +233,12 @@ def _assignment(source: Obj, simple: str, circuit: Circuit, targets: Set[str], m
         raise LscUnsupported("%s: a prefix that does not belong to the class" % where)
     target = "%s%d" % (prefix, _number(source))
     pins = [c for c in in_connectors(source, where) if not _is_parameter_pin(c)]
+    for connector in in_connectors(source, where):
+        if _is_parameter_pin(connector):
+            extra = _read_pin(connector, where, members)
+            if extra.source is not None:
+                circuit.unknown("%s parameter pin %s also reads %s" % (target, quote_text(extra.name, 24), extra.source))
+                circuit.notes.append("not carried: %s parameter pin %s also reads %s" % (target, quote_text(extra.name, 24), extra.source))
     if len(pins) != 1:
         raise LscUnsupported("%s has %d inputs, expected one" % (where, len(pins)))
     pin = _read_pin(pins[0], where, members)

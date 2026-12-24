@@ -81,7 +81,7 @@ class ConvertCorpus(unittest.TestCase):
                         self.assertEqual(finding.message, EXPECTED_ERROR, "%s: %s" % (label, finding.format(label)))
                     else:
                         self.assertIn(finding.code, EXPECTED_WARNINGS, "%s: %s" % (label, finding.format(label)))
-        self.assertGreater(sum(counts.values()), 0, "no plain .lsc or .lld file under " + str(SAMPLES))
+        self.assertGreater(sum(n for what, n in counts.items() if not what.startswith("skipped")), 0, "no plain .lsc or .lld file under " + str(SAMPLES))
         print("files: %s" % dict(counts))
         print("refusals: %s" % dict(refusals))
         print("validator findings (severity, code): %s" % dict(sorted(findings.items())))

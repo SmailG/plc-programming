@@ -57,9 +57,11 @@ class ClassDesc:
 
         A class with no fields and no write method or external content writes nothing, so it is
         left out: the work and memory of an instance stay bounded by the bytes it was read from.
+        An externalizable class writes all of its instance itself, so its superclasses write nothing.
         """
         if self._levels is None:
-            self._levels = tuple(cls for cls in self.chain() if cls.writes_data())[::-1]
+            chain = (self,) if self.flags & SC_EXTERNALIZABLE else self.chain()
+            self._levels = tuple(cls for cls in chain if cls.writes_data())[::-1]
         return self._levels
 
     def writes_data(self) -> bool:

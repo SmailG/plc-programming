@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 sys.path.insert(0, str(HERE))
 
 from linear_support import LinearTime  # noqa: E402
-from lscstream import reader  # noqa: E402
+from lscstream import container, reader  # noqa: E402
 from lscstream.container import classify, parse_stream  # noqa: E402
 from lsc_synth import SC_SERIALIZABLE, SC_WRITE_METHOD, Enc  # noqa: E402
 from test_lsc_zip import zip_with  # noqa: E402
@@ -130,4 +131,7 @@ class ZipTime(LinearTime):
                 for member in info.members:
                     info.read_member(member.name)
             return run
-        self.assert_linear(make, 800, 3200)
+        with mock.patch.object(container, "MAX_MEMBERS", 3200):  # over the cap no member would be read at all
+            info = classify(zip_with([("m%05d.lsc" % i, header) for i in range(3200)]))
+            self.assertEqual((info.kind, len(info.members)), (container.ZIP, 3200))
+            self.assert_linear(make, 800, 3200)

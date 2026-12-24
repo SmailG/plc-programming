@@ -123,6 +123,13 @@ class DesignEncoding(unittest.TestCase):
         self.assertNotIn("unexpected error", err)
 
 
+class EmptyFileNames(unittest.TestCase):
+    def test_an_empty_name_for_the_design_or_the_output_is_an_error_and_not_a_plain_conversion(self):
+        for option in ("--compare", "-o"):
+            code, out, _ = run(wired(), flags=(option, ""))
+            self.assertEqual((code, out), (2, ""), option)
+
+
 class VersionFields(unittest.TestCase):
     def test_words_in_a_version_field_stand_in_quotes_and_digits_do_not(self):
         for value, shown in ((8, "8"), ("2019-01-01 00-00", "2019-01-01 00-00"), ("?", "?"),

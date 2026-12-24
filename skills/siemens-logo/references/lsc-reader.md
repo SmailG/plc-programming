@@ -4,6 +4,8 @@ The reader turns a **plain** `.lsc` function block diagram into a `.logospec` an
 
 ## Use
 
+The paths are from the plugin's own folder; from anywhere else, put that folder in front, as the commands in the skill do.
+
 ```
 python3 scripts/lsc_to_logospec.py FILE.lsc [-o OUT.logospec] [--base 230RC] [--module "DM8 230R"]...
 python3 scripts/lsc_to_logospec.py FILE.lsc --compare DESIGNED.logospec
@@ -60,7 +62,7 @@ A ladder program (`.lld`, `WiringDiagramKop`): the spec is FBD only. User-define
 
 The `F` (TD function key) and `S` (shift register bit) sources are written as the spec's `F` and `S`, but no printed circuit confirmed either mapping, unlike the `K` keys they are not refused. Each input or output that reads one is written with a comment (`#   B<n> input <name> reads F1: F1 is a mapping no oracle confirmed`, or `# unconfirmed mapping: Q1 reads F4, ...`) and counts as one unknown. The name a file stores for such a terminal (an `IO F4 ...` line) is not marked.
 
-A connector that carries a parameter is not a terminal. When it is also wired to a source, the connection is not carried: `#   B<n> parameter pin <name> also reads <source>: the connection is not carried`, one unknown.
+A connector that carries a parameter is not a terminal. When it is also wired to a source, the connection is not carried: `#   B<n> parameter pin <name> also reads <source>: the connection is not carried`, one unknown (on an output or flag, `# not carried: Q1 parameter pin <name> also reads <source>`).
 
 ### Not read (program-wide settings)
 

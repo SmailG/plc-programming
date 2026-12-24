@@ -153,6 +153,15 @@ class ParseObjects(unittest.TestCase):
         self.assertEqual(ext.get("anything", default="none"), "none")
         self.assertEqual([b.data if isinstance(b, BlockData) else b for b in ext.data[0].annotation], [b"\x05", "x"])
 
+    def test_an_externalizable_class_writes_nothing_for_a_serializable_superclass(self):
+        e = Enc().header().u8(0x73)
+        e.chain([("demo.Ext", (), SC_EXTERNALIZABLE | SC_BLOCK_DATA), ("demo.Base", [("I", "version", None)], SC_SERIALIZABLE)])
+        e.handle()
+        e.block(b"\x00\x00\x00\x2a")
+        e.end_block()
+        ext, = parse(e).items
+        self.assertEqual([(level.desc.name, [b.data for b in level.annotation]) for level in ext.data], [("demo.Ext", [b"\x00\x00\x00\x2a"])])
+
     def test_arrays_of_every_kind(self):
         e = Enc().header()
         e.array(lambda en: en.classdesc("[B"), 3)
