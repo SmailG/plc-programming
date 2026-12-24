@@ -38,8 +38,8 @@ restarting on its own once LOGO! has read the contactor opening and the contacto
 
 - Gate every run command with the status (`AND` with I7), so the commands drop once the input reads the contactor as open and a status output such as RUNNING follows. That takes the input's
   1-to-0 delay (typ. 65 to 125 ms by voltage, [M] A.2, p. 322) plus one program cycle, not zero time.
-- Hold-to-run alone is not enough: a button still held when the contactor is reset would run the motor at once. Add an **armed** latching relay: set when both buttons are released and the contactor is closed,
-  reset by the contactor opening (reset wins), non-retentive, and AND it into the command path. After a reset that LOGO! reads, nothing runs until the button is released and pressed again. The worked example's B12 to B16 do this; the same holds after a power return, because the latch starts cleared.
+- Hold-to-run alone is not enough: a button still held when the contactor is reset would run the motor at once. Add an **armed** latching relay: set when both buttons have been released and the contactor closed for a short on-delay (0.5 s in the example),
+  reset by the contactor opening (reset wins), non-retentive, and AND it into the command path. After a reset that LOGO! reads, nothing runs until the button is released and pressed again. The worked example's B12 to B17 do this; the same holds after a power return, because the latch starts cleared. The on-delay matters there: if LOGO! reads the contactor as closed before it reads the held button, the button looks released, and without the delay the latch arms and the motor starts. It covers a difference shorter than `T`; the sources give no start-up input timing (unverified), so test power return with a button held.
 - The gate is a convenience and a status function. The safety function is the hardwired contactor chain.
 
 ## Two-speed contactors and direction
@@ -65,6 +65,8 @@ Design recommendation, used in the example:
 ## Limit switches and set-down
 
 - Limit and set-down contacts open the **allowed** condition for that direction only; they must not block the opposite direction.
+- With hold-to-run, a contact that closes again while the button is still held (a bouncing limit switch, a slack rope that tightens) starts that direction again: the armed latch is not reset, and the example has no minimum off-time for this.
+  If the machine must wait for a fresh press, or the contact can chatter, add a latch per direction that the contact resets and the released button sets (design recommendation). Do not reset the common armed latch from it: that would block the opposite direction too.
 - Design recommendation: an end-of-travel limit switch is a process stop, not a safety device; an over-travel switch wired into the contactor circuit is separate
   (see [outputs-and-safety.md](outputs-and-safety.md)).
 - Which contact is normally closed, and what "set down" means for the mechanism, is a site fact. Ask the user rather than assume.

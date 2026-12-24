@@ -40,9 +40,11 @@ B11 OFF_DELAY M4 X ; T=0.50s ; ret=off   # slow hold-off
 B12 NOT       I7                     # safety contactor open: status lamp, and resets the armed latch B15
 B13 NOR       I1 I2                  # both buttons released
 B14 AND       B13 I7                 # buttons released and safety contactor closed: may arm
-B15 LATCHING_RELAY B14 B12 ; ret=off # armed. Reset wins. After the contactor reopens and is reset, a still-held button
+B15 LATCHING_RELAY B17 B12 ; ret=off # armed, once B14 has held for 0.5 s (B17). Reset wins. After the contactor reopens and is reset, a still-held button
                                      # stays unarmed until released, so nothing restarts without a fresh press once B12 has read the reopening
 B16 AND       B1 B15 I7              # a direction button is pressed, armed, and the contactor is closed
+B17 ON_DELAY  B14 ; T=0.50s ; ret=off   # arming delay: at power return a held button may be read later than I7,
+                                     # and until then it looks released; without the delay the motor would start
 
 Q1 = B3
 Q2 = B4

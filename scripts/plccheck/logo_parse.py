@@ -54,6 +54,7 @@ def parse(text: str) -> Spec:
             continue
         parts = line.split(None, 1)
         upper = parts[0].upper()
+        upper = "LOGO" if upper == "LOGO!" else upper  # the product's own spelling, which BASE accepts too
         rest = parts[1].strip() if len(parts) > 1 else ""
         assign = _ASSIGN.match(line)  # before _BLOCK: `B2 = B1` is a write to a block, not a block called "="
         if upper in ("LOGO", "BASE"):
@@ -84,11 +85,11 @@ def _header(spec: Spec, key: str, value: str, no: int) -> None:
         return
     spec.header[key] = no
     if key == "BASE":
-        spec.base = _norm(value)
+        spec.base = _norm(value)[:60]  # every message about the hardware quotes it
     elif value.upper() in GENERATIONS:
         spec.gen = value.upper()
     else:
-        spec.out.append(error("LG005", f"generation {value!r} is not covered; use one of {', '.join(GENERATIONS)} "
+        spec.out.append(error("LG005", f"generation {value[:60]!r} is not covered; use one of {', '.join(GENERATIONS)} "
                                        "(LOGO! 9 is not accepted yet: its memory table, LOGO! 9 System Manual p. 110, "
                                        "is not transcribed here, so the memory check could not run; see references/generations-and-hardware.md)", no))
 
@@ -119,7 +120,7 @@ def _block(spec: Spec, m: re.Match, no: int) -> None:
             spec.out.append(error("LG005", "write the retentive setting as ret=on or ret=off", no))
         elif token.lower().startswith("ret="):
             if token[4:].lower() not in ("on", "off", PLACEHOLDER):  # `ret=?` is an LG007 warning of its own, counted as off
-                spec.out.append(error("LG005", f"ret must be on or off, not {token[4:]!r}", no))
+                spec.out.append(error("LG005", f"ret must be on or off, not {token[4:][:60]!r}", no))
             retentive = token[4:].lower() == "on"
     if number in spec.numbers:
         spec.out.append(error("LG005", f"block B{number} is defined twice (first on line {spec.numbers[number]})", no))
