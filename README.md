@@ -145,7 +145,7 @@ value is a `?` with the stored raw values in a comment. A ladder file, a block c
 mapping and a file saved encrypted are refused, never guessed at. A compare lists everything the
 converter could not carry out of the file as not compared, and exits 3, not 0, when it found no
 difference but left items uncompared. The program-wide settings a file stores (password field, network,
-analog modes) are named, never read, and are outside every exit code.
+analog modes, memory mapping, messages) are named, never read, and are outside every exit code.
 
 ```bash
 python3 scripts/lsc_to_logospec.py program.lsc --base 230RCE -o program.logospec   # exit 0 everything expressible read, 1 with unknowns, 2 refused

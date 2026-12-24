@@ -82,7 +82,8 @@ REFUSED_CLASSES: Dict[str, str] = {
 # for them; a file that stores one gets a `Not read` header line naming the field (never a value), and no unknown: they are outside the exit codes. Which ones matter to a program (analog
 # outputs at STOP, the analog input mode, network and access settings, the program password, the decimal place of an analog display) is for the reader of
 # the file to check in Soft Comfort: a field listed here says it is stored, not what it holds.
-NOT_READ_FIELDS = ("fAnalogOutputFixedValuesMap", "fAnalogOutputTypesMap", "fAnalogInput2_or_4", "fNetworkInfo", "fPassword", "fDecimalPlace")
+NOT_READ_FIELDS = ("fAnalogOutputFixedValuesMap", "fAnalogOutputTypesMap", "fAnalogInput2_or_4", "fNetworkInfo", "fPassword", "fDecimalPlace",
+                   "fBlockVMMapping", "fMessageGlobalInfo", "fEmailEventMapping")
 
 # Functions with a retentive setting ("option" in functions.md).
 RETENTIVE_FUNCTIONS = frozenset({
