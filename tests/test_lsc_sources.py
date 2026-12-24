@@ -132,6 +132,11 @@ class SettingsNotRead(unittest.TestCase):
         self.assertEqual((circuit.not_read, circuit.total_unknowns()), ([], 0))
         self.assertNotIn("Not read", write_logospec(circuit, "c.lsc", base="12/24RCE"))
 
+    def test_the_variable_memory_message_and_email_settings_are_named(self):
+        for name in ("fBlockVMMapping", "fMessageGlobalInfo", "fEmailEventMapping"):
+            with self.subTest(name):
+                self.assertEqual(extract_circuit(self.stream(name)).not_read, [name])
+
     def test_the_table_names_each_setting_once(self):
         self.assertEqual(len(NOT_READ_FIELDS), len(set(NOT_READ_FIELDS)))
         circuit = extract_circuit(self.stream(*NOT_READ_FIELDS))

@@ -117,7 +117,7 @@ def _summary(root: Any, allowed: int) -> Tuple[str, int, bool]:
     seen = {id(root)}
     looked = fields = 0
     cut = False
-    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES and not cut:
+    while queue and looked < RAW_NODES and len(found) < RAW_ENTRIES:
         path, node, depth = queue.popleft()
         looked += 1
         for name, value in _children(node):

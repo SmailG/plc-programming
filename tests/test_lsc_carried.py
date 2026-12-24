@@ -90,6 +90,22 @@ class LinkedParameters(unittest.TestCase):
         block = extracted(three, delay(In("T", link=("T", three)))).blocks[1]
         self.assertEqual((block.params, block.unknown_items), ({"T": "B3"}, []))
 
+    def test_a_wired_parameter_pin_beside_a_time_link_to_a_block_makes_the_time_a_placeholder(self):
+        i1, three = B("InputBlock", 2, prefix="I"), source_block(3)
+        block = extracted(i1, three, B("OnDelayBlock", 1, [In("Trg"), In("T", i1, param=timer("HighResolutionSeconds", 1000)),
+                                                             In("T", link=("T", three))])).blocks[1]
+        self.assert_time_unknown(block, 'parameter "T" is taken from B3', 'parameter pin "T" also reads I2')
+
+    def test_one_wired_parameter_pin_counts_whatever_comes_after_it(self):
+        i1 = B("InputBlock", 2, prefix="I")
+        pins = [In("T", i1, param=timer("HighResolutionSeconds", 1000)), In("Par", param=timer("HighResolutionSeconds", 1000))]
+        self.assert_time_unknown(extracted(i1, B("OnDelayBlock", 1, [In("Trg"), *pins])).blocks[1])
+
+    def test_an_amplifier_with_a_wired_parameter_pin_has_no_stored_constant(self):
+        i1 = B("InputBlock", 2, prefix="I")
+        amp = B("AmplifierBlock", 1, [In("Ax"), In("Par", i1, param=amplifier("Sensor0to10V", 40, 7))])
+        self.assertEqual(extracted(i1, amp).blocks[1].params, {"gain": "?", "offset": "?"})
+
     def test_an_amplifier_with_any_link_has_no_stored_constant(self):
         three = source_block(3)
         amp = B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier("Sensor0to10V", 40, 7)), In("Gain", link=("Gain", three))])
@@ -116,6 +132,11 @@ class LongFieldNames(unittest.TestCase):
         self.assertNotIn("424242", raw)
         self.assertIn("not shown: a field name of %d characters" % len(name), raw)
         self.assertIn("plain=7", raw)
+
+    def test_a_name_as_long_as_the_window_it_is_searched_in_is_still_shown(self):
+        name = "x" * circuit_params.RAW_NAME_LOOK
+        raw = circuit_params.raw_values(parsed_parameter(Inst(Cls(PKG + "Edge", [("I", name, None)]), **{name: 424242})))
+        self.assertIn("=424242", raw)
 
 
 def parsed_parameter(parameter):
@@ -158,6 +179,10 @@ class RawFieldBudget(unittest.TestCase):
         self.assertNotIn("budget", "".join(cut.blocks[1].notes))
         self.assertIn("budget", cut.blocks[3].notes[0])  # cut short: it says so
         self.assertIn("not shown", cut.blocks[100].notes[0])
+
+    def test_a_summary_cut_by_its_own_cap_does_not_blame_the_circuits_budget(self):
+        with mock.patch.object(circuit_params, "RAW_FIELDS", 4):
+            self.assertNotIn("budget", "".join(extract_circuit(parse_stream(wide_circuit(2, 20))).blocks[1].notes))
 
     def test_the_budget_is_far_over_what_one_summary_takes(self):
         self.assertGreaterEqual(circuit_params.RAW_FIELD_BUDGET, 100 * circuit_params.RAW_FIELDS)

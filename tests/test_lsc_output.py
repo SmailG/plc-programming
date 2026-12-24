@@ -169,6 +169,7 @@ class ClosedOutput(TemporaryFiles):
 
     def assert_clean_failure(self, done):
         self.assertEqual(done.returncode, 2, done.stderr)
+        self.assertNotIn(b"assignments", done.stderr)  # no summary of a conversion whose output was lost
         self.assertNotIn(b"Traceback", done.stderr)
         self.assertNotIn(b"Exception ignored", done.stderr)
 
@@ -187,10 +188,13 @@ class ClosedOutput(TemporaryFiles):
 
     @unittest.skipUnless(os.name == "posix", "closing the descriptor in the child is POSIX")
     def test_no_standard_output_at_all_is_exit_2(self):
-        for script in (CONVERT, SUMMARY):
-            with self.subTest(script):
-                done = self.script(script, self.input, capture_output=False, stderr=subprocess.PIPE, preexec_fn=lambda: os.close(1))
+        design = self.tmp / "d.logospec"
+        design.write_text("LOGO 0BA8\nBASE 12/24RCE\nB1 NOT I1\nQ1 = B1\n", encoding="utf-8")
+        for script, args in ((CONVERT, ()), (CONVERT, ("--compare", design)), (SUMMARY, ())):
+            with self.subTest((script, args[:1])):
+                done = self.script(script, self.input, *args, capture_output=False, stderr=subprocess.PIPE, preexec_fn=lambda: os.close(1))
                 self.assert_clean_failure(done)
+                self.assertIn(b"standard output", done.stderr)
 
     @unittest.skipUnless(os.name == "posix", "closing the descriptor in the child is POSIX")
     def test_no_standard_output_does_not_stop_a_conversion_into_a_file(self):
