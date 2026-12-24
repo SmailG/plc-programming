@@ -66,11 +66,11 @@ class Summary(unittest.TestCase):
             "size: %d bytes" % len(circuit()),
             "header: [8, 2, 100, 0]  (saver 8.2, zoom-like value 100, 0 figure objects)",
             "saver version: 8.2.1 built 2019-01-01 00-00",
-            "wiring diagram: DE.siemens.ad.logo.model.WiringDiagram",
-            "hardware class: demo.hw.Board",
+            'wiring diagram: "DE.siemens.ad.logo.model.WiringDiagram"',
+            'hardware class: "demo.hw.Board"',
             "objects: 4 instances of 4 classes, 14 handles",
             "leftover bytes: 0",
-            "       1 DE.siemens.ad.logo.model.WiringDiagram",
+            '       1 "DE.siemens.ad.logo.model.WiringDiagram"',
         ])
 
     def test_no_string_stored_in_the_file_is_printed(self):
@@ -165,7 +165,7 @@ class Zip(unittest.TestCase):
         self.assertIn('member "1/a.lsc": %d bytes, plain' % len(circuit()), out)
         self.assertIn('member "n.xml": 4 bytes, not a circuit file', out)
         self.assertIn('--- member "1/a.lsc"\n  kind: plain', out)
-        self.assertIn("  hardware class: demo.hw.Board", out)
+        self.assertIn('  hardware class: "demo.hw.Board"', out)
 
     def test_an_encrypted_member_exits_1_and_a_damaged_one_2(self):
         code, out, _ = run(self.zip_of([("a.lsc", encrypted_bytes())]))
@@ -206,7 +206,7 @@ class Script(unittest.TestCase):
             done = subprocess.run([sys.executable, "-I", str(SCRIPT), str(path), "--summary"], cwd=tmp,
                                   capture_output=True, text=True, timeout=60)
         self.assertEqual((done.returncode, done.stderr), (0, ""))
-        self.assertIn("hardware class: demo.hw.Board", done.stdout)
+        self.assertIn('hardware class: "demo.hw.Board"', done.stdout)
 
     def test_no_argument_is_a_usage_error(self):
         done = subprocess.run([sys.executable, "-I", str(SCRIPT)], capture_output=True, text=True, timeout=60)

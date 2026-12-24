@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import List, Optional, Sequence
 
-from .circuit_model import Block, Circuit, quote_clean, safe_text
+from .circuit_model import Block, Circuit, quote_clean, quote_text, safe_text
 from .circuit_params import PARAM_KEYS
 from .circuit_tables import GENERATION_ASSUMPTIONS, terminals
 
@@ -53,7 +53,7 @@ def block_line(block: Block, generation: str) -> str:
 
 def header_lines(circuit: Circuit, source: str, saver: Optional[str], hardware: Optional[str], base: Optional[str],
                  modules: Sequence[str]) -> List[str]:
-    lines = ["# Converted by scripts/lsc_to_logospec.py from %s" % safe_text(source, 100),
+    lines = ["# Converted by scripts/lsc_to_logospec.py from %s" % quote_text(source, 100),
              "# Text after `file text` is quoted from the file, and so is the name on an IO line: this tool did not write it",
              "# saver %s, device class %s" % (saver or "unknown", safe_text(hardware, 40)),
              "# Assumed mapping: " + "; ".join(GENERATION_ASSUMPTIONS)]

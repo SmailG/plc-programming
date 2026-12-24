@@ -79,7 +79,7 @@ class Header(unittest.TestCase):
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(lsc_to_logospec.main([str(path)]), 0)
-        self.assertIn("# Converted by scripts/lsc_to_logospec.py from plant.lsc\n", out.getvalue())
+        self.assertIn("# Converted by scripts/lsc_to_logospec.py from \"plant.lsc\"\n", out.getvalue())
         self.assertNotIn(tmp, out.getvalue())
 
 

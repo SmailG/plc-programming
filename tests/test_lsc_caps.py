@@ -88,7 +88,7 @@ class ConnectorCaps(unittest.TestCase):
         with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
             with self.assertRaises(LscUnsupported) as caught:
                 self.read(self.pulse_relay_with(6))
-        self.assertIn("PulseRelayBlock B1 has 9 input connectors; the converter reads at most 8", caught.exception.reason)
+        self.assertIn('"PulseRelayBlock" B1 has 9 input connectors; the converter reads at most 8', caught.exception.reason)
 
     def test_a_block_with_exactly_the_cap_is_read(self):
         with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
@@ -100,7 +100,7 @@ class ConnectorCaps(unittest.TestCase):
         with mock.patch.object(circuit_module, "MAX_IN_CONNECTORS", 8):
             with self.assertRaises(LscUnsupported) as caught:
                 extract_circuit(parse_stream(circuit_bytes([i1, out])))
-        self.assertIn("OutputBlock Q1 has 10 input connectors", caught.exception.reason)
+        self.assertIn('"OutputBlock" Q1 has 10 input connectors', caught.exception.reason)
 
     def links(self, count: int):
         items = [Inst(PARAMETER_ANALOG_IN, fPreviousConnector=None, parameterItem=Inst(PARAMETER_ITEM, fIdentifier="P%d" % k)) for k in range(count)]
@@ -113,7 +113,7 @@ class ConnectorCaps(unittest.TestCase):
         with mock.patch.object(circuit_module, "MAX_PARAMETER_LINKS", 4):
             with self.assertRaises(LscUnsupported) as caught:
                 self.read(self.links(5))
-        self.assertIn("OnDelayBlock B1: the parameter connections has 5 entries; the converter reads at most 4", caught.exception.reason)
+        self.assertIn('"OnDelayBlock" B1: the parameter connections has 5 entries; the converter reads at most 4', caught.exception.reason)
         with mock.patch.object(circuit_module, "MAX_PARAMETER_LINKS", 4):
             self.assertEqual(self.read(self.links(4)).blocks[1].function, "ON_DELAY")
 

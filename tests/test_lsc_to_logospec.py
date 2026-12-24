@@ -102,7 +102,7 @@ class Convert(unittest.TestCase):
     def test_a_ladder_program_a_class_with_no_mapping_and_a_damaged_file_exit_2_with_a_message(self):
         code, out, err = run(circuit_bytes([B("FutureBlock", 7)]))
         self.assertEqual((code, out), (2, ""))
-        self.assertIn("refused: FutureBlock B7", err)
+        self.assertIn('refused: "FutureBlock" B7', err)
         code, _, err = run(circuit_bytes([], ladder=True))
         self.assertEqual(code, 2)
         self.assertIn("ladder", err)

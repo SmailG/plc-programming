@@ -112,23 +112,23 @@ class Refusals(unittest.TestCase):
         return str(caught.exception)
 
     def test_a_class_with_no_mapping_is_an_error_naming_the_class_and_the_number(self):
-        self.assertIn("FutureBlock B7", self.refused([inp(), B("FutureBlock", 7, [In("1")])]))
+        self.assertIn('"FutureBlock" B7', self.refused([inp(), B("FutureBlock", 7, [In("1")])]))
 
     def test_a_refused_class_gives_its_reason(self):
         message = self.refused([B("DataLogBlock", 2, [In("En")])])
-        self.assertIn("DataLogBlock B2", message)
+        self.assertIn('"DataLogBlock" B2', message)
         self.assertIn("data log", message)
 
     def test_a_source_of_a_refused_class_names_the_class_the_block_and_the_pin(self):
         key = B("KeyInputBlock", 2, prefix="K")  # not in the block list: the block that reads it is the first to meet it
         message = self.refused([B("AndBlock", 4, [In("1", key)])])
-        self.assertIn("AndBlock B4 input 1 reads from KeyInputBlock K2", message)
+        self.assertIn('"AndBlock" B4 input "1" reads from "KeyInputBlock" K2', message)
 
     def test_a_connector_the_table_does_not_know_is_an_error_naming_it(self):
         message = self.refused([B("OnDelayBlock", 5, [In("Trg"), In("Frobnicate")])])
         self.assertIn("'Frobnicate'", message)
         self.assertIn("ON_DELAY", message)
-        self.assertIn("OnDelayBlock B5", message)
+        self.assertIn('"OnDelayBlock" B5', message)
 
     def test_the_shift_registers_reset_terminal_exists_on_0ba8_only(self):
         i1 = inp()

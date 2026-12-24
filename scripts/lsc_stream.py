@@ -15,7 +15,7 @@ Siemens. This is the container layer: it does not read circuits out of the strea
 
 The only text from a file that is printed is class names, the saving program's version fields (major, minor, build,
 build time), the zip member names and the messages that quote them. Each is escaped (anything but printable ASCII
-becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters; the class list shows 40 rows and the member list 64,
+becomes `\\n`, `\\x1b`, `\\u00e9`) and cut at 120 characters, and class and member names stand in quotes; the class list shows 40 rows and the member list 64,
 each with a count of the rest. Block texts, names, comments and the stored password field are never printed.
 
 Exit: 0 every circuit was read, 1 a file was recognised but not read (encrypted, or circuit members past the 64 summarised),
@@ -87,14 +87,14 @@ def summarize_stream(data: bytes, indent: str = "", budget: Optional[CellBudget]
     lines.append("saver version: " + ("none in the file" if version is None else "%s.%s.%s built %s" % tuple(
         _text(version.get(name, default="?"), MAX_VERSION_FIELD) for name in ("majorVersion", "minorVersion", "buildVersion", "buildTime"))))
     diagram = stream.wiring_diagram()
-    lines.append("wiring diagram: %s" % ("none" if diagram is None else _text(diagram.class_name)))
+    lines.append("wiring diagram: %s" % ("none" if diagram is None else quote_text(diagram.class_name, MAX_TEXT)))
     hardware = stream.hardware_class()
-    lines.append("hardware class: %s" % ("none" if hardware is None else _text(hardware)))
+    lines.append("hardware class: %s" % ("none" if hardware is None else quote_text(hardware, MAX_TEXT)))
     histogram = stream.histogram()
     lines.append("objects: %d instances of %d classes, %d handles" % (sum(histogram.values()), len(histogram), len(stream.handles)))
     lines.append("leftover bytes: %d" % (stream.size - stream.end_offset))
     ranked = sorted(histogram.items(), key=lambda kv: (-kv[1], kv[0]))
-    lines += ["  %6d %s" % (count, _text(name)) for name, count in ranked[:MAX_CLASS_ROWS]]
+    lines += ["  %6d %s" % (count, quote_text(name, MAX_TEXT)) for name, count in ranked[:MAX_CLASS_ROWS]]
     if len(ranked) > MAX_CLASS_ROWS:
         lines.append("  ... and %d more classes (%d instances)" % (len(ranked) - MAX_CLASS_ROWS, sum(count for _, count in ranked[MAX_CLASS_ROWS:])))
     return [indent + line for line in lines], EXIT_OK

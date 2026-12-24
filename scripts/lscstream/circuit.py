@@ -27,6 +27,7 @@ MAX_TITLE = 60
 MAX_IDENT = 20  # of a parameter identifier (`T`, `Off`, `P1`)
 MAX_IN_CONNECTORS = 32     # of one block: the sample files' most is 5 (a shift register), so this is over six times it
 MAX_PARAMETER_LINKS = 32   # parameter connections of one block: the most seen is 4
+_PREFIX = re.compile(r"[A-Z]{1,3}", re.A)
 _UNCONFIRMED_SOURCE = re.compile(r"[FS]\d+", re.A)  # F (TD function key) and S (shift register bit): mapped, but no oracle confirmed the mapping
 
 
@@ -70,8 +71,14 @@ def _simple(obj: Obj) -> str:
 
 
 def _label(obj: Obj) -> str:
-    """`PulseRelayBlock B7`: a block named for a message. The strings are the file's, so they are escaped."""
-    return "%s %s%s" % (safe_text(_simple(obj), 60), safe_text(obj.get("fBlockNumberPrefix", default="?"), 8), safe_text(obj.get("fBlockNumber", default="?"), 12))
+    """`"PulseRelayBlock" B7`: a block named for a message. The strings are the file's, so they are quoted; a tag of the usual
+    shape (a short prefix and a number) reads as it is."""
+    prefix, number = obj.get("fBlockNumberPrefix", default="?"), obj.get("fBlockNumber", default="?")
+    if isinstance(prefix, str) and _PREFIX.fullmatch(prefix) and isinstance(number, int):
+        tag = "%s%d" % (prefix, number)
+    else:
+        tag = "%s %s" % (quote_text(prefix, 8), quote_text(number, 12))
+    return "%s %s" % (quote_text(_simple(obj), 60), tag)
 
 
 def _in_package(obj: Obj, package: str) -> Optional[str]:
@@ -92,7 +99,7 @@ def _hardware(stream: Stream) -> str:
     hardware = hardware_simple_name(stream.hardware_class())
     generation = GENERATION_OF_HARDWARE.get(hardware or "")
     if generation is None:
-        raise LscUnsupported("the device class %s has no generation in the spec (0BA6, 0BA7, 0BA8)" % safe_text(hardware, 40))
+        raise LscUnsupported("the device class %s has no generation in the spec (0BA6, 0BA7, 0BA8)" % quote_text(hardware, 40))
     return generation
 
 
@@ -124,14 +131,14 @@ def _read_pin(connector: Obj, where: str, members: FrozenSet[int]) -> Pin:
     pin = Pin(safe_text(connector.get("fConnectorName", default=""), 24), None, bool(connector.get("fNegated", default=False)))
     many = connector.get("fPreviousConnectors", default=None)
     if isinstance(many, Obj) and vector_count(many, "the connections of an input"):
-        raise LscUnsupported("%s input %s has more than one connection" % (where, pin.name))
+        raise LscUnsupported("%s input %s has more than one connection" % (where, quote_text(pin.name, 24)))
     previous = connector.get("fPreviousConnector", default=None)
     if previous is not None:
         owner = previous.get("fOwner", default=None) if isinstance(previous, Obj) else None
         outs = array_items(owner.get("fOutConnectors", default=None)) if isinstance(owner, Obj) else []
         if not outs or outs[0] is not previous:
-            raise LscUnsupported("%s input %s reads from an output other than the first" % (where, pin.name))
-        pin.source = _source_token(owner, "%s input %s" % (where, pin.name), members)
+            raise LscUnsupported("%s input %s reads from an output other than the first" % (where, quote_text(pin.name, 24)))
+        pin.source = _source_token(owner, "%s input %s" % (where, quote_text(pin.name, 24)), members)
     return pin
 
 
@@ -264,7 +271,7 @@ def extract_circuit(stream: Stream) -> Circuit:
     except (KeyError, AttributeError, TypeError, IndexError, ValueError) as exc:
         if isinstance(exc, LscError):
             raise
-        raise LscError("the circuit has an unexpected structure: %s" % safe_text(exc, 100))
+        raise LscError("the circuit has an unexpected structure: %s" % quote_text(exc, 100))
     _not_read(stream, circuit)
     cap_comment_lines(circuit)
     return circuit
