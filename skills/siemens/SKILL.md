@@ -97,7 +97,7 @@ Full format detail, the namespace-version table and the SCL-vs-IEC differences a
 
 ## Validate
 
-Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>`.
+Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <file>`.
 
 | File | Rules |
 |---|---|

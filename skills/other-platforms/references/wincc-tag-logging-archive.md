@@ -72,7 +72,7 @@ differs, or a block fails to decode, say so and treat the output as unverified.
    check. The failing blocks of the bulk run were classified later (see Bulk run) and fell into
    other classes, so a cut block did not explain them; the checksum and length checks stay the
    guard against a cut.
-4. Decode: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/wincc_binvalues.py dump.txt > tag.csv`, or one
+4. Decode: `python3 "PLUGIN/scripts/wincc_binvalues.py" dump.txt > tag.csv` (`PLUGIN`: the plugin's folder, the one that holds `scripts/`), or one
    block as hex on standard input. The CSV columns are `timestamp,value,quality`: UTC to the
    millisecond, the value, the OPC quality byte in decimal (192 = `0xC0` good, 8 = `0x08` bad).
    Exit 0 clean, 1 if some blocks failed (their line numbers go to standard error, the others are

@@ -36,7 +36,7 @@ description: >-
 4. **Match against known patterns.** Check
    [references/failure-patterns.md](references/failure-patterns.md), which is ordered by
    how often each pattern turns out to be the cause. Run
-   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <export>` on any code the
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <export>` on any code the
    user shares. It catches several patterns mechanically: conditional timers, double
    OTE, `=` used as assignment, REAL equality.
 5. **Form one hypothesis at a time, and ask for the observation that separates it from

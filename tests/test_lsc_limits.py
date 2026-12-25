@@ -130,6 +130,7 @@ class Caps(unittest.TestCase):
                     read_file(path)
                 self.assertIn("cannot be read", caught.exception.reason)
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes here")
     def test_a_named_pipe_is_refused_not_waited_for(self):
         with tempfile.TemporaryDirectory() as tmp:
             fifo = str(Path(tmp) / "pipe.lsc")

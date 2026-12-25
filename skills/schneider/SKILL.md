@@ -105,4 +105,4 @@ undocumented format, reverse-engineered, prefer a PLCopen XML export when you ca
 Language syntax, pragmas and Static Analysis for Machine Expert are the CODESYS ones:
 [../other-platforms/references/codesys.md](../other-platforms/references/codesys.md).
 Validate XEF/XSY and PLCopenXML with
-`python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py` (rules CX0xx and PX0xx).
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py"` (rules CX0xx and PX0xx).

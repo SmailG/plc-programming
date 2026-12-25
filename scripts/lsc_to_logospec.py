@@ -18,7 +18,7 @@ design cannot be read or has an error the validator reports, which are printed).
 says the program-wide settings are not read and not compared; they are no part of any exit code.
 
 -o writes only a regular file or a new one: a symbolic link, a named pipe or a device is refused (exit 2). Redirected output
-is UTF-8. A standard output that is closed or whose reader is gone is exit 2. A compare prints at most 2000 lines of each list.
+is UTF-8. A standard output that is needed and closed, or whose reader is gone, is exit 2. A compare prints at most 2000 lines of each list.
 
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """
@@ -42,7 +42,7 @@ from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify,
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 from lscstream.model import Stream  # noqa: E402
-from lscstream.output import silence_stdout, write_file  # noqa: E402
+from lscstream.output import forget_closed_stdout, silence_stdout, write_file  # noqa: E402
 from plccheck.findings import Finding  # noqa: E402
 from plccheck.tabular import decode  # noqa: E402
 
@@ -51,7 +51,8 @@ EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
 MAX_SPEC_BYTES = 256 * 1024  # of a design: a full 400-block spec written by hand is far under it
 MAX_COMPARE_LINES = 2000  # of each list a compare prints; the counts and the exit code are over the whole list
 MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
-SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code"
+SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code; "
+                 "decimal places a block stores are listed with the block"
                  % ", ".join(NOT_READ_FIELDS))
 GUESSED_NOTE = ("note: the design is not UTF-8 or UTF-16 and was read as cp1252, a guess: letters outside Western European may be read wrong "
                 "and show as a different name; save it as UTF-8 to be sure")
@@ -161,6 +162,7 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    forget_closed_stdout()
     _make_output_safe()
     parser = argparse.ArgumentParser(description="Convert a plain LOGO!Soft Comfort .lsc to .logospec, or compare a designed spec with one.")
     parser.add_argument("file", help="a plain function block diagram (.lsc)")

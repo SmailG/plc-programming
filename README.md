@@ -57,6 +57,9 @@ git clone https://github.com/SmailG/plc-programming.git .agents/plugins/plc-prog
 
 ## The validator
 
+The commands from here on run from the plugin's own folder; from anywhere else, put that folder in
+front of `scripts/`.
+
 ![Demo: the validator catches a missing END_IF in a Structured Text function block; an AI edit, shown as a diff, adds END_IF, and the validator passes](docs/assets/plc-demo.gif)
 
 ```bash

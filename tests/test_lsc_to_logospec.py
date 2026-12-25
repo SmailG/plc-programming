@@ -240,6 +240,7 @@ class Compare(unittest.TestCase):
                 self.assertEqual(lsc_to_logospec.main([str(path), "--compare", str(spec)]), 2)
             self.assertIn("over", err.getvalue())
 
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes here")
     def test_a_design_that_is_a_named_pipe_cannot_be_compared_and_is_not_waited_for(self):
         with tempfile.TemporaryDirectory() as tmp:
             path, fifo = Path(tmp) / "c.lsc", Path(tmp) / "d.logospec"

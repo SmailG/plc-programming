@@ -92,7 +92,7 @@ This is trimmed from 4diac's `E_SR.fbt`. Modern 4diac writes no DOCTYPE and puts
   `.dev` device, `.res` resource, `.seg` segment, `.dtp` data type, `.atp` attribute type,
   `.fct` function and `.gcf` global constants. The last two are 4diac extensions.
 
-Validate with `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py file.fbt`, which runs
+Validate with `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" file.fbt`, which runs
 rules FB0xx and lints the ST in each algorithm.
 
 ## Porting 61131-3 logic to 61499
