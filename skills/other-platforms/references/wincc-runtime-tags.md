@@ -61,11 +61,13 @@ absence as stability. The live read is the current value.
 On the SQL instance WinCC is already using, print the query and let `sqlcmd`
 write the file itself:
 
+`PLUGIN` is the plugin's folder: take it from the script path in this skill's own commands.
+
 ```text
-python3 scripts/wincc_latest_block.py sql --database SEGMENT --id 171 > query.sql
+python3 "PLUGIN/scripts/wincc_latest_block.py" sql --database SEGMENT --id 171 > query.sql
 sqlcmd -S localhost\WINCC -E -y 0 -s "|" -i query.sql -o dump.txt
-python3 scripts/wincc_latest_block.py check dump.txt
-python3 scripts/wincc_binvalues.py dump.txt > tag.csv
+python3 "PLUGIN/scripts/wincc_latest_block.py" check dump.txt
+python3 "PLUGIN/scripts/wincc_binvalues.py" dump.txt > tag.csv
 ```
 
 One `--id` per dump. The decoder drops the first three columns, including

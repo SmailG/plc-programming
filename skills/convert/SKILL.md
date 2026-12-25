@@ -24,7 +24,7 @@ edges, execution order, retain and data types all hide semantics.
 3. **Translate one POU at a time.** Keep the original structure unless the user asks for
    a redesign, so that the port can be reviewed line by line.
 4. **Package** in the target format (see the platform skills and `exchange-formats`), then
-   run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py`.
+   run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py"`.
 5. **Deliver an equivalence test plan**: identical stimuli on the old and new code with
    compared outputs, especially at timer edges, restart and fault paths.
 

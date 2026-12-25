@@ -51,7 +51,7 @@ A repository that commits only the binary `.project` (CODESYS 3.5, Machine Exper
 opaque to the plugin. The format is **undocumented**; the reader is reverse-engineered and
 checked on Machine Expert V2.x files only.
 
-- `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py list <file.project>` inventories
+- `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py" list <file.project>` inventories
   the objects; `st <file.project> <name|guid>` prints a POU's declaration and implementation;
   `dump-st <file.project> <outdir>` writes every ST POU and GVL/DUT declaration; `graph <file.project> <name|guid>`
   lists the element records of an LD/FBD POU; `info <file.project>` prints each application's
@@ -73,7 +73,7 @@ versions.
 
 - Attach copies of the segment to a **separate** SQL Server instance (never a live WinCC),
   dump the blocks of one tag, then
-  `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/wincc_binvalues.py dump.txt > tag.csv`
+  `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/wincc_binvalues.py" dump.txt > tag.csv`
   (`timestamp,value,quality`; standard input works too). The query, the `sqlcmd -y` trap that
   truncates long blocks, and the exit codes are in the reference.
 - **Exclude quality other than 192 (`0xC0`) when averaging**; a bad chunk repeated the last good
@@ -92,7 +92,7 @@ versions.
   An empty analog-alarm table means no limit alarm is configured.
   [references/wincc-runtime-tags.md](references/wincc-runtime-tags.md).
 
-Validate: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file-or-dir>`.
+Validate: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <file-or-dir>`.
 
 - TwinCAT rules: TC0xx.
 - Logix rules: LX0xx. The operand counts accept both the v36 IEC names and the older
