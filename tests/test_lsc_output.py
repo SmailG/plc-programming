@@ -23,6 +23,7 @@ import lsc_stream  # noqa: E402
 import lsc_to_logospec  # noqa: E402
 
 from lsc_circuit_synth import B, In, circuit_bytes  # noqa: E402
+from lscstream.errors import LscError  # noqa: E402
 from lscstream.output import write_file  # noqa: E402
 from test_lsc_cli_args import main_of  # noqa: E402
 from test_lsc_to_logospec import complete_circuit, run  # noqa: E402
@@ -125,6 +126,21 @@ class OutputFile(TemporaryFiles):
         self.assertEqual([folder for folder, _ in seen], [self.tmp])
         if os.name != "nt":
             self.assertEqual(seen[0][1], 0)
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "permissions do not bind here")
+    def test_a_file_protected_while_the_text_is_written_is_not_replaced(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        real = os.fdopen
+
+        def protect_then_open(*args, **kw):
+            target.chmod(0o400)
+            return real(*args, **kw)
+
+        with mock.patch.object(os, "fdopen", protect_then_open):
+            self.assertRaisesRegex(LscError, "it is write-protected", write_file, str(target), "new")
+        self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("my notes", 0o400))
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["c.lsc", "old.logospec"])
 
     def test_a_missing_folder_is_refused_in_the_words_of_the_option(self):
         self.assert_refused(self.tmp / "missing" / "out.logospec", "No such file or directory")

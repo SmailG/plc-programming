@@ -19,7 +19,7 @@ from lscstream.circuit_params import format_gain, format_time, time_millis  # no
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
-from lsc_circuit_synth import B, Cls, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
+from lsc_circuit_synth import PKG, STR, B, Cls, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
 
 
 def block_of(block, *extra):
@@ -141,6 +141,12 @@ class SettingsWithoutAKey(unittest.TestCase):
                 self.assertEqual(found, ["not carried: parameter protection", "not carried: the decimal places shown"])
                 self.assertIn("not carried (the spec has no key): parameter protection, stored as True", notes)
                 self.assertIn("not carried (the spec has no key): the decimal places shown, stored as 2", notes)
+
+    def test_a_setting_of_another_type_is_reported_without_its_value(self):
+        cls = Cls(PKG + "LatchingRelayParameter", [("L", "fProtection", STR)])
+        _, block = block_of(B("LatchingRelayBlock", 1, [In("S"), In("Par", param=Inst(cls, fProtection="long" * 50))]))
+        self.assertIn("not carried: parameter protection", block.unknown_items)
+        self.assertIn("not carried (the spec has no key): parameter protection, stored as a value of another type", block.notes)
 
 
 class Amplifier(unittest.TestCase):

@@ -258,7 +258,8 @@ def _unkeyed_settings(block: Block, parameter: Optional[Obj]) -> None:
         stored = parameter.get(name, default=None)
         if stored:
             block.unknown("not carried: " + what)
-            block.notes.append("not carried (the spec has no key): %s, stored as %s" % (what, safe_text(stored, 24)))
+            shown = safe_text(stored, 24) if isinstance(stored, int) else "a value of another type"  # that could be 16 MiB of text
+            block.notes.append("not carried (the spec has no key): %s, stored as %s" % (what, shown))
 
 
 def _is_whole(value: Any) -> bool:
