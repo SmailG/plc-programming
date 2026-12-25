@@ -42,7 +42,7 @@ git clone https://github.com/SmailG/plc-programming.git .agents/plugins/plc-prog
 | `debug` skill | automatic, or `/plc-programming:debug` | evidence-first diagnosis, with a catalogue of PLC failure patterns |
 | `convert` skill | automatic, or `/plc-programming:convert` | port between languages, dialects and exchange formats without changing behaviour per scan |
 | `siemens` skill | automatic | TIA Portal, S7-1200/1500, SCL/LAD/FBD/STL/GRAPH, SimaticML, SIMATIC SD, AX, PROFINET/S7/OPC UA, Safety Integrated |
-| `siemens-logo` skill | automatic | Siemens LOGO! 0BA6/0BA7/0BA8: circuit specs (text block lists for LOGO!Soft Comfort, never `.lsc`), function and memory tables, relay outputs, safety boundary |
+| `siemens-logo` skill | automatic | Siemens LOGO! 0BA6/0BA7/0BA8: circuit specs (text block lists for LOGO!Soft Comfort, never `.lsc`; a plain `.lsc` is read into a spec), function and memory tables, relay outputs, safety boundary |
 | `schneider` skill | automatic | Machine Expert (M241/M251/M262), Control Expert (M340/M580), Automation Expert, Modbus, EtherNet/IP, OPC UA |
 | `iec-61131-3` skill | automatic | Ed.2–Ed.4, the five languages, POUs, OOP, data types, the standard library, PLCopen guidelines, Motion and Safety |
 | `exchange-formats` skill | automatic | PLCopen XML (TC6 v2.0/v2.01), IEC 61131-10, AutomationML (IEC 62714), DEXPI / ISO 15926 |
@@ -134,6 +134,27 @@ A current value, including a tag that is not archived, comes from the running Wi
 through 32-bit PowerShell (`scripts/wincc_runtime_tags.ps1`). Use that when the HMI is already
 subscribed and a second OPC UA session to the PLC is the wrong move. Quality 4 is a bad read.
 [wincc-runtime-tags.md](skills/other-platforms/references/wincc-runtime-tags.md).
+
+## The LOGO!Soft Comfort file reader
+
+`scripts/lsc_to_logospec.py` turns a plain (not encrypted) `.lsc` function block diagram into a
+`.logospec` and compares a designed spec with the circuit in a file. Plain files are a Java
+object serialization stream; the reader is written from observation of public sample files. A
+parameter is decoded only where a printout, screenshot or README confirmed it, and every other
+value is a `?` with the stored raw values in a comment. A ladder file, a block class with no
+mapping and a file saved encrypted are refused, never guessed at. A compare lists everything the
+converter could not carry out of the file as not compared, and exits 3, not 0, when it found no
+difference but left items uncompared. The program-wide settings a file stores (password field, network,
+analog modes, memory mapping, messages) are named, never read, and are outside every exit code.
+
+```bash
+python3 scripts/lsc_to_logospec.py program.lsc --base 230RCE -o program.logospec   # exit 0 everything expressible read, 1 with unknowns, 2 refused
+python3 scripts/lsc_to_logospec.py program.lsc --compare design.logospec           # exit 0 identical, 1 differences, 3 no difference but items not compared, 2 could not compare
+```
+
+What is decoded, what is `?` and what is refused:
+[lsc-reader.md](skills/siemens-logo/references/lsc-reader.md). `scripts/lsc_stream.py` prints a
+summary of what a file holds.
 
 ## Tests and evals
 

@@ -1,6 +1,6 @@
 """LOGO! circuit spec (`.logospec`): a plain-text block list a person enters in LOGO!Soft Comfort.
 
-There is no `.lsc` reader or writer; this checks the text spec only. Line grammar (full description
+This checks the text spec only: there is no `.lsc` writer, and the reader of a plain `.lsc` (scripts/lsc_to_logospec.py) produces this text. Line grammar (full description
 and an example in skills/siemens-logo/references/circuit-spec-format.md):
 
     LOGO 0BA6                       generation: 0BA6, 0BA7 or 0BA8
