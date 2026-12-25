@@ -164,6 +164,33 @@ class OutputFile(TemporaryFiles):
             write_file(str(target), "new")
         self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("new", 0o640))
 
+    @unittest.skipUnless(hasattr(os, "getgroups") and len(set(os.getgroups())) > 1, "needs a second group")
+    def test_an_old_file_keeps_its_group_or_no_group_can_read_the_new_one(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        group = next(number for number in os.getgroups() if number != target.stat().st_gid)
+        os.chown(target, -1, group)
+        target.chmod(0o664)
+        write_file(str(target), "new")
+        self.assertEqual((target.stat().st_gid, target.stat().st_mode & 0o777), (group, 0o664))
+        with mock.patch.object(os, "chown", side_effect=PermissionError(1, "Operation not permitted")):
+            write_file(str(target), "newer")
+        self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("newer", 0o604))
+
+    def test_a_file_the_system_does_not_let_us_write_is_refused_whatever_its_mode_says(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        real = os.open
+
+        def deny_the_target(path, *args, **kw):
+            if str(path) == str(target):
+                raise PermissionError(13, "Permission denied")
+            return real(path, *args, **kw)
+
+        with mock.patch.object(os, "open", deny_the_target):
+            self.assertRaisesRegex(LscError, "it is write-protected", write_file, str(target), "new")
+        self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
+
     def test_a_failed_cleanup_does_not_hide_why_the_file_was_not_written(self):
         full = mock.patch.object(os, "replace", side_effect=OSError(28, "No space left on device"))
         with full, mock.patch.object(os, "unlink", side_effect=OSError(5, "Input/output error")):
