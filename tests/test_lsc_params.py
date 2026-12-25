@@ -131,6 +131,11 @@ class Amplifier(unittest.TestCase):
                     line = spec_line(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, gain, offset))]))
                     self.assertEqual(line, "B1 AI_AMPLIFIER ; " + text)
 
+    def test_the_sensor_kind_beside_a_decoded_gain_is_named_in_a_comment(self):
+        for sensor in ("Sensor0to10V", "SensorNoSensor"):
+            _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, 40, 7))]))
+            self.assertEqual(block.notes, ['not carried (the spec has no key): the sensor setting, stored as "Measurement$%s"' % sensor])
+
     def test_a_0_to_10_v_amplifier_whose_stored_range_does_not_agree_with_its_gain_and_offset_is_placeholders(self):
         """A stored gain of 0 beside a measured range that is not flat over the internal range is not a gain of 0.0 (the same record says so)."""
         for name, gain, offset, measured in (("zero gain", 0, 0, (0, 700)), ("offset off by one", 40, 7, (7, 408)), ("gain off by one", 41, 0, (0, 400)),

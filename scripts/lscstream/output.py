@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import os
+import secrets
 import stat
 import sys
+from typing import Optional
 
 from .circuit_model import safe_text
 from .errors import LscError
@@ -13,29 +15,60 @@ MAX_PATH_SHOWN = 80
 
 
 def write_file(path: str, text: str) -> None:
-    """Write `text` to `path` as UTF-8, only where `path` is a regular file or names none yet. A symbolic link is not followed
-    (it could lead anywhere), and a named pipe or a device is neither waited for nor written to. Anything else is an LscError."""
-    nofollow = getattr(os, "O_NOFOLLOW", 0)
-    if not nofollow and os.path.islink(path):
-        raise _refusal(path, "it is a symbolic link")
-    flags = os.O_WRONLY | os.O_CREAT | nofollow | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0)
+    """Write `text` to `path` as UTF-8, only where `path` is a regular file or names none yet: a symbolic link (it could lead
+    anywhere), a named pipe or a device is refused unopened. The text goes to a new file beside it that then takes its place, so a
+    write that fails leaves the old file as it was. An old file keeps its permissions, and a write-protected one is refused."""
     try:
-        descriptor = os.open(path, flags, 0o666)
+        old_mode = _replaceable_mode(path)
+        partial = _write_beside(path, text)
     except OSError as exc:
-        if os.path.islink(path):
-            raise _refusal(path, "it is a symbolic link")
-        if os.path.exists(path) and not os.path.isfile(path):
-            raise _refusal(path, "it is not a regular file")
         raise _refusal(path, exc.strerror or str(exc))
-    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            raise _refusal(path, "it is not a regular file")
-        os.ftruncate(handle.fileno(), 0)
-        handle.write(text)
+    try:
+        if old_mode is not None:
+            os.chmod(partial, old_mode)
+        os.replace(partial, path)
+    except OSError as exc:
+        os.unlink(partial)
+        raise _refusal(path, exc.strerror or str(exc))
+
+
+def _replaceable_mode(path: str) -> Optional[int]:
+    """The permissions of the regular file at `path`, None when there is no file; anything else there is refused."""
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(mode):
+        raise _refusal(path, "it is a symbolic link")
+    if not stat.S_ISREG(mode):
+        raise _refusal(path, "it is not a regular file")
+    if not os.access(path, os.W_OK):
+        raise _refusal(path, "it is write-protected")
+    return stat.S_IMODE(mode)
+
+
+def _write_beside(path: str, text: str) -> str:
+    """The name of a new file in the folder of `path` that holds `text`; a write that fails leaves none."""
+    partial = os.path.join(os.path.dirname(path), ".lsc-%s.partial" % secrets.token_hex(8))
+    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # new, so no link or pipe; the umask applies
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    except BaseException:  # an interruption too
+        os.unlink(partial)
+        raise
+    return partial
 
 
 def _refusal(path: str, why: str) -> LscError:
     return LscError("-o %s: not written: %s" % (safe_text(path, MAX_PATH_SHOWN), why))
+
+
+def forget_closed_stdout() -> None:
+    """A standard output object that was closed is no standard output, which both programs report as exit 2. Called first, because
+    argparse asks the object whether it is a terminal (Python 3.14) and a closed one raises."""
+    if getattr(sys.stdout, "closed", False):
+        sys.stdout = None
 
 
 def silence_stdout() -> None:

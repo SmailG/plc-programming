@@ -62,8 +62,8 @@ class Compared(unittest.TestCase):
         i1 = B("InputBlock", 1, prefix="I")
         data = circuit_bytes([i1, B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=amplifier("Sensor0to10V", 200, 170))])])
         design = "LOGO 0BA8\nB1 AI_AMPLIFIER I1 ; gain=%s ; offset=%s\n"
-        self.assertEqual(self.compare(design % ("2.0", "170"), data), ([], []))
-        self.assertEqual(self.compare(design % ("2", "170.0"), data), ([], []))
+        self.assertEqual(self.compare(design % ("2.0", "170"), data)[0], [])
+        self.assertEqual(self.compare(design % ("2", "170.0"), data)[0], [])
         differences, _ = self.compare(design % ("2.0", "171"), data)
         self.assertEqual([d.code for d in differences], ["LC005"])
         differences, _ = self.compare(design % ("2.0", "abc"), data)  # not a number: compared as text, and different

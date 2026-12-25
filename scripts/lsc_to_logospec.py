@@ -42,7 +42,7 @@ from lscstream.container import ENCRYPTED, ENCRYPTED_NOTE, PLAIN, ZIP, classify,
 from lscstream.errors import LscError  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 from lscstream.model import Stream  # noqa: E402
-from lscstream.output import silence_stdout, write_file  # noqa: E402
+from lscstream.output import forget_closed_stdout, silence_stdout, write_file  # noqa: E402
 from plccheck.findings import Finding  # noqa: E402
 from plccheck.tabular import decode  # noqa: E402
 
@@ -161,6 +161,7 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    forget_closed_stdout()
     _make_output_safe()
     parser = argparse.ArgumentParser(description="Convert a plain LOGO!Soft Comfort .lsc to .logospec, or compare a designed spec with one.")
     parser.add_argument("file", help="a plain function block diagram (.lsc)")

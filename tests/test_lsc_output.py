@@ -19,9 +19,11 @@ SCRIPTS = HERE.parent / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 sys.path.insert(0, str(HERE))
 
+import lsc_stream  # noqa: E402
 import lsc_to_logospec  # noqa: E402
 
 from lsc_circuit_synth import B, In, circuit_bytes  # noqa: E402
+from lscstream.output import write_file  # noqa: E402
 from test_lsc_cli_args import main_of  # noqa: E402
 from test_lsc_to_logospec import complete_circuit, run  # noqa: E402
 
@@ -100,6 +102,34 @@ class OutputFile(TemporaryFiles):
             self.assertEqual(self.write_to(target)[0], 0, name)
             self.assertEqual(target.read_bytes().replace(b"\r\n", b"\n"), spec, name)
 
+    def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        before = sorted(os.listdir(self.tmp))
+        with mock.patch.object(os, "replace", side_effect=OSError(28, "No space left on device")):
+            self.assert_refused(target, "No space left on device")
+        self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
+        self.assertEqual(sorted(os.listdir(self.tmp)), before)
+
+    def test_text_that_cannot_be_written_whole_leaves_the_old_file_and_nothing_else(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        self.assertRaises(UnicodeEncodeError, write_file, str(target), "x" * 100_000 + "\ud800")
+        self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
+        self.assertEqual(sorted(os.listdir(self.tmp)), ["c.lsc", "old.logospec"])
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "permissions do not bind here")
+    def test_an_old_file_keeps_its_permissions_and_a_write_protected_one_is_refused(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        target.chmod(0o640)
+        self.assertEqual(self.write_to(target)[0], 0)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+        target.write_text("my notes", encoding="utf-8")
+        target.chmod(0o440)
+        self.assert_refused(target, "it is write-protected")
+        self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
+
     def test_a_refused_input_creates_no_output(self):
         self.input.write_bytes(b"not a circuit")
         self.assertEqual(self.write_to(self.tmp / "out.logospec")[0], 2)
@@ -159,6 +189,15 @@ class DesignEncodings(TemporaryFiles):
 
 
 class ClosedOutput(TemporaryFiles):
+    def test_a_closed_standard_output_is_exit_2_in_both_programs(self):
+        for program in (lsc_to_logospec, lsc_stream):
+            closed = open(os.devnull, "w", encoding="utf-8")  # a real file: argparse asks it for its descriptor
+            closed.close()
+            err = io.StringIO()
+            with self.subTest(program.__name__), mock.patch.object(sys, "stdout", closed), mock.patch.object(sys, "stderr", err):
+                self.assertEqual(program.main([str(self.input)]), 2)
+                self.assertIn("no standard output", err.getvalue())
+
     def with_no_reader(self, script, *args):
         read_end, write_end = os.pipe()
         os.close(read_end)

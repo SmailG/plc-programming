@@ -2,7 +2,8 @@
 
 Decoded (each against a PDF print, a screenshot or a README that sits beside a public sample, checked by hand):
   time T of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, stored in milliseconds, for the units HighResolutionSeconds ("05:00s") and Minutes ("02:00m");
-  gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100);
+  gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100); the kind itself has no key and is
+    reported as not carried;
   the retentive setting `ret=off` of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE (stored false is "Rem = off").
 Everything else is `?` with the raw stored values in a comment. No oracle shows a retentive block, so a stored true is `ret=?`.
 """
@@ -274,6 +275,8 @@ def _amplifier(block: Block, parameter: Obj, raws: Raws) -> None:
         why = "the stored gain and offset do not agree with the stored measured range"
     else:
         block.params["gain"], block.params["offset"] = gain, str(offset)
+        block.unknown("not carried: the sensor setting")
+        block.notes.append("not carried (the spec has no key): the sensor setting, stored as %s" % quote_text(kind, 60))
         return
     for key in ("gain", "offset"):
         block.params[key] = PLACEHOLDER
