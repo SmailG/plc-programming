@@ -92,7 +92,7 @@ class BlockReferences(unittest.TestCase):
         data = circuit_bytes([source, on])
         design = HEAD + "B3 AI_AMPLIFIER ; gain=0.4 ; offset=7\nB1 ON_DELAY ; T=%s ; ret=off\n"
         for written in ("B3", "B03", "b0003"):
-            self.assertEqual(compared(design % written, data)[0], [], written)
+            self.assertEqual(compared(design % written, data), ([], ["B3 not carried: the sensor setting not compared: not carried from the file"]), written)
         self.assertEqual(compared(design % "B4", data)[0], ["B1 parameter T: design B4, file B3"])
 
 

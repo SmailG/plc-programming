@@ -19,7 +19,7 @@ from lscstream.circuit_params import format_gain, format_time, time_millis  # no
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
-from lsc_circuit_synth import B, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
+from lsc_circuit_synth import B, Cls, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
 
 
 def block_of(block, *extra):
@@ -120,6 +120,27 @@ class Retention(unittest.TestCase):
     def test_a_function_with_no_retentive_setting_gets_none(self):
         self.assertIsNone(block_of(B("AndBlock", 1, [In("1")]))[1].retentive)
         self.assertNotIn("ret", spec_line(B("AndBlock", 1, [In("1")])))
+
+
+class SettingsWithoutAKey(unittest.TestCase):
+    FIELDS = [("Z", "fProtection", None), ("I", "fDecimalPlace", None)]
+
+    def unknowns(self, block_class, pin, parameter, protection, places):
+        """The unknowns of a block whose parameter object also stores the two settings, as the ones in the samples do."""
+        cls = Cls(parameter.cls.name, list(parameter.cls.fields) + self.FIELDS)
+        stored = Inst(cls, **dict(parameter.values, fProtection=protection, fDecimalPlace=places))
+        _, block = block_of(B(block_class, 1, [In(pin), In("Par", param=stored)]))
+        return [text for text in block.unknown_items if "sensor" not in text], block.notes
+
+    def test_protection_and_decimal_places_are_reported_only_when_they_are_on(self):
+        for block_class, pin, parameter in (("OnDelayBlock", "Trg", timer("HighResolutionSeconds", 5000)),
+                                            ("AmplifierBlock", "Ax", amplifier("Sensor0to10V", 40, 7))):
+            with self.subTest(block_class):
+                self.assertEqual(self.unknowns(block_class, pin, parameter, False, 0)[0], [])
+                found, notes = self.unknowns(block_class, pin, parameter, True, 2)
+                self.assertEqual(found, ["not carried: parameter protection", "not carried: the decimal places shown"])
+                self.assertIn("not carried (the spec has no key): parameter protection, stored as True", notes)
+                self.assertIn("not carried (the spec has no key): the decimal places shown, stored as 2", notes)
 
 
 class Amplifier(unittest.TestCase):

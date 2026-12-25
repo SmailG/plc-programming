@@ -220,6 +220,7 @@ def decode(block: Block, source: Obj, raws: Raws, links: Sequence[Tuple[str, str
         for key in keys:
             _unknown_param(block, key, first, raws)
     _retention(block, first)
+    _unkeyed_settings(block, first)
     for ident, token in sorted(links):
         block.unknown("parameter %s is taken from %s" % (quote_text(ident, 20), token))
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
@@ -246,6 +247,18 @@ def _time(block: Block, parameter: Obj) -> None:
         block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (quote_text(name, 60), safe_text(millis, 24)))
     else:
         block.params["T"] = text
+
+
+def _unkeyed_settings(block: Block, parameter: Optional[Obj]) -> None:
+    """Settings the spec has no key for, reported only where the file stores something other than the off or 0 of nearly every sample
+    block: reported everywhere, no compare could be complete."""
+    if parameter is None:
+        return
+    for name, what in (("fProtection", "parameter protection"), ("fDecimalPlace", "the decimal places shown")):
+        stored = parameter.get(name, default=None)
+        if stored:
+            block.unknown("not carried: " + what)
+            block.notes.append("not carried (the spec has no key): %s, stored as %s" % (what, safe_text(stored, 24)))
 
 
 def _is_whole(value: Any) -> bool:

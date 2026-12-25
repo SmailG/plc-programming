@@ -18,7 +18,7 @@ design cannot be read or has an error the validator reports, which are printed).
 says the program-wide settings are not read and not compared; they are no part of any exit code.
 
 -o writes only a regular file or a new one: a symbolic link, a named pipe or a device is refused (exit 2). Redirected output
-is UTF-8. A standard output that is closed or whose reader is gone is exit 2. A compare prints at most 2000 lines of each list.
+is UTF-8. A standard output that is needed and closed, or whose reader is gone, is exit 2. A compare prints at most 2000 lines of each list.
 
 A file saved encrypted is reported and never read. Strings from the file are printed escaped or cleaned. Standard library only; Python 3.9+.
 """

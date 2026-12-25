@@ -68,13 +68,6 @@ class OutputFile(TemporaryFiles):
         self.assert_refused(self.tmp / "link", "it is a symbolic link")
         self.assertFalse((self.tmp / "missing").exists())
 
-    @unittest.skipUnless(hasattr(os, "symlink"), "no symbolic links here")
-    def test_a_link_is_refused_where_the_system_cannot_be_asked_not_to_follow_one(self):
-        (self.tmp / "link").symlink_to(self.tmp / "missing")
-        with mock.patch.object(os, "O_NOFOLLOW", 0, create=True):
-            self.assert_refused(self.tmp / "link", "it is a symbolic link")
-        self.assertFalse((self.tmp / "missing").exists())
-
     @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes here")
     def test_a_named_pipe_nobody_reads_is_refused_without_waiting(self):
         os.mkfifo(self.tmp / "pipe")
@@ -102,14 +95,49 @@ class OutputFile(TemporaryFiles):
             self.assertEqual(self.write_to(target)[0], 0, name)
             self.assertEqual(target.read_bytes().replace(b"\r\n", b"\n"), spec, name)
 
-    def test_a_write_that_fails_leaves_the_old_file_and_nothing_else(self):
+    def test_a_write_that_fails_or_is_interrupted_leaves_the_old_file_and_nothing_else(self):
         target = self.tmp / "old.logospec"
         target.write_text("my notes", encoding="utf-8")
         before = sorted(os.listdir(self.tmp))
-        with mock.patch.object(os, "replace", side_effect=OSError(28, "No space left on device")):
-            self.assert_refused(target, "No space left on device")
-        self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
-        self.assertEqual(sorted(os.listdir(self.tmp)), before)
+        for step in ("chmod", "replace"):
+            for failure in (OSError(28, "No space left on device"), KeyboardInterrupt()):
+                with self.subTest((step, type(failure).__name__)):
+                    with mock.patch.object(os, step, side_effect=failure):
+                        if isinstance(failure, OSError):
+                            self.assert_refused(target, "No space left on device")
+                        else:
+                            self.assertRaises(KeyboardInterrupt, write_file, str(target), "new")
+                    self.assertEqual(target.read_text(encoding="utf-8"), "my notes")
+                    self.assertEqual(sorted(os.listdir(self.tmp)), before)
+
+    def test_the_new_file_is_made_in_the_folder_of_the_old_one_and_only_its_owner_can_read_it(self):
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        seen = []
+        real = os.chmod
+
+        def watch(path, mode):
+            seen.append((Path(path).parent, os.stat(path).st_mode & 0o077))
+            real(path, mode)
+
+        with mock.patch.object(os, "chmod", watch):
+            self.assertEqual(self.write_to(target)[0], 0)
+        self.assertEqual([folder for folder, _ in seen], [self.tmp])
+        if os.name != "nt":
+            self.assertEqual(seen[0][1], 0)
+
+    def test_a_missing_folder_is_refused_in_the_words_of_the_option(self):
+        self.assert_refused(self.tmp / "missing" / "out.logospec", "No such file or directory")
+
+    @unittest.skipIf(os.name == "nt" or getattr(os, "geteuid", lambda: 1)() == 0, "permissions do not bind here")
+    def test_a_folder_that_cannot_be_written_is_refused(self):
+        folder = self.tmp / "folder"
+        folder.mkdir()
+        (folder / "old.logospec").write_text("my notes", encoding="utf-8")
+        folder.chmod(0o555)
+        self.addCleanup(folder.chmod, 0o755)
+        self.assert_refused(folder / "old.logospec", "Permission denied")
+        self.assertEqual((folder / "old.logospec").read_text(encoding="utf-8"), "my notes")
 
     def test_text_that_cannot_be_written_whole_leaves_the_old_file_and_nothing_else(self):
         target = self.tmp / "old.logospec"
@@ -122,9 +150,9 @@ class OutputFile(TemporaryFiles):
     def test_an_old_file_keeps_its_permissions_and_a_write_protected_one_is_refused(self):
         target = self.tmp / "old.logospec"
         target.write_text("my notes", encoding="utf-8")
-        target.chmod(0o640)
+        target.chmod(0o750)
         self.assertEqual(self.write_to(target)[0], 0)
-        self.assertEqual(target.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(target.stat().st_mode & 0o777, 0o750)
         target.write_text("my notes", encoding="utf-8")
         target.chmod(0o440)
         self.assert_refused(target, "it is write-protected")

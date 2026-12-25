@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
 import stat
@@ -17,19 +18,27 @@ MAX_PATH_SHOWN = 80
 def write_file(path: str, text: str) -> None:
     """Write `text` to `path` as UTF-8, only where `path` is a regular file or names none yet: a symbolic link (it could lead
     anywhere), a named pipe or a device is refused unopened. The text goes to a new file beside it that then takes its place, so a
-    write that fails leaves the old file as it was. An old file keeps its permissions, and a write-protected one is refused."""
+    write that fails leaves the old file as it was. An old file's permission bits are kept (not its group, access list or extended
+    attributes), and a write-protected one is refused."""
+    partial = os.path.join(os.path.dirname(path), ".lsc-%s.partial" % secrets.token_hex(8))
     try:
         old_mode = _replaceable_mode(path)
-        partial = _write_beside(path, text)
+        # new, so no link or pipe; while it replaces a file only its owner can read it, else the umask applies
+        descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0), 0o666 if old_mode is None else 0o600)
     except OSError as exc:
         raise _refusal(path, exc.strerror or str(exc))
     try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write(text)
         if old_mode is not None:
             os.chmod(partial, old_mode)
         os.replace(partial, path)
-    except OSError as exc:
-        os.unlink(partial)
-        raise _refusal(path, exc.strerror or str(exc))
+    except BaseException as exc:  # an interruption too: nothing is left beside the old file
+        with contextlib.suppress(OSError):
+            os.unlink(partial)
+        if isinstance(exc, OSError):
+            raise _refusal(path, exc.strerror or str(exc))
+        raise
 
 
 def _replaceable_mode(path: str) -> Optional[int]:
@@ -45,19 +54,6 @@ def _replaceable_mode(path: str) -> Optional[int]:
     if not os.access(path, os.W_OK):
         raise _refusal(path, "it is write-protected")
     return stat.S_IMODE(mode)
-
-
-def _write_beside(path: str, text: str) -> str:
-    """The name of a new file in the folder of `path` that holds `text`; a write that fails leaves none."""
-    partial = os.path.join(os.path.dirname(path), ".lsc-%s.partial" % secrets.token_hex(8))
-    descriptor = os.open(partial, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # new, so no link or pipe; the umask applies
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
-            handle.write(text)
-    except BaseException:  # an interruption too
-        os.unlink(partial)
-        raise
-    return partial
 
 
 def _refusal(path: str, why: str) -> LscError:
