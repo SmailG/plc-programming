@@ -19,7 +19,7 @@ from lscstream.circuit_params import format_gain, format_time, time_millis  # no
 from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
-from lsc_circuit_synth import B, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
+from lsc_circuit_synth import PKG, STR, B, Cls, In, Inst, amplifier, circuit_bytes, relay_parameter, timer  # noqa: E402
 
 
 def block_of(block, *extra):
@@ -122,6 +122,40 @@ class Retention(unittest.TestCase):
         self.assertNotIn("ret", spec_line(B("AndBlock", 1, [In("1")])))
 
 
+class SettingsWithoutAKey(unittest.TestCase):
+    FIELDS = [("Z", "fProtection", None), ("I", "fDecimalPlace", None)]
+
+    def unknowns(self, block_class, pin, parameter, protection, places):
+        """The unknowns of a block whose parameter object also stores the two settings, as the ones in the samples do."""
+        cls = Cls(parameter.cls.name, list(parameter.cls.fields) + self.FIELDS)
+        stored = Inst(cls, **dict(parameter.values, fProtection=protection, fDecimalPlace=places))
+        _, block = block_of(B(block_class, 1, [In(pin), In("Par", param=stored)]))
+        return [text for text in block.unknown_items if "sensor" not in text], block.notes
+
+    def test_protection_and_decimal_places_are_reported_only_when_they_are_on(self):
+        for block_class, pin, parameter in (("OnDelayBlock", "Trg", timer("HighResolutionSeconds", 5000)),
+                                            ("AmplifierBlock", "Ax", amplifier("Sensor0to10V", 40, 7))):
+            with self.subTest(block_class):
+                self.assertEqual(self.unknowns(block_class, pin, parameter, False, 0)[0], [])
+                found, notes = self.unknowns(block_class, pin, parameter, True, 2)
+                self.assertEqual(found, ["not carried: parameter protection", "not carried: the decimal places shown"])
+                self.assertIn("not carried (the spec has no key): parameter protection, stored as True", notes)
+                self.assertIn("not carried (the spec has no key): the decimal places shown, stored as 2", notes)
+
+    def test_a_setting_only_a_later_parameter_object_stores_is_reported_once(self):
+        cls = Cls(PKG + "LatchingRelayParameter", self.FIELDS)
+        off, on = (Inst(cls, fProtection=value, fDecimalPlace=0) for value in (False, True))
+        for stored in ((off, on), (on, on)):
+            _, block = block_of(B("LatchingRelayBlock", 1, [In("S")] + [In("Par", param=one) for one in stored]))
+            self.assertEqual(block.unknown_items.count("not carried: parameter protection"), 1)
+
+    def test_a_setting_of_another_type_is_reported_without_its_value(self):
+        cls = Cls(PKG + "LatchingRelayParameter", [("L", "fProtection", STR)])
+        _, block = block_of(B("LatchingRelayBlock", 1, [In("S"), In("Par", param=Inst(cls, fProtection="long" * 50))]))
+        self.assertIn("not carried: parameter protection", block.unknown_items)
+        self.assertIn("not carried (the spec has no key): parameter protection, stored as a value of another type", block.notes)
+
+
 class Amplifier(unittest.TestCase):
     def test_gain_is_stored_times_100_and_offset_in_units(self):
         for sensor in ("Sensor0to10V", "SensorNoSensor"):
@@ -130,6 +164,11 @@ class Amplifier(unittest.TestCase):
                 with self.subTest((sensor, gain, offset)):
                     line = spec_line(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, gain, offset))]))
                     self.assertEqual(line, "B1 AI_AMPLIFIER ; " + text)
+
+    def test_the_sensor_kind_beside_a_decoded_gain_is_named_in_a_comment(self):
+        for sensor in ("Sensor0to10V", "SensorNoSensor"):
+            _, block = block_of(B("AmplifierBlock", 1, [In("Ax"), In("Par", param=amplifier(sensor, 40, 7))]))
+            self.assertEqual(block.notes, ['not carried (the spec has no key): the sensor setting, stored as "Measurement$%s"' % sensor])
 
     def test_a_0_to_10_v_amplifier_whose_stored_range_does_not_agree_with_its_gain_and_offset_is_placeholders(self):
         """A stored gain of 0 beside a measured range that is not flat over the internal range is not a gain of 0.0 (the same record says so)."""

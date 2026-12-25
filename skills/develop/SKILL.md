@@ -84,7 +84,7 @@ and get a yes before generating code.**
 
 ## 4. Verify before you hand over
 
-1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <files>`. With the plugin's
+1. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <files>`. With the plugin's
    hook enabled it also runs after every edit. Fix every error and explain or fix every
    warning.
 2. Self-review against [references/review-checklist.md](references/review-checklist.md),

@@ -49,7 +49,7 @@ description: >-
    v2.0 → v2.01 changes are minor, but a strict importer can reject the other namespace.
 5. **Never trust XSD validation alone.** A duplicate `localId`, a dangling `refLocalId`,
    an unknown `derived` type and broken ST all pass the XSD. Always run
-   `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py file.xml`.
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" file.xml`.
 6. **Task intervals come in two incompatible spellings.** Beremiz writes `T#100ms`,
    while TwinCAT and CODESYS write ISO `PT0.1S`, and **TwinCAT rejects `t#10ms`**. Ask
    which tool will import the file.

@@ -2,7 +2,8 @@
 
 Decoded (each against a PDF print, a screenshot or a README that sits beside a public sample, checked by hand):
   time T of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, stored in milliseconds, for the units HighResolutionSeconds ("05:00s") and Minutes ("02:00m");
-  gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100);
+  gain and offset of AI_AMPLIFIER for the sensor kinds 0 to 10 V and none (gain stored times 100); the kind itself has no key and is
+    reported as not carried;
   the retentive setting `ret=off` of ON_DELAY, OFF_DELAY, STAIRWAY_SWITCH, LATCHING_RELAY, PULSE_RELAY, ASYNC_PULSE (stored false is "Rem = off").
 Everything else is `?` with the raw stored values in a comment. No oracle shows a retentive block, so a stored true is `ret=?`.
 """
@@ -219,6 +220,7 @@ def decode(block: Block, source: Obj, raws: Raws, links: Sequence[Tuple[str, str
         for key in keys:
             _unknown_param(block, key, first, raws)
     _retention(block, first)
+    _unkeyed_settings(block, [parameter for _, parameter in pars])
     for ident, token in sorted(links):
         block.unknown("parameter %s is taken from %s" % (quote_text(ident, 20), token))
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
@@ -245,6 +247,17 @@ def _time(block: Block, parameter: Obj) -> None:
         block.notes.append("T=? stored as %s %s ms (not a unit or value an oracle confirmed)" % (quote_text(name, 60), safe_text(millis, 24)))
     else:
         block.params["T"] = text
+
+
+def _unkeyed_settings(block: Block, parameters: Sequence[Obj]) -> None:
+    """Settings the spec has no key for, reported only where the file stores something other than the off or 0 of nearly every sample
+    block: reported everywhere, no compare could be complete. Each is reported once a block, whichever parameter object stores it."""
+    for name, what in (("fProtection", "parameter protection"), ("fDecimalPlace", "the decimal places shown")):
+        stored = next(filter(None, (parameter.get(name, default=None) for parameter in parameters)), None)
+        if stored:
+            block.unknown("not carried: " + what)
+            shown = safe_text(stored, 24) if isinstance(stored, int) else "a value of another type"  # that could be 16 MiB of text
+            block.notes.append("not carried (the spec has no key): %s, stored as %s" % (what, shown))
 
 
 def _is_whole(value: Any) -> bool:
@@ -274,6 +287,8 @@ def _amplifier(block: Block, parameter: Obj, raws: Raws) -> None:
         why = "the stored gain and offset do not agree with the stored measured range"
     else:
         block.params["gain"], block.params["offset"] = gain, str(offset)
+        block.unknown("not carried: the sensor setting")
+        block.notes.append("not carried (the spec has no key): the sensor setting, stored as %s" % quote_text(kind, 60))
         return
     for key in ("gain", "offset"):
         block.params[key] = PLACEHOLDER

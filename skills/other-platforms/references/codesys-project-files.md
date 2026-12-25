@@ -36,14 +36,17 @@ methods, actions, properties, visualisations and encrypted or compiled-library f
 
 ## Commands
 
+`PLUGIN` is the plugin's folder, the one that holds `scripts/` and `skills/`; in Claude Code the
+script paths in this skill's own commands show it.
+
 ```text
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py list PROJECT [--json] [--kind KIND]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py st PROJECT NAME_OR_GUID [--decl | --impl]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py dump-st PROJECT OUTDIR
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py graph PROJECT NAME_OR_GUID [--json]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py info PROJECT [--json]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py diff OLD NEW [NAME_OR_GUID] [--json]
-python3 ${CLAUDE_PLUGIN_ROOT}/scripts/codesys_project.py xref PROJECT NAME [--json]
+python3 "PLUGIN/scripts/codesys_project.py" list PROJECT [--json] [--kind KIND]
+python3 "PLUGIN/scripts/codesys_project.py" st PROJECT NAME_OR_GUID [--decl | --impl]
+python3 "PLUGIN/scripts/codesys_project.py" dump-st PROJECT OUTDIR
+python3 "PLUGIN/scripts/codesys_project.py" graph PROJECT NAME_OR_GUID [--json]
+python3 "PLUGIN/scripts/codesys_project.py" info PROJECT [--json]
+python3 "PLUGIN/scripts/codesys_project.py" diff OLD NEW [NAME_OR_GUID] [--json]
+python3 "PLUGIN/scripts/codesys_project.py" xref PROJECT NAME [--json]
 ```
 
 | Command | Output |

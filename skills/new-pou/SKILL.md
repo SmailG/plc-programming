@@ -36,7 +36,7 @@ example `fb FB_Pump m262`, `fb FB_Pump tia-scl`, `program Main twincat` or
    - Write a header comment stating purpose, author placeholder and version.
 4. **Generate fresh identifiers** where the format needs them: TwinCAT `Id` GUIDs,
    SimaticML `ID`/`UId` numbering, PLCopen `globalId` as an NCName.
-5. **Run** `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>` and fix the
+5. **Run** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <file>` and fix the
    findings.
 6. **Deliver** the file, the import steps for the target IDE, and what was not verified
    (the file was never compiled).

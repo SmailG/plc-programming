@@ -94,5 +94,5 @@ Load only the file the task needs:
    vendor dialects differ in ways that fail compilation.
 2. Write standard ST unless the platform skill says otherwise. Mark any vendor extension
    you use (`PROPERTY`, `POINTER TO`, `{attribute}`, `AND_THEN`).
-3. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py <file>` on what you wrote.
+3. Run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" <file>` on what you wrote.
    It catches structural errors, not type errors, so say that it is not a compile.

@@ -22,10 +22,11 @@ WinCC Runtime is running. 64-bit PowerShell reports the class as not registered
 (`REGDB_E_CLASSNOTREG`). An SSH session is a different logon, so the class can
 be registered and still fail from SSH. Run 32-bit PowerShell in the runtime's
 session. A disconnected logon still counts. A one-shot scheduled task with
-`/it` runs there:
+`/it` runs there. Copy `wincc_runtime_tags.ps1` from the plugin's `scripts` folder to that
+machine first, and give both files by full path:
 
 ```bat
-C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File wincc_runtime_tags.ps1 -List names.txt
+C:\Windows\SysWOW64\WindowsPowerShell\v1.0\powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\Temp\wincc_runtime_tags.ps1 -List C:\Temp\names.txt
 ```
 
 One name per line. Lines starting with `#` are comments. Repeating `-Name` on
@@ -61,11 +62,14 @@ absence as stability. The live read is the current value.
 On the SQL instance WinCC is already using, print the query and let `sqlcmd`
 write the file itself:
 
+`PLUGIN` is the plugin's folder, the one that holds `scripts/` and `skills/`; in Claude Code the
+script paths in this skill's own commands show it.
+
 ```text
-python3 scripts/wincc_latest_block.py sql --database SEGMENT --id 171 > query.sql
+python3 "PLUGIN/scripts/wincc_latest_block.py" sql --database SEGMENT --id 171 > query.sql
 sqlcmd -S localhost\WINCC -E -y 0 -s "|" -i query.sql -o dump.txt
-python3 scripts/wincc_latest_block.py check dump.txt
-python3 scripts/wincc_binvalues.py dump.txt > tag.csv
+python3 "PLUGIN/scripts/wincc_latest_block.py" check dump.txt
+python3 "PLUGIN/scripts/wincc_binvalues.py" dump.txt > tag.csv
 ```
 
 One `--id` per dump. The decoder drops the first three columns, including

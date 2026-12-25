@@ -42,7 +42,7 @@ from lscstream.container import (  # noqa: E402
 )
 from lscstream.errors import LscBudgetSpent, LscError  # noqa: E402
 from lscstream.byte_reader import CellBudget  # noqa: E402
-from lscstream.output import silence_stdout  # noqa: E402
+from lscstream.output import forget_closed_stdout, silence_stdout  # noqa: E402
 
 EXIT_OK, EXIT_NOT_READ, EXIT_FATAL = 0, 1, 2
 _DIGITS = re.compile(r"[0-9 .:/?-]+")
@@ -151,6 +151,7 @@ def _make_output_safe() -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
+    forget_closed_stdout()
     _make_output_safe()
     parser = argparse.ArgumentParser(description="Summarise a LOGO!Soft Comfort circuit file (.lsc, .lld, .mnp).")
     parser.add_argument("file")

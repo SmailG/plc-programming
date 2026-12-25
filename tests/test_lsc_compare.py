@@ -104,6 +104,17 @@ class Differences(unittest.TestCase):
         differences, _ = compare(circuit_from_spec(design.replace("AI1", "I1").replace("0.40", "0.41"))[0], actual)
         self.assertEqual([d.message for d in differences], ["B1 parameter gain: design 0.41, file 0.4"])
 
+    def test_the_sensor_of_an_amplifier_is_an_item_not_compared(self):
+        """Two files that differ only in the sensor are both "nothing different found", never "identical"."""
+        design = circuit_from_spec("LOGO 0BA8\nB1 AI_AMPLIFIER I1 ; gain=0.4 ; offset=7\n")[0]
+        for sensor in ("Sensor0to10V", "SensorNoSensor"):
+            i1 = i(1)
+            amp = B("AmplifierBlock", 1, [In("Ax", i1), In("Par", param=amplifier(sensor, 40, 7))])
+            differences, skipped = compare(design, extract_circuit(parse_stream(circuit_bytes([i1, amp]))))
+            with self.subTest(sensor):
+                self.assertEqual(differences, [])
+                self.assertEqual([f.message for f in skipped], ["B1 not carried: the sensor setting not compared: not carried from the file"])
+
     def test_a_retentive_setting_that_differs(self):
         self.assertIn("B1 retentive: design on, file off", self.only(DESIGN.replace("B1 LATCHING_RELAY I1 I2 ; ret=off", "B1 LATCHING_RELAY I1 I2 ; ret=on"), "LC006"))
 
