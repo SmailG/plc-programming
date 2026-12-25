@@ -220,7 +220,7 @@ def decode(block: Block, source: Obj, raws: Raws, links: Sequence[Tuple[str, str
         for key in keys:
             _unknown_param(block, key, first, raws)
     _retention(block, first)
-    _unkeyed_settings(block, first)
+    _unkeyed_settings(block, [parameter for _, parameter in pars])
     for ident, token in sorted(links):
         block.unknown("parameter %s is taken from %s" % (quote_text(ident, 20), token))
         block.notes.append("parameter %s is taken from %s: not carried" % (quote_text(ident, 20), token))
@@ -249,13 +249,11 @@ def _time(block: Block, parameter: Obj) -> None:
         block.params["T"] = text
 
 
-def _unkeyed_settings(block: Block, parameter: Optional[Obj]) -> None:
+def _unkeyed_settings(block: Block, parameters: Sequence[Obj]) -> None:
     """Settings the spec has no key for, reported only where the file stores something other than the off or 0 of nearly every sample
-    block: reported everywhere, no compare could be complete."""
-    if parameter is None:
-        return
+    block: reported everywhere, no compare could be complete. Each is reported once a block, whichever parameter object stores it."""
     for name, what in (("fProtection", "parameter protection"), ("fDecimalPlace", "the decimal places shown")):
-        stored = parameter.get(name, default=None)
+        stored = next(filter(None, (parameter.get(name, default=None) for parameter in parameters)), None)
         if stored:
             block.unknown("not carried: " + what)
             shown = safe_text(stored, 24) if isinstance(stored, int) else "a value of another type"  # that could be 16 MiB of text

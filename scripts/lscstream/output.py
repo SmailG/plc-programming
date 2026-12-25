@@ -30,7 +30,8 @@ def write_file(path: str, text: str) -> None:
     try:
         with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
             handle.write(text)
-        old_mode = _replaceable_mode(path)  # again: it may have been protected or replaced while the text was written
+        mode_now = _replaceable_mode(path)  # again: it may have been protected, replaced or removed while the text was written
+        old_mode = old_mode if mode_now is None else mode_now
         if old_mode is not None:
             os.chmod(partial, old_mode)
         os.replace(partial, path)

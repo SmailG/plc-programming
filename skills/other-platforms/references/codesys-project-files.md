@@ -36,7 +36,8 @@ methods, actions, properties, visualisations and encrypted or compiled-library f
 
 ## Commands
 
-`PLUGIN` is the plugin's folder: take it from the script path in this skill's own commands.
+`PLUGIN` is the plugin's folder, the one that holds `scripts/` and `skills/`; in Claude Code the
+script paths in this skill's own commands show it.
 
 ```text
 python3 "PLUGIN/scripts/codesys_project.py" list PROJECT [--json] [--kind KIND]

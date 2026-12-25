@@ -50,6 +50,9 @@ class OutputFile(TemporaryFiles):
     def write_to(self, target):
         return main_of(lsc_to_logospec, [str(self.input), "-o", str(target)])
 
+    def use_umask(self, mask):
+        self.addCleanup(os.umask, os.umask(mask))
+
     def assert_refused(self, target, why):
         code, out, err = self.write_to(target)
         self.assertEqual((code, out), (2, ""), err)
@@ -121,6 +124,7 @@ class OutputFile(TemporaryFiles):
             seen.append((Path(path).parent, os.stat(path).st_mode & 0o077))
             real(path, mode)
 
+        self.use_umask(0o022)  # under a stricter one every new file would be private
         with mock.patch.object(os, "chmod", watch):
             self.assertEqual(self.write_to(target)[0], 0)
         self.assertEqual([folder for folder, _ in seen], [self.tmp])
@@ -141,6 +145,29 @@ class OutputFile(TemporaryFiles):
             self.assertRaisesRegex(LscError, "it is write-protected", write_file, str(target), "new")
         self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("my notes", 0o400))
         self.assertEqual(sorted(os.listdir(self.tmp)), ["c.lsc", "old.logospec"])
+
+    @unittest.skipIf(os.name == "nt", "no permission bits here")
+    def test_a_new_file_follows_the_umask_and_one_removed_during_the_write_comes_back_with_its_permissions(self):
+        self.use_umask(0o022)
+        self.assertEqual(self.write_to(self.tmp / "new.logospec")[0], 0)
+        self.assertEqual((self.tmp / "new.logospec").stat().st_mode & 0o777, 0o644)
+        target = self.tmp / "old.logospec"
+        target.write_text("my notes", encoding="utf-8")
+        target.chmod(0o640)
+        real = os.fdopen
+
+        def remove_then_open(*args, **kw):
+            target.unlink()
+            return real(*args, **kw)
+
+        with mock.patch.object(os, "fdopen", remove_then_open):
+            write_file(str(target), "new")
+        self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("new", 0o640))
+
+    def test_a_failed_cleanup_does_not_hide_why_the_file_was_not_written(self):
+        full = mock.patch.object(os, "replace", side_effect=OSError(28, "No space left on device"))
+        with full, mock.patch.object(os, "unlink", side_effect=OSError(5, "Input/output error")):
+            self.assert_refused(self.tmp / "new.logospec", "No space left on device")
 
     def test_a_missing_folder_is_refused_in_the_words_of_the_option(self):
         self.assert_refused(self.tmp / "missing" / "out.logospec", "No such file or directory")

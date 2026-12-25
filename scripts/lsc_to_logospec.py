@@ -51,7 +51,8 @@ EXIT_IDENTICAL, EXIT_DIFFERENT, EXIT_CANNOT, EXIT_UNCOMPARED = 0, 1, 2, 3
 MAX_SPEC_BYTES = 256 * 1024  # of a design: a full 400-block spec written by hand is far under it
 MAX_COMPARE_LINES = 2000  # of each list a compare prints; the counts and the exit code are over the whole list
 MAX_DESIGN_ERRORS = 20  # of the validator's errors in a design that are printed
-SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code"
+SETTINGS_NOTE = ("note: program-wide settings (%s) are not read and not compared; they are no unknown and do not change the exit code; "
+                 "decimal places a block stores are listed with the block"
                  % ", ".join(NOT_READ_FIELDS))
 GUESSED_NOTE = ("note: the design is not UTF-8 or UTF-16 and was read as cp1252, a guess: letters outside Western European may be read wrong "
                 "and show as a different name; save it as UTF-8 to be sure")

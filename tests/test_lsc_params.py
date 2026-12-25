@@ -142,6 +142,13 @@ class SettingsWithoutAKey(unittest.TestCase):
                 self.assertIn("not carried (the spec has no key): parameter protection, stored as True", notes)
                 self.assertIn("not carried (the spec has no key): the decimal places shown, stored as 2", notes)
 
+    def test_a_setting_only_a_later_parameter_object_stores_is_reported_once(self):
+        cls = Cls(PKG + "LatchingRelayParameter", self.FIELDS)
+        off, on = (Inst(cls, fProtection=value, fDecimalPlace=0) for value in (False, True))
+        for stored in ((off, on), (on, on)):
+            _, block = block_of(B("LatchingRelayBlock", 1, [In("S")] + [In("Par", param=one) for one in stored]))
+            self.assertEqual(block.unknown_items.count("not carried: parameter protection"), 1)
+
     def test_a_setting_of_another_type_is_reported_without_its_value(self):
         cls = Cls(PKG + "LatchingRelayParameter", [("L", "fProtection", STR)])
         _, block = block_of(B("LatchingRelayBlock", 1, [In("S"), In("Par", param=Inst(cls, fProtection="long" * 50))]))

@@ -15,7 +15,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" $ARGUMENTS
 ```
 
 If `$ARGUMENTS` is empty, use the current directory. If that path does not exist (outside
-Claude Code), run `scripts/plc_validate.py` from the plugin's folder.
+Claude Code), stay in the user's folder and give the script by its full path,
+`<plugin folder>/scripts/plc_validate.py`.
 
 Then:
 
