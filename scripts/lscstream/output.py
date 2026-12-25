@@ -44,13 +44,14 @@ def write_file(path: str, text: str) -> None:
 
 
 def _take_permissions(partial: str, old: os.stat_result) -> None:
-    """Give the new file the group and permission bits of the old one; without the group, its bits would let another group in."""
+    """Give the new file the group and permission bits of the old one. Where the group cannot be given, the group bits would
+    let another group in: they are dropped, and the old group, now among the others, gets no more than it had."""
     mode = stat.S_IMODE(old.st_mode)
     if os.stat(partial).st_gid != old.st_gid:
         try:
             os.chown(partial, -1, old.st_gid)
         except OSError:
-            mode &= ~stat.S_IRWXG
+            mode &= ~(stat.S_IRWXG | stat.S_IRWXO) | (mode >> 3 & stat.S_IRWXO)
     os.chmod(partial, mode)
 
 

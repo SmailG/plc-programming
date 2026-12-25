@@ -173,9 +173,38 @@ class OutputFile(TemporaryFiles):
         target.chmod(0o664)
         write_file(str(target), "new")
         self.assertEqual((target.stat().st_gid, target.stat().st_mode & 0o777), (group, 0o664))
-        with mock.patch.object(os, "chown", side_effect=PermissionError(1, "Operation not permitted")):
-            write_file(str(target), "newer")
-        self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("newer", 0o604))
+        for old, new in ((0o664, 0o604), (0o604, 0o600), (0o640, 0o600)):
+            os.chown(target, -1, group)
+            target.chmod(old)
+            with mock.patch.object(os, "chown", side_effect=PermissionError(1, "Operation not permitted")):
+                write_file(str(target), "newer")
+            self.assertEqual((target.read_text(encoding="utf-8"), target.stat().st_mode & 0o777), ("newer", new))
+
+    def test_a_file_of_the_same_group_is_replaced_without_chown_which_windows_does_not_have(self):
+        target = self.tmp / "old.logospec"
+        write_file(str(target), "my notes")
+        with mock.patch.object(os, "chown", side_effect=AssertionError("called"), create=True):
+            write_file(str(target), "new")
+        self.assertEqual(target.read_text(encoding="utf-8"), "new")
+
+    @unittest.skipUnless(hasattr(os, "symlink") and hasattr(os, "O_NOFOLLOW"), "no symbolic links here")
+    def test_a_link_that_appears_after_the_look_is_not_followed(self):
+        other = self.tmp / "other.txt"
+        other.write_text("keep me", encoding="utf-8")
+        (self.tmp / "link").symlink_to(other)
+        regular = os.lstat(other)
+        with mock.patch.object(os, "lstat", lambda path: regular):
+            self.assertRaises(LscError, write_file, str(self.tmp / "link"), "new")
+        self.assertTrue((self.tmp / "link").is_symlink())
+
+    @unittest.skipUnless(hasattr(os, "mkfifo"), "no named pipes here")
+    def test_a_pipe_that_appears_after_the_look_is_not_waited_for(self):
+        os.mkfifo(self.tmp / "pipe")
+        code = ("import os, sys\nsys.path.insert(0, sys.argv[1])\nfrom lscstream.errors import LscError\nfrom lscstream.output import write_file\n"
+                "regular = os.lstat(sys.argv[2])\nos.lstat = lambda path: regular\n"
+                "try:\n    write_file(sys.argv[3], 'new')\nexcept LscError:\n    sys.exit(7)\n")
+        done = subprocess.run([sys.executable, "-B", "-c", code, str(SCRIPTS), str(self.input), str(self.tmp / "pipe")], timeout=20)
+        self.assertEqual(done.returncode, 7)
 
     def test_a_file_the_system_does_not_let_us_write_is_refused_whatever_its_mode_says(self):
         target = self.tmp / "old.logospec"
