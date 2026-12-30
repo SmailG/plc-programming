@@ -64,6 +64,7 @@ class SkillFrontmatter(unittest.TestCase):
                 desc = str(fm.get("description", "")) + str(fm.get("when_to_use", ""))
                 self.assertTrue(desc.strip(), "description required")
                 self.assertLessEqual(len(desc), 1536, "description + when_to_use is truncated at 1536 chars")
+                self.assertLessEqual(len(str(fm.get("description", ""))), 1024, "the Agent Skills limit for a description")
                 body = path.read_text(encoding="utf-8")
                 self.assertLess(body.count("\n"), 500, "keep SKILL.md under 500 lines")
 
@@ -79,6 +80,49 @@ class SkillFrontmatter(unittest.TestCase):
                     self.assertTrue(target.exists(), f"preloaded skill {skill} does not exist")
                     self.assertNotEqual(frontmatter(target).get("disable-model-invocation"), "true",
                                         f"{skill} has disable-model-invocation and cannot be preloaded")
+
+
+class Permissions(unittest.TestCase):
+    """A rule with a wildcard before the script name also pre-approves `python3 -c ... plc_validate.py`."""
+
+    def test_a_pre_approved_command_names_the_plugin_script_exactly(self):
+        exact = re.compile(r'Bash\(python3 "\$\{CLAUDE_PLUGIN_ROOT\}/(scripts/\w+\.py)" \*\)')
+        rules = 0
+        for path in sorted((ROOT / "skills").glob("*/SKILL.md")):
+            allowed = frontmatter(path).get("allowed-tools", [])
+            for rule in [allowed] if isinstance(allowed, str) else allowed:
+                if not rule.startswith("Bash"):
+                    continue
+                rules += 1
+                with self.subTest(skill=path.parent.name, rule=rule):
+                    match = exact.fullmatch(rule)
+                    self.assertIsNotNone(match)
+                    self.assertTrue((ROOT / match.group(1)).is_file())
+        self.assertGreaterEqual(rules, 2)
+
+    def test_the_reviewer_can_load_the_skills_it_is_told_to_use(self):
+        path = ROOT / "agents" / "plc-reviewer.md"
+        self.assertIn("Skill", [t.strip() for t in str(frontmatter(path)["tools"]).split(",")])
+        named = re.findall(r"`plc-programming:([\w-]+)`", path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(named), 4)
+        for name in named:
+            self.assertTrue((ROOT / "skills" / name / "SKILL.md").is_file(), name)
+
+
+class ReferenceContents(unittest.TestCase):
+    def test_a_long_reference_lists_its_sections_first(self):
+        checked = 0
+        for path in sorted((ROOT / "skills").glob("*/references/*.md")):
+            text = re.sub(r"^```.*?^```", "", path.read_text(encoding="utf-8"), flags=re.S | re.M)
+            if path.read_text(encoding="utf-8").count("\n") <= 100:
+                continue
+            checked += 1
+            with self.subTest(path.relative_to(ROOT).as_posix()):
+                sections = re.findall(r"^## (.+)$", text, re.M)
+                self.assertEqual(sections[0], "Contents")
+                block = text.split("## Contents\n", 1)[1].split("\n## ", 1)[0]
+                self.assertEqual(re.findall(r"^- (.+)$", block, re.M), sections[1:])
+        self.assertGreater(checked, 15)
 
 
 class ExamplesLintClean(unittest.TestCase):

@@ -9,6 +9,15 @@ Pick the format by what the user will do with it:
 | Automated import/export of any block, including LAD/FBD graphs and GRAPH | **SimaticML** `.xml` (TIA Openness / VCI) | the complete format. SCL inside it is **tokenised**, so do not hand-write it |
 | TIA-independent ST with OOP, namespaces, unit tests and Git | **SIMATIC AX** `.st` + `apax.yml` | a different dialect from SCL (no `#`, has `CLASS`/`NAMESPACE`) |
 
+## Contents
+
+- External source syntax
+- SCL vs IEC ST
+- SIMATIC SD (V20 Update 3/4, V21)
+- SimaticML (Openness/VCI XML)
+- SIMATIC AX
+- Sources
+
 ## External source syntax
 
 These forms come from genuine TIA-generated files: UTF-8 with BOM, 3-space indentation.

@@ -8,6 +8,15 @@ Sources:
 - *Communication Block Library* 33002527.
 - Product data sheets.
 
+## Contents
+
+- Versions and editions
+- Program structure
+- Data
+- Key system bits and words (Control Expert 16.4)
+- Debugging
+- Communication EFs (`READ_VAR` / `WRITE_VAR`)
+
 ## Versions and editions
 
 - The manuals dated 06–07/2026 are "updated for **Control Expert 16.4**". The full list of

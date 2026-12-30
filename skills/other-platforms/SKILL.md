@@ -8,8 +8,7 @@ description: >-
   Automation Builder (AC500) and 800xA Control Builder M, and Rockwell Studio 5000 Logix
   Designer (L5X/L5K, RLL neutral text XIC/XIO/OTE/TON, v36 IEC mnemonic renames, AOIs,
   FBD_TIMER in ST). Also reading a CODESYS/Machine Expert binary `.project` without the IDE
-  (ST text, object inventory, build identity with `info`, comparing two versions with `diff`,
-  where a name is used with `xref`). Also decoding the fast-archive blocks of a Siemens WinCC
+  (ST text, object inventory, build identity, version diff, cross-reference). Also decoding the fast-archive blocks of a Siemens WinCC
   Tag Logging segment (`TagCompressed.BinValues`) to CSV without WinCC, and reading a current
   WinCC Runtime tag without a second OPC session. Use when working with any of these tools
   or files. For Siemens PLCs (TIA Portal, S7) and Schneider use their dedicated skills.

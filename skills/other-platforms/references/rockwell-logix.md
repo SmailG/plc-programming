@@ -9,6 +9,15 @@
 **Current version:** v38.00 (Sept 2025). Import/export version 2.29 corresponds to v38,
 and 2.27 to v36. v39 is unverified.
 
+## Contents
+
+- Model: this is not IEC 61131-3
+- L5X skeleton
+- RLL neutral text
+- ST in Logix
+- L5K
+- Traps
+
 ## Model: this is not IEC 61131-3
 
 - **Structure:** Controller → **Tasks** (CONTINUOUS / PERIODIC / EVENT) → **Programs** →

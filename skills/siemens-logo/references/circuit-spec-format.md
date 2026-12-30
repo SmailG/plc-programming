@@ -11,6 +11,12 @@ Sources, cited in square brackets with section and printed page: **[M]** LOGO! m
 suffix `.txt` and is not checked. Templates: [../assets/circuit-spec-template.logospec](../assets/circuit-spec-template.logospec)
 and the worked example [../assets/two-speed-motor.logospec](../assets/two-speed-motor.logospec).
 
+## Contents
+
+- Lines
+- Connections
+- Checks (`LG` rules)
+
 ## Lines
 
 One statement per line. `#` starts a comment that runs to the end of the line. Blank lines, indentation, trailing blanks and tabs between words are ignored, and keywords, functions and names are case-insensitive. Lines end at LF, CRLF or CR.

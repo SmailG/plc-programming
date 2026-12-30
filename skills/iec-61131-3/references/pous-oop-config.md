@@ -1,5 +1,12 @@
 # POUs, OOP, namespaces and configuration
 
+## Contents
+
+- POU types
+- OOP (Ed.3)
+- Namespaces (Ed.3)
+- Configuration, resource, task
+
 ## POU types
 
 | POU | State | Returns | Can call | Typical use |

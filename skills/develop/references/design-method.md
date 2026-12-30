@@ -1,5 +1,16 @@
 # Design method: from narrative to program structure
 
+## Contents
+
+- 1. Control narrative (outline)
+- 2. I/O list columns
+- 3. Interlock matrix (cause and effect)
+- 4. Architecture (ISA-88 flavoured)
+- 5. State machine design procedure
+- 6. Tasks and timing
+- 7. Restart and retain
+- 8. Commissioning checklist (hand to the user)
+
 ## 1. Control narrative (outline)
 
 1. **Purpose and scope**: what the equipment does and its boundaries (what it controls

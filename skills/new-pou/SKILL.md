@@ -25,7 +25,9 @@ example `fb FB_Pump m262`, `fb FB_Pump tia-scl`, `program Main twincat` or
 2. **Start from the closest template:**
    - The `other-platforms` skill assets `FB_Template.TcPOU` and `E_TemplateState.TcDUT`.
    - The `exchange-formats` skill asset `plcopen-st-pou.xml`.
-   - The `siemens` and `schneider` skill assets.
+   - The `siemens` skill assets `FB_Conveyor.scl` and `FC_LadDemo_V18.xml`.
+   - For Schneider, which has no template of its own: the `exchange-formats` asset (as `tc6_0200`) for
+     Machine Expert, and the `schneider` skill's `references/control-expert.md` for a DFB.
    - The patterns in the `develop` skill's `references/code-patterns.md`.
 3. **Apply the conventions:**
    - Use the project naming scheme if one exists; otherwise ask.

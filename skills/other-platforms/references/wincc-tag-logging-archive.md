@@ -6,6 +6,17 @@ compressed binary block. The plugin ships a decoder, `scripts/wincc_binvalues.py
 library only, Python 3.9+. WinCC Unified, the WinCC OA product and the TIA Portal are different
 products and are not covered here.
 
+## Contents
+
+- Status: undocumented and reverse-engineered
+- Safe workflow
+- Block header (37 bytes)
+- Value codes (header byte 4)
+- Bit stream (from byte 37, read MSB-first)
+- Evidence
+- What is not decoded or not established
+- Tests
+
 ## Status: undocumented and reverse-engineered
 
 **There is no Siemens documentation for this block format.** Everything below was worked out by

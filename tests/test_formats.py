@@ -687,6 +687,68 @@ class CliAndHook(unittest.TestCase):
             csvf.write_text("Name\nA\nA\n")
             self.assertEqual(self._hook(csvf).returncode, 0)
 
+    def test_hook_ignores_files_of_other_tools_that_share_a_suffix(self):
+        files = {
+            "jinja.xml": "{% if a %}\n<config>{{ x }}</config>\n{% endif %}\n",
+            "empty.xml": "",
+            "system.xml": "<System/>",
+            "document.xml": '<Document><a ID="1"/><b ID="1"/></Document>',
+            "movie.sub": "1\n00:00:01,000 --> 00:00:04,000\nHello\n",
+            "template.st": "main(name) ::= <<\n<if(name)>if $name$ then<endif>\n>>\n",
+            "empty.st": "",
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for name, text in files.items():
+                with self.subTest(name):
+                    path = Path(d) / name
+                    path.write_text(text)
+                    r = self._hook(path)
+                    self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
+
+    def test_hook_still_blocks_a_broken_plc_file_with_a_shared_suffix(self):
+        plcopen = f'\n<?xml version="1.0"?>\n<project xmlns="{TC6_NS}"/>'  # text before the declaration
+        files = {
+            "plcopen.xml": (plcopen.encode(), "XML001"),
+            "utf16.xml": (plcopen.encode("utf-16"), "XML001"),
+            "simatic.xml": (b'<Document><Engineering version="V18"/><a ID="1"/><b ID="1"/></Document>', "SM004"),
+            "block.sub": (b"<SubAppType/>", "FB002"),
+            "if.st": (b"IF a THEN\n  Start();\n", "ST002"),
+            "lower.st": (b"function_block A\nif x then y(); \nend_function_block\n", "ST002"),
+            "assign.st": (b"if a then b := 1;\n", "ST002"),
+        }
+        with tempfile.TemporaryDirectory() as d:
+            for name, (data, code) in files.items():
+                with self.subTest(name):
+                    path = Path(d) / name
+                    path.write_bytes(data)
+                    r = self._hook(path)
+                    self.assertEqual(r.returncode, 2, r.stderr)
+                    self.assertIn(code, r.stderr)
+
+    def test_the_cli_still_judges_a_file_the_hook_ignores(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "a.xml"
+            path.write_text("")
+            r = subprocess.run([sys.executable, str(self.SCRIPT), str(path)], capture_output=True, text=True)
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("XML001", r.stdout)
+
+    def test_hook_ignores_an_event_it_cannot_read(self):
+        events = [b"", b"x", b"\xff\xfe{", b"[]", b"null", b"5", b'"x"', b'{"tool_input": "x"}', b'{"tool_input": {"file_path": 5}}',
+                  b'{"tool_input": {"file_path": ["a.st"]}}', b'{"toolCall": []}', b'{"toolCall": {"args": "x"}}',
+                  b'{"cwd": 5, "tool_input": {"file_path": "no-such.st"}}', b"[" * 200000]
+        for event in events:
+            with self.subTest(event[:50]):
+                r = subprocess.run([sys.executable, str(self.SCRIPT), "--hook"], input=event, capture_output=True)
+                self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""))
+
+    def test_hook_resolves_a_relative_path_against_cwd(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "p.st").write_text("IF a THEN\n  b := 1;\n")
+            event = {"cwd": d, "tool_input": {"file_path": "p.st"}}
+            r = subprocess.run([sys.executable, str(self.SCRIPT), "--hook"], input=json.dumps(event), capture_output=True, text=True)
+            self.assertEqual(r.returncode, 2)
+
     def test_hook_antigravity_payload(self):
         with tempfile.TemporaryDirectory() as d:
             bad = Path(d) / "p.st"

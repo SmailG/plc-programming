@@ -8,6 +8,17 @@
 - Software Installer (SESI) guide EIO0000002848.07.
 - The Machine Expert online help at <https://product-help.se.com/docs/Machine%20Expert/>.
 
+## Contents
+
+- Versions
+- M262 hardware
+- Tasks and watchdogs (M262)
+- Remanence (PG14; X = kept, – = re-initialised)
+- %MW map and Relocation Table (M262)
+- Login, download and online change
+- Debugging, simulation, static analysis
+- Cybersecurity (M262)
+
 ## Versions
 
 | ME | CODESYS compiler | Notes |
