@@ -18,7 +18,7 @@ description: >-
 | `<CAEXFile xmlns="http://www.dke.de/CAEX" SchemaVersion="3.0">` | AutomationML Ed.2 / CAEX 3.0 | AM0xx |
 | `<CAEXFile SchemaVersion="2.15">`, no namespace | AutomationML Ed.1 / CAEX 2.15 | AM0xx |
 | `<PlantModel>` + `<PlantInformation SchemaVersion="4.1">` | DEXPI 1.3 (Proteus 4.1); 1.4 uses Proteus 4.2.0 | DX0xx |
-| `<Model>` | DEXPI 2.0 "DEXPI XML" (2025-10-10), a generic object model | DX0xx with `--format dexpi` |
+| `<Model>` | DEXPI 2.0 "DEXPI XML" (2025-10-10; 2.0.1 since 09/2026), a generic object model | DX0xx with `--format dexpi` |
 
 ## Non-negotiables when you generate PLCopen XML
 

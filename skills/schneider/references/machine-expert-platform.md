@@ -3,6 +3,7 @@
 **Sources** (Schneider, current as of 2026-09):
 
 - M262 Programming Guide EIO0000003651.**14** (04/2026, "updated for ME V2.6"), cited as PG14.
+- The M262 guide is now at .**15** (10/2026, V2.6.1), cited as PG15 where it changed something.
 - M262 System Library Guide EIO0000003667.**09** (04/2026).
 - ME V2.5 Compatibility & Migration Guide EIO0000005500.01 (12/2025).
 - Software Installer (SESI) guide EIO0000002848.07.
@@ -26,7 +27,8 @@
 | V2.2.x | 3.5.19.30 | the last version with online help published on product-help.se.com |
 | V2.3 | 3.5.20.30 (SP20) | J1939_Manager removed |
 | **V2.5** | 3.5.21.30 | **platform change** (below) |
-| **V2.6** | unverified | release notes dated 2026-04-30; PG14 is "updated for V2.6" |
+| **V2.6** | 3.5 SP21 Patch 5 | 2026-04-30; PG14 is "updated for V2.6" |
+| **V2.6.1** | 3.5 SP21 Patch 6 | 10/2026. Known anomaly M262-25897: embedded and TM3 inputs are not updated on the first MAST cycle, so use them from the second (release notes RN0000000035.27) |
 
 - **No V2.4 appears** in Schneider's compiler map, and Machine Expert has **no "26.x" naming**.
 - **ME V2.5:**
@@ -39,7 +41,9 @@
     LXM62 "Safety via Sercos" (hardwired STO variants are fine), TM238/TM258,
     LMC058/078, and others. The new M660 motion controller replaces PacDrive LMC.
   - **Consequence:** an M262 with embedded safety, or with a Vijeo-Designer HMI in the
-    same project, **cannot move to V2.5**. Whether V2.6 restores this is unverified.
+    same project, **cannot move to V2.5**. V2.6 and V2.6.1 support M262 embedded
+    safety again, and V2.6.1 "is the last engineering software version that supports legacy safety based on
+    TM5/TM7…FS within PacDrive and M262 architectures" (RN0000000035.27).
 - **Firmware vs device description** (X.Y.Z.T): X.Y must match, the controller's Z must
   be ≥ the description's Z, and T is ignored. A mismatch shows as
   `Version: in project=3.5.20.30, in target device=3.5.16.90`.
@@ -82,7 +86,7 @@
 | Tasks | at most 16: 8 cyclic, 1 freewheeling, 8 event, 8 external event |
 | Priority | 0–31 (0 highest), **must be unique** or the build fails. 0–24 are controller tasks, 25–31 background |
 | Default MAST | cyclic, priority 15, **10 ms**, task watchdog **50 ms**, sensitivity 1. Do not rename or delete MAST |
-| Event task | fires on the rising edge of a global BOOL. At most 10 events/ms (L10/M15) or 16/ms (L20/M25/M35); beyond that you get `ISR Count Exceeded` and HALT |
+| Event task | fires on the rising edge of a global BOOL. At most 12 events/ms (L01/L10/M05/M15) or 16/ms (L20/M25/M35) (PG15 p. 51); beyond that you get `ISR Count Exceeded` and HALT |
 | Bus cycle task | TM3 and CANopen exchange run in MAST by default. **Outputs in the same byte written from different tasks give a build error** |
 
 **Task watchdog** (Time × Sensitivity):
@@ -172,7 +176,9 @@ controller.**
 - **Reconnecting from another PC without a download** needs pinned library and compiler
   versions and a project archive that includes the download information.
 - **The boot application** is `/usr/App/Application.app`. "Update boot project" is off by
-  default for online change.
+  default for online change: without it the changes "are overwritten by the existing Boot application at the
+  next reboot", "the remanent variables are reset as per a Reset cold command, and the controller enters the
+  STOPPED state" (PG15 p. 71). Update the boot application after every online change that must stay.
 
 ## Debugging, simulation, static analysis
 
@@ -203,8 +209,8 @@ controller.**
 - **Cybersecurity Admin Expert (CAE)** can manage RBAC (ENGINEER, INSTALLER, OPERATOR,
   SECADM, VIEWER) and per-port service masks. **Do not create users in ME while CAE
   manages security.**
-- **Firewall:** a default script (`/usr/Cfg/FirewallDefault.cmd`) overrides the
-  application's settings on download. An SD card carrying a cybersecurity script can
+- **Firewall:** if a script `/usr/Cfg/FirewallDefault.cmd` was added (it does not exist by default),
+  it overrides the application's settings on download. An SD card carrying a cybersecurity script can
   **block boot**.
 - **Default port states** (PG14 "Used Ports"):
   - **Modbus TCP 502 is not enabled by default.**

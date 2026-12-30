@@ -1,5 +1,5 @@
 ---
-description: M262 OPC UA server restarts on download/online change; symbols need a download.
+description: M262 OPC UA server restarts on download/online change; why a new symbol does not appear.
 tags: [knowledge, schneider, opcua]
 max_turns: 10
 allowed_tools: [Skill, Read, Glob, Grep]

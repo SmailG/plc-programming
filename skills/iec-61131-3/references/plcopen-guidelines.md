@@ -36,7 +36,7 @@ listed here, read the document.
 | CP13 | High | No direct or indirect recursion |
 | CP14 | High | Single point of exit; use `RETURN` only to return a function value |
 | CP16 | High | Tasks call only PROGRAM POUs, not FBs |
-| CP20 | Medium | Call each FB instance once per cycle |
+| CP20 | Medium | Call each FB instance at most once per cycle; the call may be conditional |
 | CP27 | Low | Avoid deprecated features: BCD, JUMP, task-to-FB association |
 | L5 | Medium | In LD, a coil should not be followed by a contact |
 | L7 | High | Close simultaneous divergent SFC paths correctly |
@@ -69,7 +69,7 @@ listed here, read the document.
 - The axis state machine has these states: Disabled, Standstill, Homing,
   Discrete Motion, Continuous Motion, Synchronized Motion, Stopping and ErrorStop.
   `MC_Power` moves the axis from Disabled to Standstill, and `MC_Reset` from ErrorStop
-  to Standstill.
+  to Standstill, or to Disabled when `MC_Power.Status` is FALSE (Motion Part 1 v2.0, figure 2).
 - **Execute pattern:** outputs `Done`, `Busy`, `Active`, `CommandAborted`, `Error` and
   `ErrorID`.
   - Parameters are latched on the rising edge of `Execute`.
@@ -93,7 +93,7 @@ listed here, read the document.
     rising edge.
   - Outputs: `Ready`, `Error` and `DiagCode` (WORD). `16#0000` means idle, `16#8xxx`
     means an active state, and `16#Cxxx` means an error.
-- **Example, `SF_EmergencyStop` (v2.01):**
+- **Example, `SF_EmergencyStop` (same pins in v2.01 and the current v2.10, 2023-11-07):**
   - Inputs: `Activate`, `S_EStopIn`, `S_StartReset`, `S_AutoReset`, `Reset`.
   - Outputs: `Ready`, `S_EStopOut`, `SafetyDemand`, `ResetRequest`, `Error`, `DiagCode`.
 - **Safety logic belongs in a certified safety program** (Siemens F-program,

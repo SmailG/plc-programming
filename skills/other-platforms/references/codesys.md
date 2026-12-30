@@ -7,13 +7,12 @@ flavour and which CODESYS SP is underneath.** Libraries, devices and some menus 
 ## Versions
 
 - **SP21** was announced 2025-03-18.
-- **SP22** is current (Patch 2). Its release date of 2026-03-24 comes from search
-  metadata only.
+- **SP22** (2026-03-24) is current, at Patch 6 (2026-12-09).
 - **SP23** is on the roadmap for Q1 2027.
-- **CODESYS go!**, a web IDE that reuses the V3 compilers with textual storage, had a
-  public beta planned for the end of 2025.
+- **CODESYS 4** 1.0 (2026-09-24) is a web IDE that reuses the V3 compilers with textual storage; ST and LD only.
+  It looks like the product announced as CODESYS go! (inference).
 - **The Python 2 / IronPython scriptengine will not be upgraded.** A new scripting
-  solution is planned as part of CODESYS go!.
+  solution was planned as part of CODESYS go!; whether CODESYS 4 has it is unverified.
 
 ## Storage and exchange
 
@@ -24,7 +23,7 @@ flavour and which CODESYS SP is underneath.** Libraries, devices and some menus 
 | `*.export` | native XML, "fully compatible" with the project format |
 | `*.xml` PLCopenXML | namespace `tc6_0200`; methods, properties and folders live in `addData` (see the `exchange-formats` skill); "100% compatibility cannot be guaranteed" |
 | `*.iec6113110.xml` | IEC 61131-10 export and import. The commands must be added through Tools → Customize |
-| **File-Based Storage** (`*.fbsproj`) | one folder per object with `.st` files (`PLC_PRG.prg.st`, `X.fb.st`, `.meth`, `.prop.st`, `.gvl`, `.struct`, `.enum`); non-ST objects stay XML. It was a 0.9 preview (≥ SP20 Patch 4, Professional Developer Edition), with 1.0 planned on SP22. **Check which version the user has.** |
+| **File-Based Storage** (`*.fbsproj`) | one text file per object; an object with children is a directory (`Timer.fb.st^/`). The files are `.st` (`PLC_PRG.prg.st`, `X.fb.st`, `.meth`, `.prop.st`, `.gvl`, `.struct`, `.enum`); LD, FBD, CFC and SFC objects are text with an implementation block, and objects without a text format, such as the device configuration, are `.xml.v3`. Version 1.0 (2026-08-06) needs V3.5.22 and a Professional Developer Edition licence, and is read-only without one. **Check which version the user has.** |
 
 ## Language extensions beyond the standard
 
@@ -63,7 +62,7 @@ documentation of the installed version.
 ## Git
 
 CODESYS Git is part of the Professional Developer Edition and needs no local Git install.
-Git with File-Based Storage as the backend was planned for Q2 2026.
+Git with File-Based Storage as the backend is planned for Q1 2027 (release plan of 2026-12-17).
 
 ## Sources
 

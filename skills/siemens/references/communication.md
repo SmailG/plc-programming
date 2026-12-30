@@ -25,8 +25,8 @@
 - **PUT/GET is answered only if the server CPU has "Permit access with PUT/GET
   communication from remote partner"** enabled (Protection & Security), plus an access
   level above "No access".
-  - On an **S7-1200 G2** you also need a UMAC Anonymous user with a suitable role.
-    Addressing there is absolute only, so optimized DBs of a remote G2 cannot be reached.
+  - On an **S7-1200 G2, an S7-1500 FW ≥ 3.1 and an S7-1200 FW ≥ 4.7** you also need a UMAC
+    Anonymous user with a suitable role (Siemens entry 109925755). Addressing on the G2 is absolute only, so optimized DBs of a remote G2 cannot be reached.
   - **Siemens states that PUT/GET, PROFINET I/O exchange, T-blocks and CMs "have no
     security features".** Recommend OPC UA with security, or an isolated network.
 - **S7comm-plus** is the symbolic protocol of TIA, HMI and PLCSIM. PG/HMI communication
@@ -60,7 +60,8 @@
     "40001".
   - `HR_Start_Offset` shifts the base.
 - Function codes 1, 2, 4, 5 and 15 access the process image directly (1 KB on S7-1200,
-  32 KB on S7-1500), limited by statics such as `QB_Start`/`QB_Count`.
+  32 KB on S7-1500), limited by statics. **`QB_Start`/`QB_Count` limit writes only**; reads need
+  `QB_Read_Start`/`QB_Read_Count` and `IB_Read_Start`/`IB_Read_Count` (`MB_SERVER` V5.0 or later).
 - **Security:** every client gets read and write access to the process image and the
   holding registers. Restrict access by IP, and expose a dedicated buffer rather than
   the machine's working data.
@@ -74,8 +75,9 @@ master or slave instance), then `Modbus_Master` or `Modbus_Slave`.
 ## OPC UA
 
 - **Servers** exist on S7-1500, S7-1200 (G1) and S7-1200 G2.
-  - The **standard SIMATIC server interface** exposes tags marked "Accessible/Writable
-    from HMI/OPC UA". Style guide ES006 says that access should be **off by default**,
+  - The **standard SIMATIC server interface** is **S7-1500 only**: on both S7-1200 generations define and
+    download a server interface. It exposes tags marked "Accessible/Writable
+    from HMI/OPC UA". Style guide ES007 says that access should be **off by default**,
     so enable it per tag deliberately.
   - **Additional server interfaces:** user-defined, a reference namespace, or a
     **companion specification** imported as NodeSet XML (for example from SiOME) with

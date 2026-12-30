@@ -41,7 +41,7 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 | TD / TDE function keys | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [M] §4.1, p. 140 | F1 to F4 [S] §4.1, p. 136 | F1 to F4 [M9] p. 71 |
 | Network I/O (NI, NAI, NQ, NAQ) | none | 64 / 32 / 64 / 16, only if configured in Soft Comfort V7.0 [M] preface, p. 5; table note, p. 72 | same counts, Soft Comfort V8.1 or later [S] §3.2 | 512 / 128 / 480 / 128, plus 16 float inputs (NFAI) and 16 float outputs (NFAQ), configured in Soft Comfort [M9] p. 130 |
 | Ethernet | none | every 0BA7 base module: only the 12/24RCE and 230RCE exist, both with Ethernet and an SD slot ([M] preface, p. 4; versions table, ch. 1, p. 24; App. E, p. 363) | every base module [S] preface, p. 6 | "Interfaces for Ethernet communication" on LOGO! 9 [M9] p. 14 |
-| Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | on a PC in Soft Comfort V9.0 or later, then downloaded; the BM screen cannot create or edit a circuit diagram [M9] pp. 23, 126; the transport is unverified |
+| Programming | PC cable or USB PC cable [M] §9.2, p. 315; Soft Comfort: "PC Cable (0BA6 and prior only)" [H] §2.8, p. 81 | Ethernet only [M] preface, p. 4 | Ethernet [H] p. 82 ("0BA7 and later only") | on a PC in Soft Comfort V9.0 or later, then downloaded; the BM screen cannot create or edit a circuit diagram [M9] pp. 23, 126; over Ethernet [M9] p. 32 |
 | Program card | LOGO! Memory Card, Battery Card, Memory/Battery Card [M] ch. 8, p. 303 | standard SD card only; the 0BA6 cards are not supported [M] ch. 8, p. 303 | micro SD [S] preface, p. 8 | micro SD card ("Interface for a micro SD card", [M9] p. 14) |
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | yes ([M9] p. 126 lists "UDF" and "L: A Data Log function block") |
 | Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | LOGO! TDE, 6ED1055-4MH08-0BA3 [M9] p. 324 |
@@ -111,7 +111,7 @@ configure two or four, and modules added later continue the numbering after them
 - Which 0BA8 base accepts which module: [S] §2.1 tables. The AM2 PT100 is in the 0BA6/0BA7 manual; the LOGO! 8 module lists show AM2, AM2 RTD
   and AM2 AQ only ([S] §1.2, p. 25, and §2.1.4, p. 37). Treat the AM2 PT100 as **unsupported** on LOGO! 8; the validator refuses it.
 - **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 base modules ([S] §2.1.4, p. 37), and "LOGO! 8 device series are incompatible with
-  any previous device series" ([S] preface, p. 8). **A DM8 230R bought today may be the -0BA2 version, which does not fit a 0BA6** (the owner's is the -0BA1, [M] App. E, p. 363; the -0BA2 is the one listed in the 2023 Soft Comfort help,
+  any previous device series" ([S] preface, p. 8). **A DM8 230R bought today is a later version, which does not fit a 0BA6: -0BA2 for LOGO! 8, or since May 2026 -0BA3 for LOGO! 9 only** ([M9] p. 22; Siemens product note 110001668) (the owner's is the -0BA1, [M] App. E, p. 363; the -0BA2 is the one listed in the 2023 Soft Comfort help,
   [H] p. 443): read the suffix before ordering a spare for a 0BA6. Moving to LOGO! 8 means replacing the expansion modules as well.
 
 ## Program transfer and software
@@ -162,5 +162,6 @@ Observed on a local corpus of 137 public sample files (an observation, not Sieme
 
 ## Status and replacement
 
-Discontinuation and replacement of 0BA6 devices: **unverified** (no document in hand states it). Ask the user, or check the current Siemens
-product lifecycle page, before recommending a 0BA6 for a new design.
+Siemens discontinued the 0BA6 bases and their modules, text display, cards and PC cables on 30 September 2021: "no longer available as spare parts and repairs are no longer possible"
+(product note 109804048, 27 Oct 2021; its list includes the 230RC, the DM8 230R `-0BA1` and the DM16 230R). Never plan a new design on a 0BA6, and tell the owner of one that spares are old stock.
+The successor is LOGO! 8, whose modules and cards do not fit; since 2026 there is also LOGO! 9. The phase-out of 0BA7 was announced in product note 109479478 (September 2015).

@@ -6,6 +6,7 @@ and test_linear_text.py import it.
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 import unittest
@@ -15,6 +16,11 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
 
 from plccheck.xmlutil import Node, parse_bytes  # noqa: E402
+
+
+# Windows counts CPU time in ticks of 15.6 ms, too coarse for these runs (its reported resolution hides
+# that), so wall time is used there; the best of several runs drops scheduler noise.
+cpu_clock = time.perf_counter if os.name == "nt" else time.process_time
 
 
 class LinearTime(unittest.TestCase):
@@ -27,9 +33,9 @@ class LinearTime(unittest.TestCase):
     def best_of_runs(self, run) -> float:
         best = float("inf")
         for _ in range(self.RUNS):
-            start = time.process_time()
+            start = cpu_clock()
             run()
-            best = min(best, time.process_time() - start)
+            best = min(best, cpu_clock() - start)
         return best
 
     def assert_linear(self, make, small, big):

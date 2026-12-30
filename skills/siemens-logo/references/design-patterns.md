@@ -15,8 +15,11 @@ plugin, not Siemens guidance;** state that when you propose it. The worked examp
 - The retentive memory (REM) is limited to 250 bytes. Separately, the 0BA6/0BA7 manual says LOGO! supports at most one million write cycles and counts every power-off, program download, program creation from the device
   and menu setting as one ([M] §3.9, p. 130). That count is not tied to retentive blocks, and [S] has no such statement, so do not argue for or against `ret=on` from wear alone.
 - A power failure can create an extra edge at special functions; the stored data is from the last uninterrupted cycle ([M] §2.3.1, p. 46).
-- Startup: M8 is set for the first cycle only ([M] §4.1, p. 139). The device needs typ. 9 s to start up after power is applied on 0BA6 and 0BA7 ([M] A.1, p. 320); typ. 1.6 s on 0BA8 ([S] A.1).
-  Plan for no output response in that time (inference from the start-up time; the manual does not say what the outputs do during it).
+- Startup: M8 is set for the first cycle only ([M] §4.1, p. 139). The device needs typ. 9 s to start up after power is applied on 0BA6 and 0BA7 ([M] A.1, p. 320); typ. 1.6 s on 0BA8 ([S] A.1); typ. 1.8 s on LOGO! 9 (system manual 04/2026, A5E55100103-AA, p. 294). 0BA8 and LOGO! 9 also have a settable power-on delay that adds to it ([S] §3.8.13, p. 104).
+  Plan for no output response in that time (inference from the start-up time).
+- **Transistor outputs pulse at power-on.** "After switching the power on, the system briefly switches through the outputs" on the 24/24o and 24C/24Co (0BA6, [M] p. 67) and the 24CE/24CEo (0BA8, [S] p. 61; LOGO! 9, its manual p. 58): with an open circuit more than 8 V for up to about 100 ms, under load microseconds.
+  The technical data give "signal 1 is sent to the digital outputs for about 50 µs", for the DM8 24 and DM16 24 too ([M] pp. 328-329, [S] pp. 352-353). Do not connect a device that reacts to short pulses (a fast PLC input, a counter, a solid-state relay) without checking it. The manuals say this of transistor outputs only.
+- At power return LOGO! goes back to the RUN or STOP state it had; the versions without display ("...o") go to RUN; a program on an inserted card replaces the one in the device ([M] p. 65, [S] p. 60).
 - Basic blocks (AND, NAND, OR, NOR) have four inputs, XOR two, NOT one ([M] §4.2, pp. 143-149); chain blocks for more.
 
 ## Start, stop and latching
@@ -37,7 +40,7 @@ reads the safety contactor's auxiliary contact (I7 in the example) as status. Us
 restarting on its own once LOGO! has read the contactor opening and the contactor closes again.
 
 - Gate every run command with the status (`AND` with I7), so the commands drop once the input reads the contactor as open and a status output such as RUNNING follows. That takes the input's
-  1-to-0 delay (typ. 65 to 125 ms by voltage, [M] A.2, p. 322) plus one program cycle, not zero time.
+  1-to-0 delay (0BA6/0BA7: typ. 65 to 125 ms by voltage, [M] A.2, p. 322; 0BA8 230RCE: typ. 45 to 75 ms, [S] A.2, p. 347) plus one program cycle, not zero time.
 - Hold-to-run alone is not enough: a button still held when the contactor is reset would run the motor at once. Add an **armed** latching relay: set when both buttons have been released and the contactor closed for a short on-delay (0.5 s in the example),
   reset by the contactor opening (reset wins), non-retentive, and AND it into the command path. After a reset that LOGO! reads, nothing runs until the button is released and pressed again. The worked example's B12 to B17 do this; the same holds after a power return, because the latch starts cleared. The on-delay matters there: if LOGO! reads the contactor as closed before it reads the held button, the button looks released, and without the delay the latch arms and the motor starts. It covers a difference shorter than `T`; the sources give no start-up input timing (unverified), so test power return with a button held.
 - The gate is a convenience and a status function. The safety function is the hardwired contactor chain.
@@ -78,7 +81,7 @@ Design recommendation, used in the example:
 - Design recommendation: let the sender hold the request until the receiver acknowledges, rather than relying on a short pulse. Use `AND_EDGE` or a `PULSE_RELAY` for
   "one action per request", a latching relay for "request seen", and let the acknowledge reset it. Debounce in the slower side's input filter, not in LOGO!.
 - A LOGO! relay output is an isolated contact (230RC: isolated, one output per group, [M] A.2, p. 322), so it can be a dry contact into another controller's digital
-  input. The 0BA6/0BA7 manual gives no minimum switching current. The nearest Siemens statement is for 0BA8: "Recommended range of application ≥ 100 mA at 12 VAC/VDC" ([S] A.2, p. 347, and the other relay tables of appendix A). For a 0BA6 that is **unverified**, so whether a low-level input of the other controller is within it is a question for the user.
+  input. The 0BA6/0BA7 manual gives no minimum switching current. The nearest Siemens statement is for 0BA8: "Recommended range of application ≥ 100 mA at 12 VAC/VDC" ([S] A.2, p. 347, and the other relay tables of appendix A) and "keep the minimum switching load of the relay outputs at 100 mA" ([S] p. 360). For a 0BA6 that is **unverified**, so whether a low-level input of the other controller is within it is a question for the user.
 - LOGO! 0BA6 has no Ethernet; see [communication.md](communication.md).
 
 ## Retentive or not after power loss

@@ -53,8 +53,8 @@ rtManStart(CLK := xManStart);
 rtManStop(CLK := xManStop);
 rtReset(CLK := xReset);
 
-// manual latch (stop-dominant)
-IF rtManStop.Q OR xAutoMode THEN
+// manual latch (stop-dominant); a lost interlock clears it, so the motor needs a new start command
+IF rtManStop.Q OR xAutoMode OR NOT xInterlockOk THEN
     xManLatch := FALSE;
 ELSIF rtManStart.Q THEN
     xManLatch := TRUE;
@@ -95,6 +95,8 @@ Notes:
 
 - **The permissive gates only the start.** `(xPermissive OR xRunCmd)` keeps a running
   motor running when a start-only permissive drops. The interlock stops it.
+- **An interlock trip clears the manual latch**, so the motor does not restart by itself when the interlock
+  returns. In automatic mode `xAutoRun` decides: the sequence must drop its request on a trip, or the motor restarts.
 - **Fault 16#0002 is left to the caller.** It means feedback was lost while running, and
   whether to trip at once or after a debounce is a process decision. Ask, rather than
   choosing silently.
@@ -150,6 +152,7 @@ VAR_INPUT
     iRaw          : INT;            // module value
     iRawMin       : INT := 0;       // raw value at 0 % of range (platform-specific; see the platform skill)
     iRawMax       : INT := 27648;   // raw value at 100 % (27648 is the Siemens S7 nominal range)
+    iRawFault     : INT := 32767;   // the module's overflow value; Siemens 4-20 mA with wire-break diagnostics reads it on a broken wire
     rEuMin        : REAL := 0.0;    // engineering value at iRawMin
     rEuMax        : REAL := 100.0;  // engineering value at iRawMax
     rHiHi         : REAL := 95.0;
@@ -159,7 +162,7 @@ VAR_INPUT
 END_VAR
 VAR_OUTPUT
     rValue        : REAL;
-    xWireBreak    : BOOL;
+    xWireBreak    : BOOL;           // wire break or overflow: rValue is not valid
     xHiHi         : BOOL;
     xLoLo         : BOOL;
 END_VAR
@@ -171,12 +174,15 @@ VAR
     tonLoLo       : TON;
 END_VAR
 
-rSpan := INT_TO_REAL(iRawMax - iRawMin);
+// convert before subtracting: -27648..27648 spans 55296, which overflows INT
+rSpan := INT_TO_REAL(iRawMax) - INT_TO_REAL(iRawMin);
 IF rSpan <> 0.0 THEN
-    rValue := rEuMin + (INT_TO_REAL(iRaw - iRawMin) / rSpan) * (rEuMax - rEuMin);
+    rValue := rEuMin + ((INT_TO_REAL(iRaw) - INT_TO_REAL(iRawMin)) / rSpan) * (rEuMax - rEuMin);
 END_IF;
-// out of range below the live zero -> wire break; the threshold is signal-type specific
-xWireBreak := iRaw < iRawMin - (iRawMax - iRawMin) / 10;
+// too far below the live zero, underflow or overflow -> fault; the threshold is signal-type specific
+xWireBreak := INT_TO_REAL(iRaw) < INT_TO_REAL(iRawMin) - rSpan / 10.0
+              OR (iRawMin > -32768 AND iRaw = -32768)          // only where it lies outside the nominal range
+              OR (iRawFault > iRawMax AND iRaw >= iRawFault);
 rValue := LIMIT(rEuMin, rValue, rEuMax);
 
 // hysteresis: set above the limit, clear below the limit minus hysteresis
@@ -200,7 +206,12 @@ END_FUNCTION_BLOCK
 
 **Raw ranges are platform- and module-specific.** For example, Siemens S7 analog modules
 use a nominal 0…27648. Take the real numbers from the module documentation, not from
-this template.
+this template. A Siemens 4–20 mA input reports a broken wire as **32767** with wire-break diagnostics enabled and
+-32768 with them disabled (ET 200SP AI 4xI manual A5E03551866-AG, table B-6), so checking only for a low value misses it.
+
+**`xHiHi` and `xLoLo` are blocked while `xWireBreak` is TRUE**, also on a real overflow, so alarm on `xWireBreak` itself
+and decide the safe reaction there. On a module whose nominal range reaches 32767 a fault cannot be told from full
+scale by value: use the channel status instead.
 
 ## Latched alarm with acknowledge
 

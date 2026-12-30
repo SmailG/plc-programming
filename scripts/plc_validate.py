@@ -60,11 +60,16 @@ XML_MARKER = re.compile(rb"plcopen\.org/xml|www\.iec\.ch/public/TC65|siemens\.co
                         rb"|VariablesExchangeFile|FBType|AdapterType|SubAppType|CAEXFile|PlantModel)\b)")
 # THEN, CASE and a declaration keyword that starts a line count in capitals only ("then" and "type" are English
 # words); in lower case a declaration needs its whole form. The bytes before the keyword are blanks or a byte order
-# mark. `::=` defines a StringTemplate template and is not in ST: looks_like_plc rejects a file that has it.
+# mark.
 ST_MARKER = re.compile(rb":=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])"
                        rb"|^[ \t\xef\xbb\xbf\xfe\xff]*(?:(?:PROGRAM|FUNCTION|TYPE|VAR|INTERFACE|CONFIGURATION"
                        rb"|METHOD|ACTION|CLASS|NAMESPACE)\b|CASE\b[^\r\n]*\bOF\b"
                        rb"|(?i:VAR[ \t]*\r?$|PROGRAM[ \t]+\w+[ \t]*\r?$|(?:FUNCTION|TYPE)[ \t]+\w+[ \t]*:(?!:)))", re.M)
+
+
+# A StringTemplate definition, `name(args) ::= <<`. A `::=` elsewhere can be a comment or a string in ST.
+TEMPLATE = re.compile(rb'^(?:\xef\xbb\xbf)?[ \t]*@?[A-Za-z_][\w./]*[ \t]*(?:\([^\r\n]*?\)[ \t]*|\([^()]{0,1000}\)[ \t]*)?'
+                      rb'::=\s*(?:<<|<%|"|\[)', re.M)
 
 
 def detect(path: Path) -> str | None:
@@ -178,7 +183,7 @@ def looks_like_plc(path: Path) -> bool:
         return True
     data = path.read_bytes().replace(b"\0", b"")  # UTF-16 text becomes its ASCII characters
     if ext == ".st":
-        return b"::=" not in data and ST_MARKER.search(data) is not None
+        return TEMPLATE.search(data) is None and ST_MARKER.search(data) is not None
     return XML_MARKER.search(data) is not None
 
 

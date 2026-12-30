@@ -2,7 +2,7 @@
 
 ## System variables
 
-`PLC_R` comes from `SE_PLCSystem` (namespace `SEC`). `PLC_W` and the enums come from
+`PLC_R` and `PLC_W` come from `SE_PLCSystem` (namespace `SEC`). Their types and the enums come from
 `PLCSystemBase`. They are global, and `PLC_R` is also readable over Modbus from `%MW60000`.
 
 | Field | Values |
@@ -36,14 +36,14 @@ safety decision**, so ask before generating it.
 | Reboot to EMPTY | System watchdog: tasks 0–24 at 100 % for more than 1 s, or a background task starved for 10 s |
 | Persistent values lost | Download from an SD card, a reset origin, or a renamed or retyped persistent variable |
 | `%MW` not retained | The M262 does not retain `%MW` implicitly. Use `VAR_GLOBAL RETAIN … AT %MWn` |
-| OPC UA client cannot see a variable | Not in the Symbol Configuration; a GVL with no used variable; a `%MX`/`%IX` bit; or **no download since the edit** |
+| OPC UA client cannot see a variable | Not in the Symbol Configuration; a GVL with no used variable; a `%MX`/`%IX` bit; or **no download or online change since the edit** |
 | OPC UA clients drop after a change | **The server restarts on download, online change and reset** |
 | OPC UA login refused | Anonymous is refused by default; user rights are on; the certificate is untrusted (`/usr/pki/untrusted`); or the security policy does not match |
 | Cannot log in the first time | There are no default credentials; the first ME connection must create an administrator |
-| Firewall settings "ignored" | The default firewall script overrides them on download; or an SD-card security script is present |
+| Firewall settings "ignored" | A script `FirewallDefault.cmd` was added and overrides them on download; or an SD-card security script is present |
 | Modbus TCP not answering | TCP 502 is not enabled by default; wrong Unit ID (255 for the embedded server, 1–247 for the Slave Device); or a changed port reset by a power cycle |
 | ME cannot log in, memory high | Memory use above 85 %; restart the controller |
-| Event task HALT | More than 10 or 16 events per ms (`ISR Count Exceeded`) |
+| Event task HALT | More than 12 or 16 events per ms (`ISR Count Exceeded`) |
 | Download refused | The firmware and device-description X.Y do not match, or the controller's Z is too low; update the firmware |
 
 ## Safety
@@ -54,7 +54,7 @@ safety decision**, so ask before generating it.
   - **Only one SLC is allowed under the Sercos master.**
   - The safety application is written in **EcoStruxure Machine Expert – Safety**.
   - Rated up to **SIL 3 (IEC 61508), PL e / Cat 4 (ISO 13849-1)**.
-  - **ME V2.5 supports neither ME-Safety nor these devices.**
+  - **ME V2.5 supports neither ME-Safety nor these devices**; V2.6 and V2.6.1 do, and V2.6.1 is the last that will.
 - **M580 Safety** (BMEP58…S):
   - A periodic **SAFE** task runs alongside the PROCESS tasks.
   - Rated SIL 3 (IEC 61508/61511) and SILCL 3 (IEC 62061).

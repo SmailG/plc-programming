@@ -6,8 +6,10 @@
 - 1756-RM018A, *General Instructions*
 - 1756-RM094N, *Design Considerations*
 
-**Current version:** v38.00 (Sept 2025). Import/export version 2.29 corresponds to v38,
-and 2.27 to v36. v39 is unverified.
+RM014E and RM018B (November 2026) replace the first two; this page was written from the older ones.
+
+**Current version:** v39.00 (Nov 2026), which **drops the 5570 and CompactLogix 5370 controllers**: their projects
+stay on v38 (last: 38.03). Import/export version 2.29 corresponds to v38, and 2.27 to v36; v39's is unverified.
 
 ## Contents
 
@@ -16,6 +18,7 @@ and 2.27 to v36. v39 is unverified.
 - RLL neutral text
 - ST in Logix
 - L5K
+- Restart and overflow
 - Traps
 
 ## Model: this is not IEC 61131-3
@@ -34,7 +37,8 @@ and 2.27 to v36. v39 is unverified.
   DINT arrays or UDT members. The 5380/5580/5590 controllers add unsigned types, LREAL
   and TIME/LTIME/DT/LDT.
 - **`TIMER` is a structure:** `.PRE`/`.ACC` are DINT in **ms**, and `.EN`/`.TT`/`.DN`
-  are bits. The L5K literal is `[status,PRE,ACC]`.
+  are bits. **Check the tag's data type first:** since v38 the 5380/5580/5590 also have `TIMER_T`, whose PRE/ACC
+  are `TIME`, and it is the default in v39. The L5K literal of `TIMER` is `[status,PRE,ACC]`.
 
 ## L5X skeleton
 
@@ -141,7 +145,19 @@ END_CONTROLLER
 
 - ST routines are written `ST_ROUTINE name … END_ST_ROUTINE`, with **every line
   prefixed by `'`**.
-- The `IE_VER` header line is unverified.
+- The file opens with the version statement `IE_VER := <n>;` (1756-RM084K shows 2.6).
+
+## Restart and overflow
+
+From search excerpts of 1756-RM094N, PM010O and RM100M (the PDFs could not be opened): confirm in the manual before relying on it.
+
+- **Prescan** runs on the change to Run and at power-up in Run mode. It clears OTE bits and resets TON timers and
+  `[:=]` targets. OTL bits stay, so a latched command is still on after a restart.
+- A memory card set to load **On Power Up** overwrites tag values.
+- `S:FS` is set for one scan after prescan.
+- **Integer overflow wraps** and sets `S:V`. The 5370/5570 always log minor fault type 4 code 4; the 5380/5580/5590
+  only if overflow fault reporting is on.
+- An AOI has at most 512 input, output and local tags, 64 InOut parameters and 16 nesting levels.
 
 ## Traps
 

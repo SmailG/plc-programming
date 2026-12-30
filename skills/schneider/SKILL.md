@@ -9,11 +9,11 @@ description: >-
 
 # Schneider Electric: Machine Expert, Control Expert, Automation Expert
 
-## Which tool and dialect (as of 2026-09)
+## Which tool and dialect (as of 2026-12)
 
 | Controller | Tool | Dialect | Exchange |
 |---|---|---|---|
-| **M241 / M251 / M262** | **EcoStruxure Machine Expert**. V2.3 uses CODESYS 3.5.20 and V2.5 uses 3.5.21; release notes exist for **V2.6** (2026-04-30), but its CODESYS base is unverified | CODESYS IL/ST/FBD/SFC/LD/CFC with OOP, plus Schneider libraries | PLCopenXML (`tc6_0200`); file-based storage from V2.5 |
+| **M241 / M251 / M262** | **EcoStruxure Machine Expert**. V2.3 uses CODESYS 3.5.20; V2.5, V2.6 and **V2.6.1** (10/2026) use 3.5.21 | CODESYS IL/ST/FBD/SFC/LD/CFC with OOP, plus Schneider libraries | PLCopenXML (`tc6_0200`); file-based storage from V2.5 |
 | **M340 / M580** (plus Quantum, Premium, Momentum) | **EcoStruxure Control Expert 16.4** (manuals dated 07/2026) | IEC LD/FBD/ST/SFC/IL, plus LL984; DFB/DDT; located `%M`/`%MW` | XEF/ZEF/XSY and section files |
 | M221 | Machine Expert – Basic 1.4 | Ladder / IL / Grafcet | `.smbp` |
 | distributed | EcoStruxure Automation Expert (IEC 61499, CATs) | 61499 + ST | see the `iec-61499` skill |
@@ -32,7 +32,8 @@ breakpoints**.
    `VAR_GLOBAL RETAIN … AT %MWn`.
 3. **The OPC UA server restarts on every download, online change and reset**, so clients
    must reconnect and resubscribe.
-4. **Symbol Configuration changes reach the controller only with the next download.**
+4. **Symbol Configuration changes reach the controller only with the next download
+   or online change.**
    `%MX`/`%IX`/`%QX` bits cannot be exposed. A GVL appears only if one of its variables
    is used in code. The default access is read-only, the limit is 10 000 variables, and
    there are at most 2 sessions by default.
@@ -42,16 +43,18 @@ breakpoints**.
 6. **There are no default credentials.** The first ME connection must create an
    administrator. **Modbus TCP 502 is disabled by default.**
 7. **A task watchdog means HALT** (`PLC_R.i_wLastApplicationError = 16#0010`).
-   **Watchdogs are off in simulation.** A system watchdog reboots to EMPTY.
+   **Watchdogs are off in simulation.** System watchdogs: total load above 85 % for more
+   than 3 s means HALT; the other two reboot to EMPTY.
 8. **Task priorities must be unique** (0–31). Outputs in one byte written from two tasks
    fail the build. Referencing a PROPERTY in an event task causes a watchdog exception.
 9. **Online change:** pointers keep their old values, so reassign them every cycle.
    After Build › Clean no online change is possible. Only one ME instance can log in.
-10. **ME V2.5 dropped ME-Safety, SVN and Vijeo-Designer.** An M262 with embedded safety
-    cannot move to V2.5.
+10. **ME V2.5 has no ME-Safety, SVN or Vijeo-Designer.** An M262 with embedded safety cannot
+    move to V2.5. V2.6 and V2.6.1 support it again, and **V2.6.1 is the last version that will**.
 11. **Schneider communication FBs** (Modbus, TCP/UDP, MQTT, OPC UA client) must keep
-    being called while active. Errors clear only by disabling the FB. The TCP/UDP
-    methods block until `ResetResult` is called.
+    being called while active. How an error clears depends on the library: a new
+    `Execute` edge for `READ_VAR`/`WRITE_VAR`, `ResetResult` for TCP/UDP (methods block until then),
+    `i_xErrorQuit` for MQTT, and disabling the FB if the error stays.
 
 ## Control Expert (M340/M580): the traps that cost the most
 
@@ -59,12 +62,13 @@ breakpoints**.
    re-initialised. **A period overrun only sets `%S19`.**
 2. **`%S15`, `%S18` and `%S20`** (string error, arithmetic error or ÷ 0, index overflow)
    are per task, and **the application must reset them.** `%S78` turns them into a HALT.
-3. **Unlocated variables are re-initialised on download.** Give a variable a located
-   address to keep it across an application transfer.
-4. **The M340 has no AUX tasks and no `%MD`/`%MF`/`%KD`/`%KF`.** M580 HSBY runs MAST +
-   FAST only.
-5. **Use `%S21` (first cycle of the task) or `%SW10.0`, not `%S0`, to detect the first
-   scan.**
+3. **Unlocated variables are re-initialised on download.** A located address keeps
+   the value across a transfer **only if "Initialize %MWi on cold start" is unticked**; it is
+   ticked by default and also acts on download. Back up setpoints first.
+4. **The M340 has no AUX tasks and no `%MD`/`%MF`/`%KD`/`%KF`** (use `DINT AT %MWn`, also on
+   the M580). The M580 has AUX0 and AUX1; M580 HSBY runs MAST + FAST only.
+5. **Use `%S21`, not `%S0`, to detect the first scan after any start.** `%SW10.0` = 0 marks only the
+   first scan after a **cold** start. On an M580 HSBY `%S21` reflects the first run in WAIT, not as PRIMARY.
 6. **`READ_VAR`/`WRITE_VAR`:** respect the activity bit, set the timeout in 100 ms units,
    and make the EF timeout longer than the configured timeout × retries.
 7. **One writer task per variable, and one task per I/O.** Use handshake flags between

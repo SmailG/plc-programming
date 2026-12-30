@@ -77,8 +77,9 @@ project
 | `connectionPointIn` | – | `relPosition?`, then `connection*` or `expression` |
 | `connection` | `refLocalId*` (the producer), `formalParameter` (the producer's output pin) | `position*` (a path: the consumer pin first, the producer pin last) |
 | `connectionPointOut` | `formalParameter` (required on `leftPowerRail`) | `relPosition?`, `expression?` |
-| `block` | `typeName*`, `instanceName`, `localId*` | `inputVariables`/`inOutVariables`/`outputVariables` → `variable(formalParameter*, negated, edge, storage, hidden)` |
-| `inVariable` / `outVariable` / `inOutVariable` | `negated`, `edge`, `storage` | `expression` (IEC expression text) |
+| `block` | `typeName*`, `instanceName`, `localId*` | `inputVariables*`, `inOutVariables*`, `outputVariables*` (all three required, may be empty) → `variable(formalParameter*, negated, edge, storage, hidden)` |
+| `inVariable` / `outVariable` | `negated`, `edge`, `storage` | `expression` (IEC expression text) |
+| `inOutVariable` | `negatedIn`, `edgeIn`, `storageIn`, `negatedOut`, `edgeOut`, `storageOut` | `expression` |
 | `label` / `jump` / `return` / `connector` / `continuation` | `label*` / `name*` | – |
 | `contact` / `coil` | `negated`, `edge` = none/rising/falling, `storage` = none/set/reset | `variable` |
 | `leftPowerRail` / `rightPowerRail` | – | `connectionPointOut formalParameter*` / `connectionPointIn*` |
@@ -88,7 +89,8 @@ project
 | `jumpStep` | `targetName*` | – |
 | `macroStep` | `name` | `body` |
 | `actionBlock` → `action` | `qualifier` (default N; the schema allows `P1 N P0 R S L D P DS DL SD SL`), `duration`, `indicator` | `reference(name)` or `inline` (body) |
-| `comment`, `error`, `vendorElement` | – | `content` (formattedText) |
+| `comment`, `error` | `height*`, `width*` | `content` (formattedText) |
+| `vendorElement` | – | `alternativeText*` (formattedText), `addData*` |
 
 **Documentation quirks:** the spec text §3.10 says "executionId", but the XSD attribute is
 **`executionOrderId`**. The spec's own §9.4 SFC example has a duplicate `localId` and a

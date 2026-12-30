@@ -22,7 +22,9 @@ Most Schneider communication libraries share one behaviour model:
 - `i_xEnable` activates the FB. `q_xActive` and `q_xReady` report its state.
 - A rising edge on `i_xExecute` starts a job, reported through `q_xBusy`, then
   `q_xDone` or `q_xError`.
-- **An error clears only when the FB is disabled.** Keep calling the FB while
+- **How an error clears depends on the library:** the `i_xEnable` FBs by disabling them, MQTT first by
+  `i_xErrorQuit` (EIO0000002773.04), TCP/UDP by `ResetResult`. `READ_VAR` and `WRITE_VAR` have no enable: a new
+  rising edge on `Execute` starts again (EIO0000002962.02). Keep calling the FB while
   `q_xActive` is TRUE.
 - Diagnostics come in three layers: `q_xError`, `q_etResult` (the library's `ET_Result`)
   and `q_sResultMsg`.
@@ -55,7 +57,8 @@ Most Schneider communication libraries share one behaviour model:
   variables first.
 - Limits: at most **10 000 OPC UA variables**, arrays of up to 3 dimensions, no structures
   that contain a UNION, and STRING/WSTRING up to 255 characters.
-- **The symbol file is generated at code generation and sent with the next download.**
+- **The symbol file is generated at code generation and sent with the next download
+  or online change** (PG15 p. 223).
   Editing the symbol set changes nothing on the controller until then.
 - **Type mapping:**
 
@@ -80,7 +83,7 @@ reconnect and resubscribe.
 
 - The task cycle must be shorter than the publishing interval.
 - Each extra session slows every session.
-- An example read/write of 1000 symbols takes about 123–350 ms, depending on the model
+- An example read/write of 1000 symbols takes about 56–350 ms, depending on the model
   and configuration.
 - Schneider warns **not to use OPC UA for safety-related or time-critical data**, or to
   change equipment state without a risk analysis.
@@ -137,6 +140,7 @@ client such as UaExpert rather than guessing `ns=…;s=…`.
   | 6 / 16 | write `%MW` |
   | 15 | write multiple `%Q` |
   | 23 | read/write `%MW` |
+  | 8 | diagnostics (PG15) |
   | 43/14 | device identification |
 
 - The **system area** (`PLC_R` at `%MW60000`) and the **Relocation Tables** are also
@@ -175,6 +179,9 @@ cycle**.
   | 06 | bad parameters |
   | 07 | problem sending the request |
   | 09 | receive buffer too small |
+  | 0B / 0C / 0E | system resource missing / wrong transaction number / wrong length |
+  | FE | protocol-specific: `OperError` holds the Modbus exception code |
+  | FF | message refused |
 
   plus `OperError`.
 - **Object types:**
@@ -199,9 +206,9 @@ cycle**.
   | `'3{192.168.1.2}'` | embedded Ethernet, Unit ID 255 |
   | `'3{192.168.1.2}1'` | explicit Unit ID |
   | `'3{ip:port}'` | non-standard port |
+  | `'1.8'` | serial: slave 8 on COM1 (EIO0000002962.02, `ADDM` example) |
 
   Link numbers: COM1 = 1, COM2 = 2, embedded Ethernet = 3, embedded CAN = 4, COM3 = 5.
-  The exact serial address string is unverified.
 
 **Modbus TCP IOScanner:**
 
@@ -212,7 +219,8 @@ cycle**.
 ## EtherNet/IP (M262)
 
 - **Adapter (target):**
-  - Output assembly instance 150–189 and input assembly 100–149, 2–120 words each.
+  - Output assembly instance 150–189 and input assembly 100–149, 2–250 words each (PG15 p. 171;
+    2–120 in older versions).
   - The originator's output lands in `%IW`, and its input comes from `%QW`.
   - Limits: **1 class-1 (I/O) connection**, 8 explicit connections, 16 sessions.
   - Cyclic only.
@@ -242,7 +250,7 @@ cycle**.
     10 s. **It must be called every cycle.**
   - `FB_MqttPublish`: QoS 0 and 1 are documented.
   - `FB_MqttSubscribe`: a caller-supplied buffer, and `q_xNewMessage`.
-- **Not documented:** QoS 2 and the MQTT protocol version.
+- **QoS 2 is not supported.** The protocol version is 3.1.1 or 5.0 (EIO0000002773.04).
 - **The Free licence excludes MQTT.**
 
 ## CANopen, Sercos

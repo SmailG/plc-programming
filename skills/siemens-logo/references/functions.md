@@ -39,11 +39,11 @@ The validator counts them for a block with `ret=on`, and always for the function
 | `ONOFF_DELAY` | On-/Off-delay | Trg; TH, TL | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.3, p. 166 |
 | `RET_ON_DELAY` | Retentive on-delay | Trg, R; T | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.4, p. 168 |
 | `WIPING_RELAY` | Wiping relay (pulse output) | Trg; T | option | 8 / 3 | 12 / 3 | 12 / 3 | M 4.4.5, p. 170 |
-| `EDGE_WIPING_RELAY` | Edge-triggered wiping relay | Trg, R; TL, TH | option | 16 / 4 | 20 / 4 | 20 / 4 | M 4.4.6, p. 172 |
+| `EDGE_WIPING_RELAY` | Edge-triggered wiping relay | Trg, R; TL, TH and the number of pulses N (1 to 9) | option | 16 / 4 | 20 / 4 | 20 / 4 | M 4.4.6, p. 172 |
 | `ASYNC_PULSE` | Asynchronous pulse generator | En, Inv; TH, TL | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.7, p. 175 |
 | `RANDOM_GENERATOR` | Random generator | En; TH, TL | no | 12 | 16 | 16 | M 4.4.8, p. 177 |
 | `STAIRWAY_SWITCH` | Stairway lighting switch | Trg; T and pre-warning | option | 12 / 3 | 16 / 3 | 16 / 3 | M 4.4.9, p. 179 |
-| `MULTI_SWITCH` | Multiple function switch | Trg, R; T and pre-warning | option | 16 / 3 | 20 / 3 | 20 / 3 | M 4.4.10, p. 182 |
+| `MULTI_SWITCH` | Multiple function switch | Trg, R; T, TL (press this long for permanent light) and pre-warning | option | 16 / 3 | 20 / 3 | 20 / 3 | M 4.4.10, p. 182 |
 | `WEEKLY_TIMER` | Weekly timer | none; cams | always | 20 | 22 | 24 | M 4.4.11, p. 185 |
 | `YEARLY_TIMER` | Yearly timer | none; cam | always | 12 | 12 | 12 | M 4.4.12, p. 190 |
 | `ASTRO_CLOCK` | Astronomical clock | none; longitude, latitude, time zone | no | none | 20 | 40 | M 4.4.13, p. 195 |
@@ -101,9 +101,9 @@ Notes on the table, each from the source named:
 |---|---|---|
 | `Hi`, `Lo`, `X` | constant 1, constant 0, an input left open | [M] §4.1, p. 140 |
 | M8 | 0BA6, 0BA7: startup flag, set in the first cycle of the circuit program and then reset; usable like any flag afterwards. 0BA8 calls it the initialization flag | [M] §4.1, p. 139; [H] p. 273; [S] §1.2, p. 18 |
-| M25, M26 | backlight of the onboard display and of the TD (0BA6, 0BA7) | [M] §4.1, p. 139 |
+| M25, M26 | backlight of the onboard display and of the TD; white on 0BA8 | [M] §4.1, p. 139; [S] §1.2, p. 18 |
 | M27 | message-text character-set flag | [M] §4.1, p. 140 |
-| M28 to M31 | 0BA8 only: further backlight colours for display and TDE | [S] §1.2, p. 18 |
+| M28 to M31 | 0BA8 and LOGO! 9: further backlight colours for display and TDE | [S] §1.2, p. 18 |
 | any flag | the flag's output carries the signal of the **previous** program cycle and does not change within a cycle | [M] §4.1, p. 140 |
 | `C1` to `C4` | the four cursor keys, usable as inputs in RUN (also from the TD) | [M] §4.1, p. 140 |
 | `F1` to `F4` | LOGO! TD function keys | [M] §4.1, p. 140 |

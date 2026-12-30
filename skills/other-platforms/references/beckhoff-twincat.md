@@ -4,7 +4,7 @@
 
 - **3.1 Build 4026** is the current mainline. It brought package-managed setup and a
   VS 2022 shell. Build 4024 was its predecessor.
-- **TwinCAT PLC++** was announced for the end of 2025. It stores code "in plain text at
+- **TwinCAT PLC++** was announced for the end of 2025 and later planned for Q3 2026. It stores code "in plain text at
   file level", adds a command-line compiler, is "almost fully compliant with the fourth
   edition of IEC 61131-3", ships a converter, and runs alongside the classic PLC. Its GA
   status, file extensions and name are unverified, so check with the user before assuming it.
@@ -48,6 +48,7 @@ VAR … END_VAR
 - **Methods, properties, actions and transitions are child elements**, sorted by name by
   default.
 - **`LineIds`** go in `LineIDs.dbg` or in the file itself, depending on the write options.
+  New projects in Build 4026 write none by default.
   When editing by hand, keep the existing convention.
 - **Only ST is plain text.** LD, FBD and IL are stored as `<NWL><XmlArchive>`, SFC as
   `<SFC><XmlArchive>` and CFC as `<CFC><XmlArchive>`. **Never hand-generate these.**
@@ -69,7 +70,7 @@ VAR … END_VAR
 | `REFERENCE TO`, `__ISVALIDREF`, `POINTER TO`, `ADR()` | references and pointers. **Check validity before every dereference** |
 | `ANY`, `ANY_<type>` inputs | in functions; in methods and FBs from Build 4026 |
 | `METHOD`, `PROPERTY` (Get/Set), `INTERFACE`, `EXTENDS`, `IMPLEMENTS`, `SUPER^`, `THIS^`, `UNION` | OOP |
-| `PERSISTENT` | survives a download, unlike RETAIN. Needs the persistent-data mechanism configured |
+| `RETAIN`, `PERSISTENT` | **both survive reset cold and a download; only reset origin clears them** (TwinCAT 2 and CODESYS V3 differ: there a download clears RETAIN). They differ at a power failure: RETAIN is copied to NOVRAM, PERSISTENT is written only when TwinCAT shuts down, so it needs a UPS or `FB_WritePersistentData`. Without that storage **both are lost** ([Infosys](https://infosys.beckhoff.com/content/1033/tc3_plc_intro/2528803467.html)) |
 
 **Naming:** Beckhoff's own libraries use `b` BOOL, `n` integer, `f` REAL/LREAL, `s` STRING,
 `t` TIME, `e` enum, `st` struct, `fb` FB instance, `a` array, `I_`/`FB_`/`E_`/`ST_`/`T_`.
