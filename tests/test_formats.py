@@ -714,7 +714,7 @@ class CliAndHook(unittest.TestCase):
             for name, text in files.items():
                 with self.subTest(name):
                     path = Path(d) / name
-                    path.write_text(text)
+                    path.write_text(text, encoding="utf-8")
                     r = self._hook(path)
                     self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
