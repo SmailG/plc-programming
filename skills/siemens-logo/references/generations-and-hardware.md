@@ -46,7 +46,7 @@ rather than assume. For 0BA6 and 0BA7 the generation is the last four characters
 | UDF, data log | no | yes ([M] chapters 5 and 6 are headed "0BA7 only") | yes ([S] chapters 7 and 8) | yes ([M9] p. 126 lists "UDF" and "L: A Data Log function block") |
 | Text display | LOGO! TD, used with 0BA6 or 0BA7 only [M] §2.1.4, p. 38 | LOGO! TD | LOGO! TDE [S] §1.2, p. 24; [H] §1.8, p. 27 | LOGO! TDE, 6ED1055-4MH08-0BA3 [M9] p. 324 |
 
-A test (`tests/test_logo_table.py`) reads the two tables below and the generation table's rows for blocks, bytes, REM, flags, open connectors, shift register bits, terminals, network I/O, cursor keys and function keys, and compares the 0BA6, 0BA7 and 0BA8 cells with the validator's data, so a change to one without the other fails. The Ethernet, programming, program card, UDF and display rows are not compared, and neither is the LOGO! 9 column. Function availability per generation is in [functions.md](functions.md).
+A test in the GitHub repository reads the two tables below and the generation table's rows for blocks, bytes, REM, flags, open connectors, shift register bits, terminals, network I/O, cursor keys and function keys, and compares the 0BA6, 0BA7 and 0BA8 cells with the validator's data, so a change to one without the other fails. The Ethernet, programming, program card, UDF and display rows are not compared, and neither is the LOGO! 9 column. Function availability per generation is in [functions.md](functions.md).
 
 ## LOGO! 9
 

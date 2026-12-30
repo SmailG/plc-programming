@@ -12,6 +12,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
@@ -663,6 +664,15 @@ class ShippedTemplates(unittest.TestCase):
                 fmt, findings = plc_validate.check_file(path, None)
                 self.assertIsNotNone(fmt, "template format not recognised")
                 self.assertEqual([f.format(path.name) for f in findings], [])
+
+
+class Xsd(unittest.TestCase):
+    def test_xmllint_is_run_with_network_access_off(self):
+        done = mock.Mock(stderr="x.xml validates\n")
+        with mock.patch("plc_validate.shutil.which", return_value="xmllint"), \
+                mock.patch("plc_validate.subprocess.run", return_value=done) as run:
+            self.assertEqual(plc_validate.run_xsd(Path("x.xml"), Path("s.xsd")), [])
+        self.assertIn("--nonet", run.call_args.args[0])
 
 
 class CliAndHook(unittest.TestCase):

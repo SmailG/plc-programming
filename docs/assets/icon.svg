@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="A ladder logic rung: two power rails, a contact and a coil">
+  <rect width="1024" height="1024" rx="200" fill="#12343b"/>
+  <g fill="none" stroke="#f4f1ea" stroke-width="40" stroke-linecap="round">
+    <path d="M132 176V848M892 176V848"/>
+    <path d="M132 512H280M376 512H576M800 512H892"/>
+  </g>
+  <g fill="none" stroke="#f4f1ea" stroke-width="48" stroke-linecap="round">
+    <path d="M280 412V612M376 412V612"/>
+  </g>
+  <g fill="none" stroke="#ffb03b" stroke-width="60" stroke-linecap="round">
+    <path d="M632 372A200 200 0 0 0 632 652M744 372A200 200 0 0 1 744 652"/>
+  </g>
+</svg>
