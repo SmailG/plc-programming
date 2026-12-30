@@ -39,3 +39,25 @@ jobs:
       # Needs no sign-in. Pinned so a new release's checks fail here only when the pin is raised.
       - name: Plugin manifest, skills, agents and hooks
         run: npx -y @anthropic-ai/claude-code@2.1.358 plugin validate . --strict
+      - name: Edition for Anthropic's directory
+        run: |
+          python3 tools/directory/build.py "$RUNNER_TEMP/edition"
+          npx -y @anthropic-ai/claude-code@2.1.358 plugin validate "$RUNNER_TEMP/edition" --profile directory --strict
+
+  publish-directory-edition:
+    # The developer portal follows the `directory` branch, so it only ever gets what passed on main.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [test, windows, validate]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: publish-directory-edition
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Push the built edition to the directory branch
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: bash tools/directory/publish.sh

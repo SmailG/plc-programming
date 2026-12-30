@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/plugin.schema.json",
   "name": "plc-programming",
-  "version": "0.5.6",
+  "version": "0.5.7",
   "description": "PLC programming across IEC 61131-3 (ST, LD, FBD, SFC, IL), PLCopen XML / IEC 61131-10, Siemens TIA (SCL, SimaticML, SIMATIC SD) and LOGO! (circuit specs), Schneider (Machine Expert, Control Expert), CODESYS, TwinCAT, ABB Freelance, Rockwell L5X/L5K, IEC 61499, AutomationML, DEXPI, PackML/ISA-88 and OPC UA: design, write, convert, review and debug programs, with a stdlib-only structural validator.",
   "author": {
     "name": "SmailG",
@@ -10,6 +10,9 @@
   "homepage": "https://github.com/SmailG/plc-programming",
   "repository": "https://github.com/SmailG/plc-programming",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/SmailG/plc-programming#readme",
+  "supportUrl": "https://github.com/SmailG/plc-programming/issues",
   "keywords": [
     "plc",
     "iec-61131-3",
