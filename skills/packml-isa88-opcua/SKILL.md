@@ -1,14 +1,10 @@
 ---
 name: packml-isa88-opcua
 description: >-
-  Structure machine and process control code with PackML (ANSI/ISA-TR88.00.02-2022: 17
-  states, CntrlCmd commands, unit modes, PackTags Command/Status/Admin), ISA-88 / IEC
-  61512 batch models (physical model, procedure/unit procedure/operation/phase, recipes,
-  phase states; IEC 61512-1:2026), and expose or consume PLC data over OPC UA (OPC 30000
-  PLCopen information model, OPC 30001 client FBs UA_Connect/UA_ReadList, OPC 30050
-  PackML companion, and vendor symbol exposure in CODESYS/Machine Expert, TwinCAT TF6100,
-  TIA S7-1500 and Logix). Use for state machines of machines/units, batch phases, control
-  module architecture, and PLC-to-SCADA/MES/cloud data exchange via OPC UA.
+  PackML (ISA-TR88.00.02: states, commands, modes, PackTags), ISA-88 / IEC 61512 batch
+  models, and PLC data over OPC UA (PLCopen model, client FBs, PackML companion). Use for
+  machine or unit state models, batch phases, and PLC-to-SCADA/MES data exchange over OPC
+  UA.
 ---
 
 # PackML, ISA-88 and OPC UA for PLC programmers

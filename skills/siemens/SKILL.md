@@ -1,14 +1,10 @@
 ---
 name: siemens
 description: >-
-  Siemens SIMATIC PLC programming with TIA Portal (V20, V21) and SIMATIC AX: S7-1200/1500
-  (and legacy S7-300/400), OB/FB/FC/DB structure, optimized vs standard blocks,
-  SCL/LAD/FBD/STL/GRAPH, SCL external sources (.scl/.db/.udt), SimaticML Openness/VCI XML
-  (namespace versions per TIA version), SIMATIC SD (.s7dcl), instruction and data-type
-  specifics (TON_TIME/IEC_TIMER, DTL, Variant), PROFINET/S7/OPC UA/Modbus communication,
-  diagnostics, and Safety Integrated context. Use whenever the target is a Siemens PLC or
-  TIA Portal, the code uses #local/"global" SCL syntax, or the file is a TIA export. For LOGO!
-  small controllers (6ED1052, 0BA6/0BA7/0BA8, Soft Comfort) use `siemens-logo`.
+  Siemens SIMATIC with TIA Portal or SIMATIC AX: S7-1200/1500 (and S7-300/400), blocks and
+  DBs, SCL/LAD/FBD/STL/GRAPH, external sources, SimaticML/Openness, SIMATIC SD,
+  communication, diagnostics, Safety Integrated. Use whenever the target is an S7 PLC, TIA
+  Portal or a TIA export. For LOGO! use `siemens-logo`.
 ---
 
 # Siemens TIA Portal / SIMATIC S7

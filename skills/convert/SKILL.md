@@ -1,12 +1,10 @@
 ---
 name: convert
 description: >-
-  Translate PLC logic between languages, dialects and exchange formats: IL→ST,
-  LD↔ST, Siemens STL/AWL→SCL, SCL↔IEC ST↔TwinCAT/CODESYS/Machine Expert↔Logix ST,
-  Control Expert (Unity) sections/DFBs↔Machine Expert, Rockwell RLL neutral text↔ST,
-  61131-3→61499, and into import files (PLCopen XML, SimaticML / SIMATIC SD / .scl sources,
-  .TcPOU, L5X). Use when the user wants code ported, migrated, rewritten in another
-  language or vendor, or packaged for import into another tool.
+  Port PLC logic between languages, dialects and vendors (IL, STL/AWL, LD, RLL, ST, SCL,
+  Logix, Control Expert, Machine Expert, 61499), or package it for import into another
+  tool (PLCopen XML, SimaticML, .TcPOU, L5X). Use when code is to be translated, migrated
+  or rewritten for another platform.
 ---
 
 # Converting PLC logic

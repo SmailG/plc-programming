@@ -1,6 +1,7 @@
 ---
 name: review
-description: Review PLC code or exports (files, directories or pasted code) with the plc-reviewer agent and report ranked findings.
+description: >-
+  Review PLC code or exports with the plc-reviewer agent and report ranked findings.
 argument-hint: "[paths...] [focus]"
 disable-model-invocation: true
 allowed-tools:

@@ -1,17 +1,11 @@
 ---
 name: other-platforms
 description: >-
-  Platform knowledge for Beckhoff TwinCAT 3 (.TcPOU/.TcDUT/.TcGVL/.TcIO XML with CDATA,
-  pragmas/attributes, FB_init, __NEW, PLC++), CODESYS V3.5 (SP22, PLCopenXML and .export,
-  File-Based Storage, Static Analysis SA/NC rules, scriptengine), ABB Freelance (DCS: .prt
-  block export, whole-project Unicode .csv, .plc/.ple, Bulk Data Manager) plus ABB
-  Automation Builder (AC500) and 800xA Control Builder M, and Rockwell Studio 5000 Logix
-  Designer (L5X/L5K, RLL neutral text XIC/XIO/OTE/TON, v36 IEC mnemonic renames, AOIs,
-  FBD_TIMER in ST). Also reading a CODESYS/Machine Expert binary `.project` without the IDE
-  (ST text, object inventory, build identity, version diff, cross-reference). Also decoding the fast-archive blocks of a Siemens WinCC
-  Tag Logging segment (`TagCompressed.BinValues`) to CSV without WinCC, and reading a current
-  WinCC Runtime tag without a second OPC session. Use when working with any of these tools
-  or files. For Siemens PLCs (TIA Portal, S7) and Schneider use their dedicated skills.
+  Beckhoff TwinCAT 3 (.TcPOU, .TcDUT, .TcGVL), CODESYS V3.5, ABB (Freelance .prt/.csv,
+  Automation Builder AC500, 800xA) and Rockwell Studio 5000 Logix (L5X, L5K, RLL, AOI).
+  Also reads a binary CODESYS or Machine Expert `.project` without the IDE (ST text, diff,
+  cross-reference), and WinCC 7 Tag Logging archives (`BinValues`) and runtime tags. Use
+  for any of these tools or files.
 ---
 
 # Other platforms: Beckhoff, CODESYS, ABB, Rockwell, WinCC archives

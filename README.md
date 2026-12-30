@@ -172,7 +172,9 @@ claude plugin eval . --trust-plugin --allow-tools Write Edit "Bash(python3 *)" -
   skills must lint clean.
 - **Evals:** they compare the plugin against a no-plugin baseline on edition facts, SFC
   semantics, a classic scan-cycle bug, PLCopen XML generation, SimaticML namespaces,
-  ABB Freelance PRT, the Logix v36 mnemonics, and LOGO! 0BA6 and 0BA7 limits and circuit specs.
+  ABB Freelance PRT, the Logix v36 mnemonics, LOGO! 0BA6 and 0BA7 limits and circuit specs,
+  M262 behaviour, and the offline CODESYS and WinCC readers. The `trigger-*` cases check that a
+  plain request loads the right skill, and that an ordinary programming request loads none.
 - **`plcopen-generate` does not separate plugin from baseline.** Both arms score 1.00:
   the baseline already writes the namespace and headers its regex graders check, and no
   grader type can run `plc_validate.py` on the output. Its with-only `validated` grader

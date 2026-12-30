@@ -1,15 +1,10 @@
 ---
 name: iec-61131-3
 description: >-
-  Reference for IEC 61131-3 PLC programming (Ed.2 2003, Ed.3 2013, Ed.4 2025) and PLCopen
-  conventions. Covers the five languages: Structured Text (ST), Instruction List (IL,
-  deprecated in Ed.3 and removed in Ed.4), Ladder Diagram (LD), Function Block Diagram (FBD)
-  and Sequential Function Chart (SFC). Also covers POUs (PROGRAM, FUNCTION_BLOCK, FUNCTION,
-  CLASS, METHOD, INTERFACE, NAMESPACE), variable sections, data types, the standard functions
-  and FBs (TON/TOF/TP, R_TRIG, CTU, SR/RS), configuration/resource/task, the PLCopen Coding
-  Guidelines v1.0 and naming prefixes, and the PLCopen Motion and Safety FB patterns. Use
-  whenever you write, read, explain, translate or check vendor-neutral PLC code, or when a
-  question depends on what the standard allows or on which edition introduced a feature.
+  IEC 61131-3 reference (Ed.2 to Ed.4, 2025) and PLCopen guidelines: ST, IL, LD, FBD, SFC,
+  POUs and OOP, data types, standard functions and FBs, motion and safety FB patterns. Use
+  when writing, explaining or checking vendor-neutral PLC code, or when asked what the
+  standard allows or which edition changed it, IL's status included.
 ---
 
 # IEC 61131-3 and PLCopen

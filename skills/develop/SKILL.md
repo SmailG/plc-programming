@@ -1,15 +1,10 @@
 ---
 name: develop
 description: >-
-  End-to-end workflow for designing, writing, extending and advising on PLC programs:
-  from control narrative and I/O list to architecture (ISA-88 control modules, state
-  machines, tasks), to code in the target dialect (IEC ST/LD/FBD/SFC, Siemens SCL/TIA,
-  Schneider Machine Expert/Control Expert, CODESYS, TwinCAT, Logix, IEC 61499; Siemens LOGO! via
-  `siemens-logo`), to
-  validation, self-review and a test plan. Use whenever the user wants a new PLC program,
-  function block, sequence or interlock logic, wants existing PLC code changed or
-  extended, or asks how to structure or improve an automation program — even if they only
-  describe the machine or process and never say "PLC".
+  Design, write, extend or restructure PLC programs: control narrative, I/O list,
+  architecture, state machines, interlocks, code, test plan. Use for any new or changed
+  PLC program, function block or sequence, on any platform, even if the user only
+  describes the machine or process and never says "PLC".
 ---
 
 # Developing PLC programs

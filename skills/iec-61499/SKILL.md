@@ -1,14 +1,10 @@
 ---
 name: iec-61499
 description: >-
-  Design, write and review IEC 61499 event-driven distributed function-block applications:
-  basic FBs with an Execution Control Chart (ECC states, EI[guard] transitions, EC actions),
-  composite FBs, service interface FBs, adapters (plug/socket), subapplications, and the
-  system/device/resource/mapping model. Covers the 61499-2 XML files (.fbt .adp .sub .sys
-  .res .dev) as written by Eclipse 4diac (IDE + FORTE runtime) and the Schneider
-  EcoStruxure Automation Expert context (CATs). Use when the user mentions IEC 61499,
-  4diac, FORTE, ECC, event-driven function blocks or distributed control applications, or
-  wants 61131-3 logic moved to 61499.
+  IEC 61499 event-driven function blocks: ECC, basic, composite and service interface FBs,
+  adapters, subapplications, device mapping, and the .fbt/.adp/.sub/.sys files. Use for
+  IEC 61499, Eclipse 4diac, FORTE or EcoStruxure Automation Expert, or to move 61131-3
+  logic to 61499.
 ---
 
 # IEC 61499
