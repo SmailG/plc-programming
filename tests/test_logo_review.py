@@ -203,7 +203,7 @@ class TotalsLine(unittest.TestCase):
             r = subprocess.run([sys.executable, str(VALIDATE), str(clean), str(bad), str(text)], capture_output=True, text=True)
         self.assertEqual(r.returncode, 1, r.stderr[-300:])
         lines = r.stdout.splitlines()
-        self.assertEqual([ln.split(": ", 1)[0].rsplit("/", 1)[-1] for ln in lines if "totals:" in ln], ["clean.logospec", "bad.logospec"])
+        self.assertEqual([Path(ln.split(": ", 1)[0]).name for ln in lines if "totals:" in ln], ["clean.logospec", "bad.logospec"])
         self.assertEqual(sum("totals:" in ln for ln in lines), 2)  # none for the .st file
         self.assertTrue(any("bad.logospec:7: error LG003" in ln for ln in lines))
         self.assertIn("checked", lines[-1])  # the closing summary line is still last

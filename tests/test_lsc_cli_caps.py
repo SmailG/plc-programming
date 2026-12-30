@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import os
 import sys
 import unittest
 import zipfile
@@ -57,7 +58,8 @@ class Strings(unittest.TestCase):
 
     def test_a_quote_in_a_member_name_cannot_end_the_quoted_name(self):
         _, out, _ = run(zip_of([("it's \"x\" \\ y.txt", b"1")]))
-        self.assertIn('member "it\'s \\"x\\" \\\\ y.txt": 1 bytes, not a circuit file', out)
+        kept = "/" if os.sep == "\\" else "\\\\"  # zipfile itself turns a backslash into / on Windows
+        self.assertIn('member "it\'s \\"x\\" ' + kept + ' y.txt": 1 bytes, not a circuit file', out)
 
     def test_an_error_line_on_stderr_is_cut(self):
         err = io.StringIO()
