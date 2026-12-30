@@ -36,7 +36,7 @@ Guide, and Modbus over Serial Line (modbus.org). Platform mappings are in
 | 04 | Read Input Registers | 1–125 |
 | 05 | Write Single Coil | – |
 | 06 | Write Single Register | – |
-| 08 | Diagnostics | serial only |
+| 08 | Diagnostics | serial only in the protocol; the M262 TCP server lists it too |
 | 15 | Write Multiple Coils | 1–1968 |
 | 16 | Write Multiple Registers | 1–123 |
 | 22 | Mask Write Register | – |

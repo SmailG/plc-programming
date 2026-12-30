@@ -68,7 +68,8 @@ ST_MARKER = re.compile(rb":=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[
 
 
 # A StringTemplate definition, `name(args) ::= <<`. A `::=` elsewhere can be a comment or a string in ST.
-TEMPLATE = re.compile(rb'^[ \t]*@?[A-Za-z_][\w./]*[ \t]*(?:\([^\r\n]*?\)[ \t]*)?::=[ \t]*(?:<<|<%|"|\[)', re.M)
+TEMPLATE = re.compile(rb'^(?:\xef\xbb\xbf)?[ \t]*@?[A-Za-z_][\w./]*[ \t]*(?:\([^\r\n]*?\)[ \t]*|\([^()]{0,1000}\)[ \t]*)?'
+                      rb'::=\s*(?:<<|<%|"|\[)', re.M)
 
 
 def detect(path: Path) -> str | None:

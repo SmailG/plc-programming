@@ -73,12 +73,17 @@ class XmlError(Exception):
 _CJK = re.compile(rb"""\s*<\?xml[^>]{0,80}?\bencoding\s*=\s*["'](gb2312|gbk|gb18030|big5|shift_jis|euc-jp|euc-kr)["']""", re.I)
 
 
+# Files often declare the older name but hold characters of its superset, which the strict codec would lose.
+_SUPERSET = {"gb2312": "gb18030", "gbk": "gb18030", "shift_jis": "cp932", "euc-kr": "cp949"}
+
+
 def _expat_input(data: bytes) -> tuple[bytes, str | None]:
     """The data and the encoding to give expat; None leaves it to the XML declaration."""
     match = _CJK.match(data)
     if match is None:
         return data, None
-    return data.decode(match.group(1).decode("ascii"), errors="replace").encode("utf-8"), "utf-8"
+    name = match.group(1).decode("ascii").lower()
+    return data.decode(_SUPERSET.get(name, name), errors="replace").encode("utf-8"), "utf-8"
 
 
 def parse_bytes(data: bytes) -> Node:

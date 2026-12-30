@@ -181,8 +181,8 @@ IF rSpan <> 0.0 THEN
 END_IF;
 // too far below the live zero, underflow or overflow -> fault; the threshold is signal-type specific
 xWireBreak := INT_TO_REAL(iRaw) < INT_TO_REAL(iRawMin) - rSpan / 10.0
-              OR iRaw = -32768
-              OR iRaw >= iRawFault;
+              OR (iRawMin > -32768 AND iRaw = -32768)          // only where it lies outside the nominal range
+              OR (iRawFault > iRawMax AND iRaw >= iRawFault);
 rValue := LIMIT(rEuMin, rValue, rEuMax);
 
 // hysteresis: set above the limit, clear below the limit minus hysteresis
@@ -208,6 +208,10 @@ END_FUNCTION_BLOCK
 use a nominal 0…27648. Take the real numbers from the module documentation, not from
 this template. A Siemens 4–20 mA input reports a broken wire as **32767** with wire-break diagnostics enabled and
 -32768 with them disabled (ET 200SP AI 4xI manual A5E03551866-AG, table B-6), so checking only for a low value misses it.
+
+**`xHiHi` and `xLoLo` are blocked while `xWireBreak` is TRUE**, also on a real overflow, so alarm on `xWireBreak` itself
+and decide the safe reaction there. On a module whose nominal range reaches 32767 a fault cannot be told from full
+scale by value: use the channel status instead.
 
 ## Latched alarm with acknowledge
 

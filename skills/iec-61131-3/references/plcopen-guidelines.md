@@ -36,7 +36,7 @@ listed here, read the document.
 | CP13 | High | No direct or indirect recursion |
 | CP14 | High | Single point of exit; use `RETURN` only to return a function value |
 | CP16 | High | Tasks call only PROGRAM POUs, not FBs |
-| CP20 | Medium | Call each FB instance once per cycle |
+| CP20 | Medium | Call each FB instance at most once per cycle; the call may be conditional |
 | CP27 | Low | Avoid deprecated features: BCD, JUMP, task-to-FB association |
 | L5 | Medium | In LD, a coil should not be followed by a contact |
 | L7 | High | Close simultaneous divergent SFC paths correctly |

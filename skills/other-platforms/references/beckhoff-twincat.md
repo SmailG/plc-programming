@@ -4,7 +4,7 @@
 
 - **3.1 Build 4026** is the current mainline. It brought package-managed setup and a
   VS 2022 shell. Build 4024 was its predecessor.
-- **TwinCAT PLC++** was announced for the end of 2025. It stores code "in plain text at
+- **TwinCAT PLC++** was announced for the end of 2025 and later planned for Q3 2026. It stores code "in plain text at
   file level", adds a command-line compiler, is "almost fully compliant with the fourth
   edition of IEC 61131-3", ships a converter, and runs alongside the classic PLC. Its GA
   status, file extensions and name are unverified, so check with the user before assuming it.

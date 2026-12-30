@@ -529,6 +529,11 @@ class XmlEntityGuard(unittest.TestCase):
         doc = f'<!DOCTYPE project [<!ENTITY e "lol"><!ATTLIST project a CDATA "&e;">]>\n<project xmlns="{TC6_NS}"/>'
         self.assertEqual(sniff_root(self.write("a.xml", doc)), ("", ""))
 
+    def test_gbk_characters_in_a_file_that_declares_gb2312_keep_their_names_apart(self):
+        doc = '<?xml version="1.0" encoding="gb2312"?><r a="\u4e17" b="\u4fb3"/>'
+        node = parse_bytes(doc.encode("gbk"))
+        self.assertEqual((node.attrib["a"], node.attrib["b"]), ("\u4e17", "\u4fb3"))
+
     def test_utf16_plcopen_with_an_entity_is_treated_like_a_utf8_one(self):
         doc = self.PLCOPEN_ENTITY.replace('encoding="utf-8"', 'encoding="utf-16"')
         path = self.write("a.xml", "")
@@ -697,6 +702,10 @@ class CliAndHook(unittest.TestCase):
             "template.st": "main(name) ::= <<\n<if(name)>if $name$ then<endif>\n>>\n",
             "script.st": "js(name) ::= <<\nfunction $name$() {\n  var x = 1;\n  if (x) { type = 2; }\n}\n>>\n",
             "empty.st": "",
+            "body_on_next_line.st": "main(name) ::=\n<<\nIF <name> THEN\n>>\n",
+            "args_on_two_lines.st": "main(name,\n  x) ::= <<\nIF <name> THEN\n>>\n",
+            "bom.st": "\ufeffmain(name) ::= <<\nIF <name> THEN\n>>\n",
+            "java_class.st": "outputFile(name,\n  members) ::=\n<<\npublic class A { x := 1; }\nCLASS B\n>>\n",
             "assign_in_template.st": "m(name, args) ::= <<\nmethod x\n  y := <args>\n  IF a THEN\n>>\n",
             "shift_jis.xml": '<?xml version="1.0" encoding="shift_jis"?><resources/>',
             "unknown_encoding.xml": '<?xml version="1.0" encoding="no-such-1"?><resources/>',

@@ -8,6 +8,7 @@
 | P&ID 1.4 | 2024-12-12 | Proteus 4.2.0 |
 | Process 1.0 | 2023-12 | – |
 | **DEXPI 2.0** | **2025-10-10** | **DEXPI XML**, which replaces Proteus and merges P&ID 1.4 with Process 1.0 (P&ID, PFD, BFD) |
+| DEXPI 2.0.1 | 2026-09 | same format; the current version (dexpi.org) |
 
 The specifications are licensed CC BY 4.0: <https://gitlab.com/dexpi/Specification>.
 

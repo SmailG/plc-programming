@@ -12,7 +12,7 @@ flavour and which CODESYS SP is underneath.** Libraries, devices and some menus 
 - **CODESYS 4** 1.0 (2026-09-24) is a web IDE that reuses the V3 compilers with textual storage; ST and LD only.
   It looks like the product announced as CODESYS go! (inference).
 - **The Python 2 / IronPython scriptengine will not be upgraded.** A new scripting
-  solution is planned as part of CODESYS go!.
+  solution was planned as part of CODESYS go!; whether CODESYS 4 has it is unverified.
 
 ## Storage and exchange
 
