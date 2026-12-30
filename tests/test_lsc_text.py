@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import sys
-import time
 import unittest
 from pathlib import Path
 
@@ -17,6 +16,7 @@ from lscstream.container import parse_stream  # noqa: E402
 from lscstream.logospec_text import write_logospec  # noqa: E402
 
 from lsc_circuit_synth import B, In, circuit_bytes  # noqa: E402
+from linear_support import cpu_clock  # noqa: E402
 
 HUGE = 4_000_000        # characters; escaping all of them takes over a second
 CPU_BUDGET = 0.25       # seconds of CPU for a call that must not look past its limit
@@ -71,9 +71,9 @@ class WorkDoesNotGrowWithTheString(unittest.TestCase):
     """Slice first, transform after: a string that many blocks share must cost the same for each of them."""
 
     def cpu(self, call) -> float:
-        start = time.process_time()
+        start = cpu_clock()
         call()
-        return time.process_time() - start
+        return cpu_clock() - start
 
     def test_safe_text_and_quote_text_look_only_at_the_limit(self):
         text = "\n" * HUGE

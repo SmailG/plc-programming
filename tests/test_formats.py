@@ -10,14 +10,15 @@ import json
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "scripts"))
+sys.path.insert(0, str(HERE))
 
 import plc_validate  # noqa: E402
+from linear_support import cpu_clock  # noqa: E402
 from plccheck.st import lint_st  # noqa: E402
 from plccheck.xmlutil import XmlError, parse_bytes, sniff_root  # noqa: E402
 
@@ -591,9 +592,9 @@ class XmlTextJoinScaling(unittest.TestCase):
         data = (f'<project xmlns="{TC6_NS}"><a>' + "x&lt;" * n + "</a></project>").encode()
         best = float("inf")
         for _ in range(self.RUNS):
-            start = time.process_time()
+            start = cpu_clock()
             parse_bytes(data)
-            best = min(best, time.process_time() - start)
+            best = min(best, cpu_clock() - start)
         return best
 
     def test_text_join_time_grows_linearly_with_the_chunk_count(self):
@@ -628,9 +629,9 @@ class StNestingScaling(unittest.TestCase):
     def best_of_runs(self, src: str) -> float:
         best = float("inf")
         for _ in range(self.RUNS):
-            start = time.process_time()
+            start = cpu_clock()
             lint_st(src)
-            best = min(best, time.process_time() - start)
+            best = min(best, cpu_clock() - start)
         return best
 
     def test_lint_time_grows_linearly_with_the_nesting_depth(self):
