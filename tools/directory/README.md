@@ -19,30 +19,37 @@ Three commands you run yourself:
 | Command | What it does |
 |---|---|
 | `/plc-programming:new-pou` | scaffolds a program unit for the platform and format you choose |
-| `/plc-programming:review` | has a read-only agent review PLC code and rank what it finds |
+| `/plc-programming:review` | has an agent review PLC code without changing it, and rank what it finds |
 | `/plc-programming:validate` | runs the validator on your files and explains the findings |
 
 ## What it runs on your computer
 
 Nothing runs by itself: this edition has no hooks and no MCP server. Claude runs the scripts below
-when a task calls for them, and asks first unless your settings already allow it. They need
-Python 3.9 or later, use only its standard library, and send nothing over the network.
+when a task calls for them, and asks first unless your settings already allow it. The two
+exceptions are `/plc-programming:validate`, which may run the validator without asking, and
+`/plc-programming:review`, which may also read the plugin's own `skills` folder. The Python scripts
+need Python 3.9 or later, use only its standard library, and make no network requests.
 
 - **Validator** (`plc_validate.py`): reads the PLC files you point it at and prints findings. It
-  writes nothing. If you pass an XSD schema, it calls `xmllint` or `lxml` when you have one.
-  `/plc-programming:validate` is allowed to run this one script without asking.
+  writes nothing. If you pass an XSD schema, it calls `xmllint` or `lxml` when you have one, with
+  network access off.
 - **File readers** for CODESYS and Machine Expert `.project` files, LOGO!Soft Comfort `.lsc` files
   and WinCC 7 archive blocks: they read the file you name. They write only to an output file or
-  folder you ask for.
+  folder you ask for. `wincc_latest_block.py` only prints an SQL query and checks a saved dump.
 - **WinCC tag reader** (`wincc_runtime_tags.ps1`, Windows PowerShell): reads the current value of
-  the tags you name from a WinCC Runtime on the same computer. It never writes a tag.
+  the tags you name from a WinCC Runtime on the same computer. It never writes a tag. It is
+  started with `-ExecutionPolicy Bypass` for that one process, because the script is not signed.
+
+For a WinCC archive, Claude may also guide you to attach a copy of it to a separate SQL Server that
+you name, and to query that copy with Microsoft's `sqlcmd`.
 
 ## Limits
 
 - **The validator is a structural check, not a compiler or a safety assessment.** Compile in the
   vendor's IDE and test on a simulator or the machine, with people clear of it, before production.
 - The `.project`, `.lsc` and WinCC archive formats are undocumented. The readers are
-  reverse-engineered, and mark or refuse what they cannot read.
+  reverse-engineered: they mark or refuse most of what they cannot read, but a damaged file can
+  still give a wrong value.
 - Reference facts name their source, or say that they are unverified. If your version is newer
   than the one documented, Claude is told to ask you instead of assuming.
 

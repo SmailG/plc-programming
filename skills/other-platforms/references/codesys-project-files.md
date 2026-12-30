@@ -248,6 +248,6 @@ evidence tier: a timestamp match is a coincidence candidate until a CodeId confi
   coil and empty-slot records of the earlier tree decoder (offset, kind, names, box id); 5
   differ only in the label for modifier 32, and the reader found 35 more empty slots, which
   the earlier tool's pattern missed.
-- The tests in `tests/test_codesys_project.py` and `tests/test_codesys_tools.py` use **synthetic** projects built from this
+- The reader's tests, in the GitHub repository, use **synthetic** projects built from this
   layout. They show the reader implements what is written here; they do not show that the
   layout matches every file the IDE produces.

@@ -228,7 +228,7 @@ concatenated blocks had no gap).
 
 ## Tests
 
-`tests/test_wincc_binvalues.py` builds **synthetic** blocks with a small encoder written from this
+The decoder's test, in the GitHub repository, builds **synthetic** blocks with a small encoder written from this
 page: each value code, a chunk split at 1023 samples, a quality change, short and long history
 references, the daylight-saving bit set and clear, and the rejected inputs (checksum, length,
 value code, chunk header, padding, truncation). The encoder is the same author's reading of the

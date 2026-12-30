@@ -7,6 +7,12 @@ branch=directory
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# A run for an older commit (tests that finished late, or a re-run) must not put old content back.
+if [ "$(git rev-parse HEAD)" != "$(git ls-remote origin refs/heads/main | cut -f1)" ]; then
+  echo "skipped: this commit is not the tip of main"
+  exit 0
+fi
+
 python3 tools/directory/build.py "$work/out"
 export GIT_INDEX_FILE="$work/index"
 git --work-tree="$work/out" add --all --force .

@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Runs on main go one after the other, so the newest commit is the last to publish the directory edition.
+concurrency:
+  group: test-${{ github.event_name == 'push' && github.ref || github.run_id }}
+
 jobs:
   test:
     # Pinned: ubuntu-latest moves to Ubuntu 26 on 2026-10-19, which may not offer Python 3.9.
@@ -51,7 +55,6 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    concurrency: publish-directory-edition
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Push the built edition to the directory branch

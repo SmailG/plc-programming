@@ -105,7 +105,7 @@ def detect(path: Path) -> str | None:
 
 def run_xsd(path: Path, xsd: Path) -> list[Finding]:
     if shutil.which("xmllint"):
-        proc = subprocess.run(["xmllint", "--noout", "--schema", str(xsd), str(path)], capture_output=True, text=True)
+        proc = subprocess.run(["xmllint", "--nonet", "--noout", "--schema", str(xsd), str(path)], capture_output=True, text=True)
         out = []
         for line in proc.stderr.splitlines():
             if " validates" in line or not line.strip():
@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("paths", nargs="*")
     ap.add_argument("--format", choices=FORMATS, help="skip auto-detection")
-    ap.add_argument("--xsd", type=Path, help="also validate XML against this schema (xmllint or lxml)")
+    ap.add_argument("--xsd", type=Path, help="also validate XML against this schema (xmllint or lxml; imported schemas must be local files)")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--strict", action="store_true", help="warnings fail the run")
     ap.add_argument("--hook", action="store_true", help="run as a Claude Code or Antigravity PostToolUse hook")

@@ -2,7 +2,7 @@
 
 Observed on public sample files, not taken from a Siemens document. A mapping is listed in
 skills/siemens-logo/references/lsc-reader.md with whether an oracle file (a PDF print, a screenshot or a README
-beside a sample) confirmed it. TERMINALS is pinned to functions.md by tests/test_lsc_circuit_tables.py.
+beside a sample) confirmed it. TERMINALS is pinned to functions.md by a test (test_lsc_circuit_tables.py).
 """
 
 from __future__ import annotations

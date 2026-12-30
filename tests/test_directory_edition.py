@@ -1,11 +1,13 @@
 """The edition for Anthropic's directory: no hooks, nothing missing, and within the directory's file rules.
 
-The rules are from https://claude.com/docs/plugins/pre-submission-checklist (read 2026-12-30).
+The file rules are from https://claude.com/docs/plugins/pre-submission-checklist (read 2026-12-30),
+the icon's from the advice that `claude plugin validate` 2.1.358 prints when a plugin has none.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import struct
@@ -21,6 +23,8 @@ sys.path.insert(0, str(ROOT / "tools" / "directory"))
 from build import build  # noqa: E402
 
 LINK = re.compile(r"\]\(([^)\s#]+)(?:#[^)]*)?\)")
+# A path in backticks. It may be relative to the plugin, the file, or the skill that the sentence names.
+CODE_PATH = re.compile(r"`((?:agents|assets|docs|evals|hooks|references|scripts|skills|tests)/[^`\s*<>]+)`")
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
 
 
@@ -35,10 +39,13 @@ class DirectoryEdition(unittest.TestCase):
 
     def test_nothing_in_it_can_run_by_itself(self):
         self.assertEqual([p for p in self.paths if "hooks" in p or p.endswith(".mcp.json")], [])
-        self.assertFalse({"hooks", "mcpServers", "lspServers"} & set(self.manifest))
+        self.assertLessEqual(set(self.manifest), {
+            "$schema", "name", "version", "description", "author", "homepage", "repository", "license",
+            "keywords", "icon", "documentationUrl", "supportUrl"}, "a new key may declare something that runs")
         for path in [*self.out.glob("skills/*/SKILL.md"), *self.out.glob("agents/*.md")]:
-            front = path.read_text(encoding="utf-8").split("---", 2)[1]
-            self.assertNotRegex(front, r"(?m)^(hooks|mcpServers):", path.name)
+            text = path.read_text(encoding="utf-8")
+            self.assertNotRegex(text.split("---", 2)[1], r"(?m)^(hooks|mcpServers):", str(path))
+            self.assertNotRegex(text, r"!`|(?m:^```!)", f"{path} runs a command when it loads")
 
     def test_it_has_every_skill_agent_and_script(self):
         tracked = subprocess.run(["git", "ls-files", "skills", "agents", "scripts"], cwd=ROOT,
@@ -56,6 +63,14 @@ class DirectoryEdition(unittest.TestCase):
                 full = (path.parent / target).resolve()
                 self.assertTrue(full.is_relative_to(self.out.resolve()) and full.exists(), f"{path.name}: {target}")
         self.assertGreater(checked, 50)
+
+    def test_every_path_in_backticks_exists(self):
+        bases = [self.out, *self.out.glob("skills/*")]
+        found = [(path, target) for path in self.out.rglob("*.md")
+                 for target in CODE_PATH.findall(path.read_text(encoding="utf-8"))]
+        self.assertGreater(len(found), 5)
+        for path, target in found:
+            self.assertTrue(any((base / target).exists() for base in [*bases, path.parent]), f"{path.name}: {target}")
 
     def test_files_are_within_the_sizes_that_need_no_reviewer(self):
         files = [p for p in self.out.rglob("*") if p.is_file()]
@@ -85,6 +100,58 @@ class DirectoryEdition(unittest.TestCase):
     def test_a_folder_with_files_in_it_is_refused(self):
         with self.assertRaises(SystemExit):
             build(self.out)
+
+
+@unittest.skipIf(os.name == "nt", "CI publishes from Linux")
+class Publish(unittest.TestCase):
+    """publish.sh against a local bare repository standing in for GitHub."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        for who in ("AUTHOR", "COMMITTER"):
+            self.env.update({f"GIT_{who}_NAME": "t", f"GIT_{who}_EMAIL": "t@example.com"})
+        self.remote, self.work = self.tmp / "remote.git", self.tmp / "work"
+        self.git(self.tmp, "init", "-q", "--bare", str(self.remote))
+        self.work.mkdir()
+        listed = subprocess.run(["git", "ls-files", "-z", "--", "tools/directory", ".claude-plugin", "LICENSE", "agents",
+                                 "skills/validate", "scripts/plc_validate.py"], cwd=ROOT, capture_output=True, check=True)
+        for rel in filter(None, listed.stdout.decode().split("\0")):
+            (self.work / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / rel, self.work / rel)
+        self.git(self.work, "init", "-q", "-b", "main")
+        self.git(self.work, "remote", "add", "origin", str(self.remote))
+        self.old = self.commit("one")
+
+    def git(self, where, *args):
+        return subprocess.run(["git", *args], cwd=where, env=self.env, capture_output=True, text=True, check=True).stdout.strip()
+
+    def commit(self, licence):
+        (self.work / "LICENSE").write_text(licence, encoding="utf-8")
+        self.git(self.work, "add", "-A")
+        self.git(self.work, "commit", "-q", "-m", licence)
+        self.git(self.work, "push", "-q", "origin", "main")
+        return self.git(self.work, "rev-parse", "HEAD")
+
+    def publish(self):
+        r = subprocess.run(["bash", "tools/directory/publish.sh"], cwd=self.work, env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def published(self):
+        return self.git(self.remote, "show", "directory:LICENSE"), int(self.git(self.remote, "rev-list", "--count", "directory"))
+
+    def test_it_publishes_a_change_once_and_never_an_older_commit(self):
+        self.publish()
+        self.assertEqual(self.published(), ("one", 1))
+        self.assertIn("up to date", self.publish())
+        self.commit("two")
+        self.publish()
+        self.assertEqual(self.published(), ("two", 2))
+        self.git(self.work, "checkout", "-q", self.old)
+        self.assertIn("skipped", self.publish())
+        self.assertEqual(self.published(), ("two", 2))
 
 
 if __name__ == "__main__":
