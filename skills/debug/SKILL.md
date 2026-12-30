@@ -1,14 +1,10 @@
 ---
 name: debug
 description: >-
-  Diagnose misbehaving PLC programs and machines by conversation: a timer that never
-  finishes, an output that flickers or will not switch, a stuck SFC step or state machine,
-  wrong analog values, lost retain data after download, watchdog/cycle-time faults, Modbus
-  or OPC UA values that are off by one or byte-swapped, intermittent faults. Guides
-  evidence gathering (online values, watch/trace, diagnostic buffer), maps symptoms to
-  known PLC failure patterns, and proposes minimal, safe fixes. Use whenever the user
-  reports that PLC logic, a sequence, a device or PLC communication does not behave as
-  expected, on any platform (Siemens, Schneider, CODESYS, TwinCAT, Rockwell, ABB).
+  Diagnose PLC programs and machines that misbehave: a timer that never finishes, a
+  flickering output, a stuck sequence, wrong analog, Modbus or OPC UA values, data lost
+  after a download, watchdog faults, intermittent faults. Use whenever PLC logic or a
+  device does not behave as expected, on any platform.
 ---
 
 # Debugging PLC programs

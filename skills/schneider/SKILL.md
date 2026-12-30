@@ -1,15 +1,10 @@
 ---
 name: schneider
 description: >-
-  Schneider Electric PLC programming: EcoStruxure Machine Expert (CODESYS-based; Modicon
-  M241/M251/M262 logic and motion; V2.5/V2.6 platform changes), EcoStruxure Control
-  Expert 16.x (ex-Unity Pro; M340/M580 incl. HSBY and Safety; MAST/FAST/AUX, DFB/DDT,
-  %MW/%S/%SW), Machine Expert – Basic (M221) and Automation Expert (IEC 61499). Covers
-  tasks and watchdogs, retain/persistent behaviour on download, online change, OPC UA
-  server/client and Symbol Configuration, Modbus TCP/RTU (READ_VAR/WRITE_VAR, ADDM, unit
-  IDs, 4x↔%MW), EtherNet/IP, MQTT, TCP/UDP, PLC_R diagnostics, cybersecurity defaults and
-  exchange files (XEF/XSY/PLCopenXML). Use whenever the target is a Schneider/Modicon
-  controller or Machine Expert/Control Expert/SoMachine/Unity Pro is mentioned.
+  Schneider Electric / Modicon PLCs: EcoStruxure Machine Expert, ex SoMachine (M241, M251, M262),
+  Control Expert, ex Unity Pro (M340, M580), Machine Expert - Basic (M221). Tasks, retain
+  and downloads, OPC UA, Modbus, EtherNet/IP, diagnostics, XEF/XSY files. Use whenever the
+  target is one of these controllers or tools.
 ---
 
 # Schneider Electric: Machine Expert, Control Expert, Automation Expert

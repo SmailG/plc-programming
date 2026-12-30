@@ -1,12 +1,10 @@
 ---
 name: siemens-logo
 description: >-
-  Siemens LOGO! small controllers (0BA6, 0BA7, LOGO! 8 / 0BA8; LOGO! 9 facts only, no validator support):
-  design, write, review and debug FBD circuit programs for LOGO! Basic and expansion modules
-  (230RC, 12/24RC, DM8/DM16, AM2), function blocks and memory limits, retentivity, relay outputs,
-  and LOGO!Soft Comfort. Delivers a plain-text circuit spec (.logospec) the user enters in
-  Soft Comfort, never a .lsc file, validates it, and reads a plain .lsc into a spec. Use whenever the target is a LOGO!, an
-  order number 6ED1052 / 6ED1055, or Soft Comfort. For S7-1200/1500 and TIA Portal use `siemens`.
+  Siemens LOGO! controllers (0BA6, 0BA7, LOGO! 8; LOGO! 9 facts only): design, review and
+  debug FBD circuits, delivered as a checked text circuit spec (.logospec) to enter in
+  Soft Comfort; reads plain .lsc files. Use for any LOGO!, order numbers 6ED1052 /
+  6ED1055, or LOGO!Soft Comfort.
 ---
 
 # Siemens LOGO!

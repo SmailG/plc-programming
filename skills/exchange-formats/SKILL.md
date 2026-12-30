@@ -1,15 +1,9 @@
 ---
 name: exchange-formats
 description: >-
-  Read, write, convert and validate vendor-neutral PLC and engineering exchange files.
-  Covers PLCopen XML (TC6 v2.0 tc6_0200 and v2.01 tc6_0201: project/fileHeader/
-  contentHeader/types/pous/instances, interface variables, ST/IL bodies in XHTML, LD/FBD/SFC
-  graphs with localId/connection/refLocalId, and vendor addData), IEC 61131-10:2019 (which
-  is a different schema, not v2.01 renamed), AutomationML IEC 62714 and CAEX IEC 62424
-  (InstanceHierarchy, PLCopenXMLInterface refURI links, logic via Part 4), and DEXPI P&ID
-  data (Proteus 1.x PlantModel, DEXPI 2.0, ISO 15926) for deriving I/O lists and control
-  modules. Use when a file is .xml/.aml/.amlx from PLCopen, CODESYS, TwinCAT, Machine
-  Expert, AutomationML or DEXPI, or when moving logic between PLC tools.
+  Read, write and validate vendor-neutral engineering files: PLCopen XML (TC6 v2.0/v2.01),
+  IEC 61131-10, AutomationML/CAEX, DEXPI P&ID data (Proteus XML; I/O lists from it). Use
+  for .xml, .aml or .amlx files of these formats, or when moving logic between PLC tools.
 ---
 
 # Exchange formats: PLCopen XML, IEC 61131-10, AutomationML, DEXPI

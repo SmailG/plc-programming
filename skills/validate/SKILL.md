@@ -1,6 +1,8 @@
 ---
 name: validate
-description: Run the plugin's structural validator on PLC files or directories (ST/SCL, PLCopen XML, IEC 61131-10, SimaticML, SIMATIC SD, TwinCAT, L5X/L5K, Control Expert XEF, IEC 61499, AutomationML, DEXPI, CSV, LOGO! .logospec circuit specs) and explain the findings.
+description: >-
+  Run the plugin's structural validator on PLC files or directories and explain the
+  findings.
 argument-hint: "[paths...] [--xsd schema.xsd] [--strict]"
 disable-model-invocation: true
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" *)

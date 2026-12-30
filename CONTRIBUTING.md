@@ -45,6 +45,8 @@ privately, as described in [SECURITY.md](SECURITY.md). Pull requests use the tem
 - **Test fixtures for the WinCC archive decoder are synthetic too.** Never commit real block
   bytes, decoded values, tag names, segment or project names or host names from an archive: it is
   someone's process data. Build blocks with the encoder in the test.
+- **Keep descriptions short.** They sit in the context of every session; a test caps their total.
+  Say what the skill covers and when to use it, and put the detail in the body.
 
 ## Tests
 
@@ -55,7 +57,9 @@ claude plugin eval . --trust-plugin --allow-tools Write Edit "Bash(python3 *)" -
 ```
 
 Read an eval's `Δ` (with plugin minus without), not its score: a case the baseline already
-passes shows nothing about the plugin. See the README for the macOS eval workaround.
+passes shows nothing about the plugin. After changing a skill's `description`, run the trigger
+cases, which check that the right skill still loads (they need no baseline):
+`claude plugin eval . --trust-plugin --tag trigger --ablation none --no-publish`. See the README for the macOS eval workaround.
 
 ### Mutation tests
 

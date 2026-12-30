@@ -68,6 +68,13 @@ class SkillFrontmatter(unittest.TestCase):
                 body = path.read_text(encoding="utf-8")
                 self.assertLess(body.count("\n"), 500, "keep SKILL.md under 500 lines")
 
+    def test_the_descriptions_stay_cheap(self):
+        # Descriptions sit in the context of every session. 4,200 characters came to about 1,900 tokens in
+        # `claude plugin details`; Claude Code highlights 2,000 and more.
+        parts = {p: len(str(frontmatter(p)["description"]) + str(frontmatter(p).get("when_to_use", "")))
+                 for p in [*(ROOT / "skills").glob("*/SKILL.md"), *(ROOT / "agents").glob("*.md")]}
+        self.assertLessEqual(sum(parts.values()), 4200, parts)
+
     def test_agents(self):
         for path in sorted((ROOT / "agents").glob("*.md")):
             with self.subTest(agent=path.name):
@@ -107,6 +114,19 @@ class Permissions(unittest.TestCase):
         self.assertGreaterEqual(len(named), 4)
         for name in named:
             self.assertTrue((ROOT / "skills" / name / "SKILL.md").is_file(), name)
+
+
+class Evals(unittest.TestCase):
+    def test_every_skill_claude_can_load_has_an_eval_that_checks_it_loads(self):
+        graders = [p.read_text(encoding="utf-8") for p in (ROOT / "evals").glob("*/graders/*.md")]
+        patterns = [re.search(r"^input_match: '(.*)'$", g, re.M) for g in graders if "tool: Skill" in g and "max: 0" not in g]
+        self.assertTrue(patterns and all(patterns))
+        names = [p.parent.name for p in sorted((ROOT / "skills").glob("*/SKILL.md"))
+                 if frontmatter(p).get("disable-model-invocation") != "true"]
+        accepted = [{n for n in names if re.search(m.group(1), '{"skill": "plc-programming:%s"}' % n)} for m in patterns]
+        for name in names:
+            with self.subTest(name):  # a grader that accepts another skill too would hide that this one stopped loading
+                self.assertIn({name}, accepted)
 
 
 class ReferenceContents(unittest.TestCase):

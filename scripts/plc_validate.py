@@ -58,11 +58,12 @@ HOOK_SKIP = {"csv"}
 XML_MARKER = re.compile(rb"plcopen\.org/xml|www\.iec\.ch/public/TC65|siemens\.com/automation"
                         rb"|<(?:[^\s<>/:]+:)?(?:SW\.|(?:Engineering|TcPlcObject|RSLogix5000Content|FEFExchangeFile"
                         rb"|VariablesExchangeFile|FBType|AdapterType|SubAppType|CAEXFile|PlantModel)\b)")
-# `::=` defines a StringTemplate template and is not in ST. THEN, and a declaration keyword that starts a line, count in
-# capitals only ("then" and "type" are English words); in lower case a declaration needs its whole form. The bytes
-# before the keyword are blanks or a byte order mark.
-ST_MARKER = re.compile(rb"(?<!:):=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])"
-                       rb"|^[ \t\xef\xbb\xbf\xfe\xff]*(?:(?:PROGRAM|FUNCTION|TYPE|VAR|INTERFACE|CONFIGURATION)\b"
+# THEN, CASE and a declaration keyword that starts a line count in capitals only ("then" and "type" are English
+# words); in lower case a declaration needs its whole form. The bytes before the keyword are blanks or a byte order
+# mark. `::=` defines a StringTemplate template and is not in ST: looks_like_plc rejects a file that has it.
+ST_MARKER = re.compile(rb":=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])"
+                       rb"|^[ \t\xef\xbb\xbf\xfe\xff]*(?:(?:PROGRAM|FUNCTION|TYPE|VAR|INTERFACE|CONFIGURATION"
+                       rb"|METHOD|ACTION|CLASS|NAMESPACE)\b|CASE\b[^\r\n]*\bOF\b"
                        rb"|(?i:VAR[ \t]*\r?$|PROGRAM[ \t]+\w+[ \t]*\r?$|(?:FUNCTION|TYPE)[ \t]+\w+[ \t]*:(?!:)))", re.M)
 
 
@@ -177,7 +178,7 @@ def looks_like_plc(path: Path) -> bool:
         return True
     data = path.read_bytes().replace(b"\0", b"")  # UTF-16 text becomes its ASCII characters
     if ext == ".st":
-        return ST_MARKER.search(data) is not None
+        return b"::=" not in data and ST_MARKER.search(data) is not None
     return XML_MARKER.search(data) is not None
 
 
@@ -210,13 +211,16 @@ def hook_main() -> int:
     except (ValueError, RecursionError):  # not JSON, not text, or nested too deep
         return 0
     path = event_path(event)
-    if path is None or not path.is_file():
-        return 0
-    fmt = detect(path)
-    if fmt is None or fmt in HOOK_SKIP:
+    if path is None:
         return 0
     try:
-        if not looks_like_plc(path):
+        if not path.is_file():
+            return 0
+    except (OSError, ValueError):  # a name too long, or with a null byte: no such file
+        return 0
+    try:
+        fmt = detect(path)
+        if fmt is None or fmt in HOOK_SKIP or not looks_like_plc(path):
             return 0
         fmt, findings = check_file(path, fmt)
     except Exception as exc:  # a validator bug must never break the user's edit loop

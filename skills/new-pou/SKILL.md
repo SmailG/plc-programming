@@ -1,6 +1,8 @@
 ---
 name: new-pou
-description: Scaffold a new POU (PROGRAM, FUNCTION_BLOCK, FUNCTION, DUT or GVL) for a chosen platform and file format, validated before delivery.
+description: >-
+  Scaffold a new POU (PROGRAM, FUNCTION_BLOCK, FUNCTION, DUT or GVL) for a platform and
+  file format, and validate it.
 argument-hint: "<kind> <name> [platform/format]"
 disable-model-invocation: true
 ---

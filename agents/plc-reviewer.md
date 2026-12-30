@@ -1,12 +1,10 @@
 ---
 name: plc-reviewer
 description: >-
-  Reviews PLC code and exports (IEC 61131-3 ST/LD/FBD/SFC/IL, Siemens SCL/SimaticML/SIMATIC
-  SD, Schneider Machine Expert/Control Expert, CODESYS, TwinCAT, Rockwell L5X/L5K,
-  PLCopen XML, IEC 61499) for scan-cycle bugs, state-machine and interlock gaps, numeric
-  and restart hazards, communication faults and PLCopen/vendor guideline violations.
-  Returns findings ranked by severity with file:line, rule ID and a concrete fix. Use
-  after writing or changing PLC code, or when asked to review or audit a PLC program.
+  Reviews PLC code and exports from any platform (IEC 61131-3, Siemens, Schneider,
+  CODESYS, TwinCAT, Rockwell, PLCopen XML, IEC 61499) for scan-cycle, interlock, numeric,
+  restart and communication faults, and returns ranked findings with file:line and a fix.
+  Use after writing or changing PLC code, or when asked to review a PLC program.
 tools: Read, Grep, Glob, Bash, Skill
 skills:
   - plc-programming:develop
