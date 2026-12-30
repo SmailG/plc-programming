@@ -27,7 +27,7 @@ are all `LOGO 0BA8` in a spec ([S] preface, p. 3; [H] §1.8, p. 27). When Modbus
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |
 |---|---|---|---|---|
 | Blocks / program bytes / REM | 200 / 3800 / 250 | 400 / 8400 ([M]; [H] §1.5; the help's §5.6.2.2 says 8000) / 250 | 400 / 8500 / 250 | 800 / 12000 / 1024 ([M9] p. 110) |
-| Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | "Interfaces for Ethernet communication" ([M9] p. 14); Modbus unverified |
+| Ethernet, Modbus | none | Ethernet, S7 | Ethernet, S7, Modbus TCP from 8.FS4 | Ethernet, S7, Modbus ([M9] p. 31) |
 | Programmed with | PC cable, Soft Comfort | Ethernet, Soft Comfort | Ethernet, Soft Comfort | Soft Comfort V9.0 or later, then downloaded; no circuit editing on the device ([M9] pp. 23, 126) |
 
 Detail and sources: [references/generations-and-hardware.md](references/generations-and-hardware.md). The 0BA6/0BA7 manual (04/2011) covers both generations, so
@@ -87,13 +87,13 @@ If there is no readable file:
 4. **Basic blocks have four inputs** (XOR two, NOT one). Chain blocks for more; an open AND input reads 1, an open OR input 0.
 5. **230 V inputs are slow** (tens of ms, 4 Hz) and are wired in groups of four on one phase; all four inputs of a DM8 230R on the same phase, and the module on the same phase as the base.
 6. **Relay outputs:** 0.5 Hz with inductive loads, 3 A AC-15 at 230 V (not the 10 A thermal rating), no parallel outputs, 5 A per relay on the DM8 230R.
-7. **After power return:** the device starts in typ. 9 s on 0BA6 and 0BA7 ([M] A.1, p. 320), typ. 1.6 s on 0BA8 ([S] A.1); a power failure can produce an extra edge at special functions; a held button can restart a level-triggered latch (design inference, test it in the simulation).
+7. **After power return:** the device starts in typ. 9 s on 0BA6 and 0BA7 ([M] A.1, p. 320), typ. 1.6 s on 0BA8 ([S] A.1); **24 V transistor outputs pulse at power-on** (up to 100 ms unloaded, [M] p. 67, [S] p. 61); a power failure can produce an extra edge at special functions; a held button can restart a level-triggered latch (design inference, test it in the simulation).
 8. **12/24 V and 24 V DC bases** can use I1, I2, I7, I8 as AI3, AI4, AI1, AI2 (two or four configured); the 230RC has no analog inputs.
 9. **FBD to LAD conversion can raise the block count** past the limit. Keep the master in FBD.
 10. **Programs using 8.FS4 function blocks cannot go to older LOGO! 8 devices**; Modbus and the float/integer converters exist from 8.FS4 ([H] §1.8, p. 27; §5.6.1, p. 445). The validator warns (LG004) on the converters.
 11. **The 0BA7 byte limit differs inside the help** (8400 in §1.5, p. 23, and in [M]; 8000 in §5.6.2.2, p. 451): the validator uses the manual's 8400, so a spec of 8001 to 8400 bytes passes it. Soft Comfort's Determine LOGO! is the authority.
 12. **Expansion modules belong to a series.** The LOGO! 8 modules (`6ED1055-1xxxx-0BA2`) work only with LOGO! 8 bases, and "LOGO! 8 device series are incompatible with any previous device series" ([S] §2.1.4, p. 37, preface, p. 8).
-    The 0BA6 owner's DM8 230R is `6ED1055-1FB00-0BA1` ([M] App. E, p. 363); the DM8 230R `6ED1055-1FB00-0BA2` listed in the 2023 Soft Comfort help ([H] p. 443) is **LOGO! 8 only** ([S] §2.1.4, p. 37). A replacement bought today may be the wrong series: check the suffix for a 0BA6.
+    The 0BA6 owner's DM8 230R is `6ED1055-1FB00-0BA1` ([M] App. E, p. 363); the DM8 230R `6ED1055-1FB00-0BA2` listed in the 2023 Soft Comfort help ([H] p. 443) is **LOGO! 8 only** ([S] §2.1.4, p. 37). The -0BA1 was discontinued in 2021, and the -0BA3 (May 2026) is LOGO! 9 only: check the suffix for a 0BA6.
     Moving to LOGO! 8 means new modules too. The AM2 PT100 is not in the LOGO! 8 module lists ([S] p. 25, p. 37): treat it as unsupported there (the validator refuses it).
 
 ## References

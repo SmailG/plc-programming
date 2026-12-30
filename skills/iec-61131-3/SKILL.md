@@ -26,10 +26,10 @@ platform skill second.
 | `PROPERTY` before Ed.4 | A CODESYS/TwinCAT extension, not in Ed.3 |
 | Octal literals `8#…`, untyped `TRUNC(x)` | Deprecated in Ed.3 and removed in Ed.4 |
 | BCD conversion functions | Deprecated in Ed.4 |
-| REAL→INT conversion | Rounds to nearest, **ties to even**: `REAL_TO_INT(2.5) = 2`. `TRUNC` truncates toward zero |
+| REAL→INT conversion | Rounds to nearest, **ties to even**: `REAL_TO_INT(2.5) = 2`. `TRUNC` truncates toward zero. The CODESYS help documents 5 to 9 as rounded **up** (2.5 gives 3): test on the target |
 | String positions (`MID`, `FIND`, `INSERT`…) | **1-based** |
 | Short-circuit evaluation of AND/OR | Permitted, **not required**. Never rely on it. CODESYS offers `AND_THEN`/`OR_ELSE` for the guaranteed form |
-| Precedence of `-`/`NOT` vs `**` | The standard ranks unary `-`/`NOT` **above** `**`, while CODESYS ranks `**` above them. Parenthesise |
+| Precedence of `-`/`NOT` vs `**` | Ed.3 ranks unary `-`/`NOT` **above** `**` (earlier editions below it), while CODESYS ranks `**` above them. Parenthesise |
 
 State the edition whenever it matters, for example "`USTRING` needs an Ed.4 toolchain".
 Most shipping IDEs in 2026 implement Ed.3 plus vendor extensions.
@@ -49,8 +49,9 @@ Most shipping IDEs in 2026 implement Ed.3 plus vendor extensions.
 - `FUNCTION` has no memory between calls and returns a value. It may not instantiate
   FBs that need state, and it must be deterministic.
 - `FUNCTION_BLOCK` is instantiated and keeps state in its instance. **Call each instance
-  exactly once per scan** (PLCopen CP20), and gate its inputs instead of its call. See
-  the TON trap in the `debug` skill.
+  exactly once per scan**, and gate its inputs instead of its call. See
+  the TON trap in the `debug` skill. (PLCopen CP20 asks only for *at most* once and allows a conditional call; for
+  timers, edges and counters rules ST030–ST033 are stricter.)
 - `PROGRAM` is the top level and is associated with a `TASK`. PLCopen CP16 says tasks
   call only PROGRAMs.
 - `VAR_IN_OUT` is by reference. RETAIN/NON_RETAIN are not allowed on it.

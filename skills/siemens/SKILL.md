@@ -9,16 +9,17 @@ description: >-
 
 # Siemens TIA Portal / SIMATIC S7
 
-## Versions (as of 2026-09)
+## Versions (as of 2026-12)
 
-- **TIA Portal V21** was announced on 2025-11-11. **V20** had reached Update 5 by 03/2026.
+- **TIA Portal V21.1** was released on 2026-11-27. V21 (2025-11-11) is at Update 3, V20 at Update 7.
+  A V21 project saved in V21.1 opens only in V21.1 or later.
 - **SIMATIC SD** (`.s7dcl`/`.s7res`) is the new Git-friendly text format:
-  - LAD, UDT and DB from V20 Update 3.
+  - LAD, UDT and DB from V20; Update 3 changed the format and added VCI support.
   - SCL, FBD, F-FBD, F-DB and mixed blocks from V20 Update 4.
   - V21 extends it further.
   - It does **not** support STL.
-- **SIMATIC AX** is a VS Code-based ST toolchain with apax, OOP and unit tests. It is
-  "Early Access for selected productive use cases". **AX ST is not SCL.**
+- **SIMATIC AX** is a VS Code-based ST toolchain with apax, OOP and unit tests. Its
+  Logic Control Engineering is generally available since 2026-11-17. **AX ST is not SCL.**
 
 Always ask for the exact TIA version and the CPU family, for example "S7-1500, V20 Upd 4".
 Formats, namespaces and the available instructions all depend on them.
@@ -56,17 +57,18 @@ Full format detail, the namespace-version table and the SCL-vs-IEC differences a
 
 1. **An FB interface change re-initialises its instance DBs on download.** Setpoints and
    counters go back to their start values. Plan for download without reinitialization
-   (memory reserve), or, on V21 with S7-1500 FW 4.1, "Keep actual values". Otherwise back
+   (memory reserve), or "Keep actual values" (V21 with S7-1500 FW 4.1;
+   V21.1 also S7-1200 G2 FW 4.2). Otherwise back
    up actual values first.
-2. **Array index out of range:** the S7-1500 goes to STOP unless OB121 or local
-   `GET_ERROR` handles it, while the S7-1200 stays in RUN. ENO is not cleared, so check
+2. **Array index out of range:** the S7-1500 **and the S7-1200 G2** go to STOP unless OB121 or
+   local `GET_ERROR` handles it. Only the S7-1200 G1 logs it and stays in RUN. ENO is not cleared, so check
    indices explicitly.
-3. **Cycle overrun:** OB80 is called. The CPU stops if OB80 is missing, or on a second
-   overrun in the same cycle.
+3. **Cycle overrun:** OB80 is called. A second overrun in the same cycle always stops the CPU. The
+   S7-1500 also stops on the first one if OB80 is missing; for the S7-1200 the sources conflict.
 4. **Temps:** in standard blocks they are undefined until written. Write before you read.
 5. **In SCL, "Set ENO automatically" is off by default.** Programming and I/O access
    errors never reach ENO.
-6. **Forces survive going offline**, and only peripheral I/O can be forced.
+6. **Forces survive going offline**, on the S7-1500 also a power cycle, and only peripheral I/O can be forced.
 7. **Modbus TCP server:** register 0 is the first word of `MB_HOLD_REG`, which clients
    call 40001. Each connection needs its own instance DB and ID.
 8. **PUT/GET** has to be explicitly permitted, and it has no security of its own.

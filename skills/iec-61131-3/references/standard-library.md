@@ -5,7 +5,8 @@
 - **Typed:** `INT_TO_REAL`, `REAL_TO_DINT`, and so on.
 - **Overloaded (Ed.3):** `TO_INT(x)`, `TRUNC_INT(x)`.
 - **REAL → integer rounds to nearest, ties to even:** `REAL_TO_INT(2.5) = 2` and
-  `REAL_TO_INT(-1.5) = -2`. `TRUNC` truncates toward zero.
+  `REAL_TO_INT(-1.5) = -2`. `TRUNC` truncates toward zero. Siemens `ROUND` does the same, but the CODESYS help
+  says a decimal of 5 to 9 is rounded up, so 2.5 gives 3 there. Test on the target.
 - **Narrowing** (DINT→INT, REAL→INT) can overflow. Either `LIMIT` first or check the
   range.
 - **BCD:** `*_BCD_TO_*` and `*_TO_BCD_*` are deprecated in Ed.4.

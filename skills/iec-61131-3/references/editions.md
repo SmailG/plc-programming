@@ -28,8 +28,8 @@ references, name spaces and the object oriented features of classes and function
   with named values.
 - **Statements and FBs:** `CONTINUE`, overloaded `TO_xxx` and `TRUNC_xxx` conversions,
   `ATAN2`, endianness conversions, `DAY_OF_WEEK`, and compare contacts in LD.
-- **Deprecated:** Instruction List, octal literals, untyped `TRUNC`, and the action-block
-  indicator variable in SFC.
+- **Deprecated:** Instruction List, octal literals, untyped `TRUNC`, the action-block
+  indicator variable in SFC, and directly represented variables in the body of POUs and methods (PLCopen CP27).
 
 ## Ed.4 (2025)
 

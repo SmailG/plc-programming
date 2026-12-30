@@ -73,7 +73,7 @@ Ordered roughly by how often each turns out to be the cause.
 | Value jumps or wraps negative | INT/DINT overflow, narrowing conversion, TIME wrap | wider type, `LIMIT`, overflow check |
 | Comparison "never true" | exact `=` on REAL | tolerance |
 | Totaliser stops increasing | REAL precision (about 7 digits): small increments lost in a large sum | LREAL, or split totals |
-| Off by 0.5 | REAL→INT rounds half to even, not up | explicit `TRUNC` or rounding |
+| Off by 0.5 | REAL→INT rounds half to even in the standard, half up in CODESYS | explicit `TRUNC` or rounding |
 | CPU fault or exception | division by zero, array out of range (CODESYS exception, Siemens OB121 or `GetError`, Logix major fault) | guard it |
 
 ## 7. Wrong analog value

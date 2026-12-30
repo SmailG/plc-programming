@@ -23,11 +23,11 @@ The manuals dated 06–07/2026 are "updated for **Control Expert 16.4**". V16.2 
 |---|---|
 | `.STU` | working project; **does not move between Control Expert versions** |
 | `.STA` | archive, created only after the project has been built |
-| **`.XEF`** | full application exchange in XML, possible "at any stage". Use this to move between versions |
+| **`.XEF`** | full application exchange in XML, possible "at any stage". Moves between versions, like `.STA` and `.ZEF`, but **without the DTM configuration**: with DTMs (typical for an M580) use `.ZEF` or `.STA` |
 | `.ZEF` | the XEF plus the global DTM configuration (zipped) |
-| `.XHW` | I/O configuration |
+| `.XHW` | I/O configuration. On the M580 export only: its import "remains forbidden" (33003101.31) |
 | `.XDB` / `.XDD` | DFB (derived FB) / DDT (derived data type) |
-| `.XSY` (also `.SCY`, `.TXT`, `.XVM`) | variables |
+| `.XSY` (also `.SCY`, `.TXT`, `.XVM`) | variables. Only `.XSY` and `.TXT` can be imported |
 | `.XST` `.XLD` `.XBD` `.XSF` `.XIL` | ST / LD / FBD / SFC / IL section exports |
 | `.XTB` `.XCM` `.XCR` `.XFM` | animation table / communication network / runtime screen / functional module |
 | `.ASC` / `.FEF` | Concept / PL7 project imports |

@@ -1,8 +1,8 @@
 """Siemens TIA Portal Openness export XML ("SimaticML") and SIMATIC SD checks.
 
 Namespace versions per TIA version come from genuine exports (see the siemens skill,
-references/simaticml-and-sources.md). TIA refuses to import a namespace version it
-does not expect, so a mismatch is the most expensive mistake in generated SimaticML.
+references/simaticml-and-sources.md). They must fit the file's own Engineering version.
+TIA from V19 also imports files of the three versions before its own.
 """
 
 from __future__ import annotations

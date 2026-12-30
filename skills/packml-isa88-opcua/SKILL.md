@@ -21,7 +21,7 @@ description: >-
 | 5 | Suspended | wait | 14 | Unsuspending | acting |
 | 6 | Execute | acting ("dual") | 15 | Resetting | acting |
 | 7 | Stopping | acting | 16 | Completing | acting |
-| 8 | Aborting | acting | 17 | Complete (one source says renamed "Completed" in 2022) | wait |
+| 8 | Aborting | acting | 17 | Complete ("Completed" in the 2022 edition) | wait |
 
 **How states are left:**
 
@@ -30,7 +30,7 @@ description: >-
 - OPC 30050 adds the superstates 18 = Running and 19 = Cleared.
 
 **`Command.CntrlCmd`** values: 1 Reset, 2 Start, 3 Stop, 4 Hold, 5 Unhold, 6 Suspend,
-7 Unsuspend, 8 Abort, 9 Clear.
+7 Unsuspend, 8 Abort, 9 Clear, 10 Complete (2022 edition).
 
 | Command | Accepted in | Goes to |
 |---|---|---|
@@ -38,15 +38,17 @@ description: >-
 | Start | Idle | Starting → Execute |
 | Hold / Unhold | Execute / Held | Holding → Held / Unholding → Execute |
 | Suspend / Unsuspend | Execute / Suspended | Suspending → Suspended / Unsuspending → Execute |
+| Complete (2022) | Execute, Held, Suspended | Completing → Completed |
 | Stop | any except Stopping, Stopped, Aborting, Aborted, Clearing | Stopping → Stopped |
 | Abort | any except Aborting, Aborted | Aborting → Aborted |
 | Clear | Aborted | Clearing → Stopped |
 
-- Execute leaves on SC through Completing → Complete. A "Complete" command, and Hold
-  from Suspended, exist only as vendor or OPC UA extensions.
+- Execute leaves on SC through Completing → Complete. The 2015 edition has no Complete command and no Hold from
+  Suspended; the 2022 edition has both. Source: Siemens LPMLV2022 V1.0 (12/2022, entry 109821198), Table 1-3 and state
+  table; the TR itself was not read. Ask which edition the line's interface follows.
 - **Unit modes:** 1 Production (formerly "Producing"), 2 Maintenance, 3 Manual, and 4–31
   user-defined. Each mode can disable states. Stopped, Execute and Aborted are mandatory
-  in every mode (sources conflict on Aborted).
+  in every mode (sources conflict on Aborted, and Siemens adds Idle).
 - **PackTags:**
   - `Command`: `UnitMode`, `UnitModeChangeRequest`, `MachSpeed`, `CntrlCmd`,
     `CmdChangeRequest`, `Parameter[]`, `Product[]`, …
@@ -137,8 +139,8 @@ states and the remaining branches are omitted here.
   - Sequence: connect → get namespace index → get handles → read/write loop → release
     handles → disconnect. Release the handles on error paths too.
 - **OPC 30050 v1.01 (2020-11-11)** is the PackML companion specification.
-- **OPC UA FX:** the C2C maintenance release V1.00.04 came out 2026-07-27. Controller to
-  device was still at release-candidate stage in June 2026, so do not promise it.
+- **OPC UA FX:** OPC 10000-81 V1.00.04 is dated 2026-07-15. Controller to
+  device was still at release-candidate stage in November 2026, so do not promise it.
 
 ### Exposing PLC variables
 

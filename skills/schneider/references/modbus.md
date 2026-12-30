@@ -23,8 +23,8 @@ Guide, and Modbus over Serial Line (modbus.org). Platform mappings are in
 - **32-bit values** (DINT, REAL) span two registers, and **the word order is decided by
   the device.** Common orders are ABCD and CDAB. Test with a known value such as
   `16#12345678` or `1.0` = `16#3F800000`.
-- **Schneider:** `DINT AT %MW10` occupies `%MW10`–`%MW11`. Which word is the low word was
-  not stated in the sources read, so verify it.
+- **Schneider:** `DINT AT %MW10` occupies `%MW10`–`%MW11`. On the M340 and M580 the **low
+  word comes first** (Schneider FAQ FA363035). For the M2xx it was not found, so test it.
 
 ## Function codes and limits
 

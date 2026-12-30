@@ -13,7 +13,7 @@ description: >-
 
 - **IEC 61499-1 and -2 are Ed.2.0 (2012-11-07); -4 is Ed.2.0 (2013-01-30).** All three have
   stability date 2028. **No Ed.3 has been published**, so treat any claim of one as wrong.
-- **Eclipse 4diac:** 3.0 was released 2025-12-10 and 3.3 on 2026-09-09. It now releases
+- **Eclipse 4diac:** 3.0 was released 2025-12-10 and 3.4 in December 2026. It now releases
   every three months, has a new ST editor and interpreter, and has all 61131-3 standard
   functions in FORTE.
 - **Schneider EcoStruxure Automation Expert** is 61499-based and adds **CATs** (Composite

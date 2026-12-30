@@ -12,7 +12,7 @@ Where a rule has an ID, cite it: validator `STxxx`/`PXxxx`, `PLCopen CPnn`, or a
 ## A. Scan-cycle semantics
 
 - [ ] Every timer, edge and counter instance is called **once per scan, unconditionally**,
-  with its input gated (ST030–ST033, PLCopen CP20).
+  with its input gated (ST030–ST033; PLCopen CP20 asks only for at most once).
 - [ ] No FB instance is called at two places, or inside a loop.
 - [ ] Every output is written once per scan (PLCopen CP12; Logix rule LX040 for OTE).
   In LD there are no double coils.
@@ -54,9 +54,10 @@ Where a rule has an ID, cite it: validator `STxxx`/`PXxxx`, `PLCopen CPnn`, or a
   out-of-range behaviour as a backstop, not a design.
 - [ ] Integer overflow is prevented or checked: narrowing conversions (DINT→INT,
   REAL→INT), counters and TIME wrap.
-- [ ] The rounding of REAL→INT is understood: it rounds half to even; `TRUNC` truncates.
+- [ ] The rounding of REAL→INT is understood: half to even in the standard and Siemens `ROUND`, half up in the
+  CODESYS help; `TRUNC` truncates.
 - [ ] Analog scaling uses the module's documented raw range, and clamps. Wire break is
-  handled.
+  handled in both directions: a Siemens 4–20 mA input with wire-break diagnostics reads 32767, not a low value.
 
 ## E. Data, memory and restart
 

@@ -9,6 +9,7 @@ and validating it with an explicit format reports XML001.
 
 from __future__ import annotations
 
+import re
 import xml.parsers.expat
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -68,8 +69,21 @@ class XmlError(Exception):
         self.line = line
 
 
+# Expat reads UTF-8, UTF-16 and single-byte encodings. Chinese, Japanese and Korean tools also write these.
+_CJK = re.compile(rb"""\s*<\?xml[^>]{0,80}?\bencoding\s*=\s*["'](gb2312|gbk|gb18030|big5|shift_jis|euc-jp|euc-kr)["']""", re.I)
+
+
+def _expat_input(data: bytes) -> tuple[bytes, str | None]:
+    """The data and the encoding to give expat; None leaves it to the XML declaration."""
+    match = _CJK.match(data)
+    if match is None:
+        return data, None
+    return data.decode(match.group(1).decode("ascii"), errors="replace").encode("utf-8"), "utf-8"
+
+
 def parse_bytes(data: bytes) -> Node:
-    parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
+    data, encoding = _expat_input(data)
+    parser = xml.parsers.expat.ParserCreate(encoding, namespace_separator="}")
     parser.SetParamEntityParsing(xml.parsers.expat.XML_PARAM_ENTITY_PARSING_NEVER)
     root: list[Node] = []
     stack: list[Node] = []
@@ -137,9 +151,10 @@ def sniff_root(path: Path) -> tuple[str, str] | None:
     except OSError:
         return None
     stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
-    if not stripped.startswith(b"<"):
+    if not stripped.startswith((b"<", b"\xff\xfe<\0", b"\xfe\xff\0<")):  # the last two: UTF-16 with its byte order mark
         return None
-    parser = xml.parsers.expat.ParserCreate(namespace_separator="}")
+    head, encoding = _expat_input(head)
+    parser = xml.parsers.expat.ParserCreate(encoding, namespace_separator="}")
     found: list[str] = []
 
     def start(name, _attrs):
@@ -155,7 +170,7 @@ def sniff_root(path: Path) -> tuple[str, str] | None:
         parser.Parse(head, False)
     except StopIteration:
         pass
-    except (_EntityDeclared, ValueError, LookupError):  # or an encoding expat does not read, such as shift_jis
+    except (_EntityDeclared, ValueError, LookupError):  # or an encoding nothing here reads
         return "", ""
     except xml.parsers.expat.ExpatError:
         return None

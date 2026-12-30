@@ -74,6 +74,7 @@ END_TYPE
 - `CONSTANT`.
 - `RETAIN` and `NON_RETAIN`: a warm restart keeps RETAIN values, and a cold restart
   re-initialises them. CODESYS/TwinCAT also have `PERSISTENT`, which survives downloads.
+  **TwinCAT 3 is an exception:** RETAIN also survives reset cold and a download; only reset origin clears it.
 - `AT %IX0.0`, and `R_EDGE`/`F_EDGE` on BOOL inputs.
 - `RETAIN` on an FB or struct instance applies to all of its members. It **cannot be
   applied to individual struct members** in the standard.

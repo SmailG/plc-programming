@@ -15,8 +15,9 @@
   FW ≥ 2.5 the call environment and breakpoints are mutually exclusive.
 - **Watch tables** can modify values, optionally with a trigger.
 - **Force tables** force **only peripheral I/O.**
-  - **A force stays active after you go offline** and must be ended with "Stop forcing".
-  - Forcing is impossible while "Enable peripheral outputs" is active.
+  - **A force stays active after you go offline** and must be ended with "Stop forcing". On the
+    S7-1500 it is stored on the memory card and **survives a power cycle** (STEP 7 V21 help).
+  - Forcing is impossible while "Enable peripheral outputs" is active (that function does not exist on the S7-1500).
   - Always check the force list when behaviour makes no sense.
 - **Breakpoints** exist in SCL and STL on S7-1500.
 - **Trace and logic analyzer** (S7-1500 CPU traces): sample signals over time. This is the
@@ -30,9 +31,10 @@
 - **Local handling:** EN/ENO, the `RET_VAL`/`STATUS`/`ERROR` outputs, and
   `GET_ERROR`/`GET_ERR_ID`.
 - **Global handling:** OB121 (programming error) and OB122 (I/O access error) on
-  S7-1200/1500, and OB85 on S7-300/400.
+  the S7-1500 and S7-1200 G2 (and S7-300/400, with OB85). **The S7-1200 G1 has neither**: use
+  `GET_ERROR`/`GET_ERR_ID`.
 - **Inserting `GET_ERR_ID` into a block disables the system reaction for that block.**
-  It reports only the **first** error. Examples:
+  It reports the **first** error; once that is queried, the next one. Examples:
   - `16#2522`: read error, operand out of range.
   - `16#2503`: invalid pointer.
   - `16#2533`: invalid reference.
@@ -42,11 +44,12 @@
 
 ## S7-specific review checklist
 
-1. **Array index out of range.** The S7-1500 goes to **STOP** (unless OB121 or local
-   `GET_ERROR` handles it). The S7-1200 logs it and stays in RUN. ENO is **not** cleared
-   on either.
-2. **Cycle time exceeded.** This calls OB80, and means STOP if OB80 is missing or on a
-   second overrun in one cycle. Look for unbounded loops, `Serialize`, file and symbol
+1. **Array index out of range.** The S7-1500 and S7-1200 G2 go to **STOP** (unless OB121 or
+   local `GET_ERROR` handles it). Only the S7-1200 G1 logs it and stays in RUN. ENO is **not**
+   cleared.
+2. **Cycle time exceeded.** This calls OB80, and means STOP on a second overrun in one cycle, and on the
+   S7-1500 on the first if OB80 is missing (S7-1200: sources conflict, see
+   [platform-and-structure.md](platform-and-structure.md)). Look for unbounded loops, `Serialize`, file and symbol
    instructions, or large VARIANT loops in the cycle.
 3. **A Temp read before it is written.** It holds garbage in standard blocks and a
    silent 0 in optimized ones.
@@ -106,13 +109,15 @@
 - **Technology objects:** `TO_SpeedAxis`, `TO_PositioningAxis`, `TO_SynchronousAxis`,
   `TO_ExternalEncoder`. **Absolute moves need a homed axis.** The motion OBs are 91 and 92.
 - **`MC_Power`:**
-  - `Axis` is InOut. `Enable` is level-sensitive.
-  - `StopMode`: 0 = emergency ramp, 1 = immediate, 2 = maximum dynamics.
+  - `Axis` is an Input in current versions (InOut in V1). `Enable` is level-sensitive.
+  - `StopMode`: 0 = emergency ramp, 1 = immediate, 2 = maximum dynamics (S7-1500) or
+    emergency stop with jerk control (S7-1200).
   - **Disabling it aborts every job.**
 - **`MC_MoveAbsolute`:**
   - It starts on the **rising edge of `Execute`**.
-  - For Velocity, Acceleration, Deceleration and Jerk, **a value below 0 means "use the
-    TO's dynamic defaults", and 0 is not allowed.**
+  - S7-1500: for Velocity, Acceleration, Deceleration and Jerk **a value below 0 means "use the
+    TO's dynamic defaults"**. 0 is not allowed for the first three; **`Jerk` = 0 gives a trapezoidal
+    profile, without jerk limit**. The S7-1200 G1 instruction has no Acceleration, Deceleration or Jerk input.
   - It is aborted by Halt, by other Move jobs, and by `MC_Power.Enable := FALSE`.
   - It follows the PLCopen Execute/Done/Busy/CommandAborted/Error/ErrorID pattern.
 - **PID:**
@@ -120,5 +125,4 @@
     `PID_3Step` and `PID_Temp`. The instance DB is the technology object, with
     pretuning and fine tuning.
   - The classic `CONT_C`/`CONT_S`/`TCONT_*` exist on S7-1500/300/400.
-  - Calling PID instructions from a cyclic interrupt OB is common practice; that it is
-    required was not verified.
+  - `PID_Compact` "must be called in a cyclic interrupt OB" (STEP 7 V21 help).

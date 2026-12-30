@@ -30,7 +30,7 @@ edges, execution order, retain and data types all hide semantics.
 
 | Topic | Watch for |
 |---|---|
-| Timers | IEC `TON(IN, PT → Q, ET)` with TIME. Siemens: multi-instance `TON_TIME`/`IEC_TIMER`, or a single-instance DB; legacy S5 timers `S_ODT` have different semantics. Logix: ladder `TON(timer,pre,acc)` with **ms DINT**; in ST, `TONR` on `FBD_TIMER`. Control Expert: `TON` EFB |
+| Timers | IEC `TON(IN, PT → Q, ET)` with TIME. Siemens: multi-instance `TON_TIME`/`IEC_TIMER`, or a single-instance DB; legacy S5 timers `S_ODT` have different semantics. Logix: ladder `TON(timer,pre,acc)` with **ms DINT** (`TIMER`) or TIME (`TIMER_T`, the v39 default); in ST, `TONR` on `FBD_TIMER`. Control Expert: `TON` EFB |
 | Edges | `R_TRIG` instances vs Logix `ONS`/`OSR` (a storage bit per use) vs LD `P`/`N` contacts. One edge instance per signal and per use |
 | Execution model | LD rung order and ST statement order are the same scan semantics. **IEC 61499 is event-driven.** Siemens OB priorities vs CODESYS task priorities |
 | Local variables | Siemens `#local`, `"global"` and TEMP-before-write rules (non-optimized). CODESYS `VAR_TEMP` is re-initialised every call |
@@ -38,7 +38,7 @@ edges, execution order, retain and data types all hide semantics.
 | Instances | Siemens instance DBs vs FB instance variables. Logix AOI instance tags. The TwinCAT `FB_init` lifecycle |
 | Enums | Classic S7 has no IEC enums (use constants). TwinCAT/CODESYS `E.Member`. IEC Ed.3 `E#Member` |
 | Arithmetic | overflow behaviour, REAL→INT rounding (IEC: half-to-even; check the vendor), integer division |
-| Retain | Siemens retain per variable in optimized DBs. CODESYS `RETAIN`/`PERSISTENT`. Logix: every tag retains |
+| Retain | Siemens retain per variable in optimized DBs. CODESYS `RETAIN`/`PERSISTENT`. TwinCAT 3: both survive a download. Logix: tag memory survives a power cycle, but prescan clears OTE bits and resets TON and `[:=]` targets, while OTL bits stay |
 | IL / STL accumulator logic | the current result and status bits carry across lines. Siemens STL has status bits RLO, OS/OV, CC0/CC1, which is **not** IEC IL. Translate by data flow, not line by line |
 | Graphical → text | LD branches become `OR`, series becomes `AND`, coils become assignments. **Keep one assignment per coil.** S/R coils become explicit priority |
 

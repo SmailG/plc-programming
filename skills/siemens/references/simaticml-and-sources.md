@@ -5,7 +5,7 @@ Pick the format by what the user will do with it:
 | Goal | Format | Why |
 |---|---|---|
 | Hand-author or generate **SCL** for TIA | **External source `.scl`** (TIA: *External source files* → *Generate blocks from source*) | plain text; TIA itself writes it with "Generate source from blocks" |
-| Git-friendly round trip of LAD/FBD/SCL/DB/UDT | **SIMATIC SD** (`.s7dcl` + `.s7res`), TIA **V20 Update 3+** (LAD/UDT/DB), **Update 4+** (SCL, FBD, F-FBD, F-DB, mixed) | the official text format for VCI/Openness; **no STL** |
+| Git-friendly round trip of LAD/FBD/SCL/DB/UDT | **SIMATIC SD** (`.s7dcl` + `.s7res`), TIA **V20+** (LAD/UDT/DB; VCI from Update 3), **Update 4+** (SCL, FBD, F-FBD, F-DB, mixed) | the official text format for VCI/Openness; **no STL** |
 | Automated import/export of any block, including LAD/FBD graphs and GRAPH | **SimaticML** `.xml` (TIA Openness / VCI) | the complete format. SCL inside it is **tokenised**, so do not hand-write it |
 | TIA-independent ST with OOP, namespaces, unit tests and Git | **SIMATIC AX** `.st` + `apax.yml` | a different dialect from SCL (no `#`, has `CLASS`/`NAMESPACE`) |
 
@@ -106,8 +106,8 @@ END_NETWORK
   - **Not supported:** know-how-protected or write-protected blocks, supervisions and
     alarms, SiVArc definitions, AT, and octal display.
   - **Importing overwrites blocks of the same name.**
-  - Supported CPUs: S7-1200, S7-1500 and S7-1200 G2. The scope split for tag tables and
-    hardware is unverified.
+  - Supported CPUs: S7-1200, S7-1500 and S7-1200 G2. V21.1 can export the hardware
+    configuration to SD (export only); the scope for tag tables is unverified.
 - The validator checks `NETWORK`/`RUNG` nesting and braces only (rules SD001/SD002).
 
 ## SimaticML (Openness/VCI XML)
@@ -156,8 +156,8 @@ and `SW.Tags.PlcTagTable` (`SW.Tags.PlcTag` with `LogicalAddress` such as `%M90.
 - `IdentCon`/`NameCon UId` in `<Wires>` must point to a part in the same network.
 - The validator checks all three (rules SM004, SM020, SM021).
 
-**Namespace versions depend on the TIA version** (observed in genuine exports). TIA
-rejects a namespace it does not expect, so rule SM003 flags a mismatch.
+**Namespace versions depend on the TIA version** (observed in genuine exports). They
+must fit the file's own `<Engineering version>`, so rule SM003 flags a mismatch; that TIA refuses such a file was not verified.
 
 | TIA | `Interface` | `NetworkSource/FlgNet` (LAD/FBD) | `NetworkSource/StructuredText` (SCL) | Other |
 |---|---|---|---|---|
@@ -171,8 +171,8 @@ rejects a namespace it does not expect, so rule SM003 flags a mismatch.
 | V21 | **unverified** | **unverified** | **unverified** | |
 
 All namespaces take the form `http://www.siemens.com/automation/Openness/SW/<family>/vN`.
-Siemens documents a "Version Specific Simatic ML Import", but its rules could not be read.
-**For V21, or for importing an older namespace into a newer TIA, ask for a sample export
+Since V19, TIA imports SimaticML of its own version and the three before it, so V20 takes V17 to V20 and V21 takes
+V18 to V21 (Openness help, "Version-specific SimaticML import"). **For the V21 namespaces, ask for a sample export
 from the user's TIA and mirror it.**
 
 **Payloads:**
@@ -193,9 +193,9 @@ from the user's TIA and mirror it.**
   `version`, `type: lib`, `targets: [s7, "llvm"]`, `registries`) and unit tests.
 - Sources are `.st` files using `NAMESPACE … CLASS … METHOD PUBLIC … END_METHOD … END_CLASS
   … END_NAMESPACE`.
-- It targets S7-1500 variants and software controllers. TIA Portal still does the
-  hardware configuration and technology objects.
-- Status: "Early Access for selected productive use cases".
+- It targets S7-1500 variants and software controllers. AX has
+  text-based hardware configuration and, since 06/2026, S7-1200 G2; technology objects are in AX Motion Control Engineering.
+- Status: AX Logic Control Engineering is "now generally available worldwide" (Siemens press release, 2026-11-17).
 - **AX ST is not TIA SCL. Never mix the two dialects.**
 
 ## Sources

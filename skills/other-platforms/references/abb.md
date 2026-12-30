@@ -10,7 +10,7 @@ formerly called Control Builder F.
 |---|---|
 | `*.pro` | the project database (`*.prs` when password-encrypted) |
 | **`*.prt`** | **partial-project / block export.** Select a project-tree node, then *Edit › Export block…*: "Exports the entire content of the selected block to a PRT file which can reload by using the Import block command". *Import block* puts it in the **POOL**. From there you move it into the tree, and "imported variables are not allocated to a process station". Name collisions are resolved by registry keys (`AutoRenameEAM`/`AutoRenameMSR`): variable names are kept, and tag names get `…00`, `…01` suffixes if they collide. |
-| **`*.csv`** (Project › Export…) | the **whole project** as a Unicode export. **This is the only export that can be re-imported.** It is guaranteed only within one main version or between two consecutive main versions. ABB warns that offline edits "are not recognized … and could possibly destroy the project database" |
+| **`*.csv`** (Project › Export…) | the **whole project** as a Unicode export. **This is the only export that can be re-imported.** It is guaranteed only within one main version or between two consecutive main versions. ABB warns that offline edits "are not recognized … and could possibly destroy the project database", and "If a manipulated project file is loaded into the process station, this leads to a system crash" |
 | `*.plc` / `*.ple` | PLCopen and extended PLCopen exports "for transferring the project data to other systems, such as Maestro UX and System 800xA". They are not re-importable |
 | `*.hwm` | hardware-structure block export |
 | `.eam` / `.msr` | project files, inferred to be variables (EAM) and tags (MSR = *Mess-, Steuer-, Regel-*) |
@@ -62,7 +62,8 @@ Treat it as provisional.
    - make a byte-for-byte backup first;
    - keep the encoding (UTF-16/Unicode), the delimiter (`;`) and the section order;
    - change only field values that you understand;
-   - test the import on a **copy** of the project.
+   - test the import on a **copy** of the project;
+   - never load a project built from an edited export into a running process station.
 3. **Never** claim to know the `.prt` layout. Ask for a sample and work from it.
 4. **Freelance 2024** added Ethernet-APL, PROFINET, MTP via Module Designer, NOA via
    OPC UA, and Windows 11. Whether its export or BDM behaviour changed is unverified.

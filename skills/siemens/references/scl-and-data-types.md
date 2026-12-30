@@ -43,7 +43,7 @@
 - One file can hold several UDTs, DBs and blocks. Declare types before the blocks that
   use them; exports do this, but whether generation requires it is unverified.
 - Keywords are case-insensitive. Every statement and declaration ends with `;`.
-- Allowed encodings are ANSI, or UTF-8/16/32 **with BOM**.
+- Allowed encodings are ANSI, UCS2, or UTF-8/16/32 **with BOM**.
 - **"Generate blocks from source" overwrites existing blocks.** Errors refer to source
   line numbers.
 - Know-how-protected blocks cannot be sources. STL sources work only for S7-300/400/1500.
@@ -58,7 +58,7 @@
   `VAR CONSTANT`.
 - **An instance DB** is `DATA_BLOCK "Inst" { … } VERSION : 0.1 NON_RETAIN "FB_Type" BEGIN END_DATA_BLOCK`.
 - **A DB derived from a UDT** is `DATA_BLOCK "Settings" … "typeX" BEGIN member := value; END_DATA_BLOCK`.
-- **VCI export formats (V20):**
+- **VCI export formats (V20 before Update 3; Update 3 added SD for LAD, DB and UDT, Update 4 for FBD, SCL and F-DB):**
   - LAD, FBD, GRAPH, F-DB, technology objects and tag tables: **XML only**.
   - SCL: `.xml` or `.scl`. STL: `.xml` or `.stl`. DB: `.xml` or `.db`. UDT: `.xml` or `.udt`.
   - V21 adds SD for SCL, FBD, LAD, DB, F-DB, UDT and F-UDT.
@@ -83,7 +83,9 @@
   - The instance is an `IEC_TIMER`/`IEC_LTIMER` DB (single instance) or a
     `TON_TIME`/`TOF_TIME`/`TP_TIME`/`TONR_TIME` (or `*_LTIME`) Static tag
     (multi-instance, preferred by style guide AL001).
-  - **They update only when called, and they start on a rising edge of IN.** Do not
+  - **Only a call evaluates `IN`, and they start on its rising edge. `Q` and `ET` update at the call and
+    at every access to `.Q` or `.ET`** (S7-1200 System Manual V4.7, 12/2024; STEP 7 V20 help for the S7-1500), so two
+    reads in one cycle can differ: copy `Q` to a tag once per cycle where that matters. Do not
     pre-write `IN` on a multi-instance timer.
 - **S5 timers** (`S_ODT`, `S_PULSE` and the rest) are numbered timers on
   S7-300/400/1500, **not S7-1200**. They are less accurate; avoid them in new code.

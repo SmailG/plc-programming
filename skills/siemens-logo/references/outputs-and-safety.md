@@ -20,8 +20,8 @@ below are equal in both columns.
 | Short-circuit protection | power protection B16 (600 A at cos 1, 900 A at cos 0.5 to 0.7); relay protection "if desired" max. 16 A, characteristic B16 | same | [M] A.2, pp. 322-323; A.3, p. 325 |
 | Parallel outputs for more current | **not permitted** | **not permitted** | [M] A.2, p. 322; A.3, p. 325 |
 | Switching rate | mechanical 10 Hz; ohmic or lamp load 2 Hz; **inductive load 0.5 Hz** | same | [M] A.2, p. 323; A.3, p. 325 |
-| Startup | typ. 9 s at power-up on 0BA6 and 0BA7 (A.1 general data; the table does not separate them); typ. 1.6 s on 0BA8 | | [M] A.1, p. 320; [S] A.1 |
-| Minimum switching current | not stated in [M]. For 0BA8 [S] gives "Recommended range of application ≥ 100 mA at 12 VAC/VDC"; for a 0BA6 this is **unverified** | | [S] A.2, p. 347 |
+| Startup | typ. 9 s at power-up on 0BA6 and 0BA7 (A.1 general data; the table does not separate them); typ. 1.6 s on 0BA8; typ. 1.8 s on LOGO! 9 | | [M] A.1, p. 320; [S] A.1; LOGO! 9 manual 04/2026, p. 294 |
+| Minimum switching current | not stated in [M]. For 0BA8 [S] gives "Recommended range of application ≥ 100 mA at 12 VAC/VDC" and "keep the minimum switching load of the relay outputs at 100 mA"; for a 0BA6 this is **unverified** | | [S] A.2, p. 347; p. 360 |
 
 ### Service life of the relay contacts ([M] A.9, p. 337)
 
@@ -61,7 +61,7 @@ Rules for any spec, design recommendations unless cited:
   independent of LOGO!. Never take a stop, guard or limit that protects people from a LOGO! input, block or output. An over-travel limit switch of a hoist or similar is such a limit:
   wire it into the contactor circuit, outside LOGO!, in addition to the operational limits the program reads.
 - LOGO! may read an **auxiliary contact of the safety contactor** as a status input, to light a lamp or report to another system. It must not release or defeat the stop.
-  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (if LOGO! reads I7 as 0, the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
+  In the example, I7 is such a feedback, used for a lamp and as a no-restart gate (if LOGO! reads I7 as 0, the commands drop within the input's 1-to-0 delay, typ. 65 to 125 ms by voltage on 0BA6/0BA7 and 45 to 75 ms on a 0BA8 230RCE, plus one program cycle after the contactor opens, and nothing restarts after it is reset until a button is pressed afresh;
   [design-patterns.md](design-patterns.md)). An opening too short for LOGO! to read leaves the commands on while a button is held; the sources give no minimum open time.
   Because of this, that gate is a convenience of the program, not part of the stop chain: the stop itself is the hardwired contactor chain.
 - A normal stop button in a LOGO! program is a process function. If a stop is also protective, say so and move it out of LOGO!.

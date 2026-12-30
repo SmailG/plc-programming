@@ -35,11 +35,12 @@ Sources:
 
   | Task | Period word | Range | Default | Watchdog (default) |
   |---|---|---|---|---|
-  | **MAST** (mandatory) | `%SW0` (0 = cyclic) | 0–255 ms | cyclic | 10–1500 ms (250) |
+  | **MAST** (mandatory) | `%SW0` (0 = cyclic) | 0–255 ms | cyclic; M580 20 ms periodic, HSBY periodic only | 10–1500 ms (250) |
   | **FAST** | `%SW1` | 1–255 ms | 5 ms | 10–500 ms (100) |
-  | **AUX0–3** (**not on M340**, not on M580 HSBY) | `%SW2`–`%SW5` | 10 ms–2.55 s | 100–400 ms | 100–5000 ms (2000) |
+  | **AUX0–3** (**not on M340**, not on M580 HSBY; M580 has AUX0 and AUX1 only) | `%SW2`–`%SW5` | 10 ms–2.55 s | 100–400 ms | 100–5000 ms (2000) |
 
-  Event tasks are also available: TIMERi and EVTi, 64 on M340 and 128 on M580.
+  Event tasks are also available: TIMERi and EVTi, up to 64 on M340 and 128 on M580. Small CPUs have
+  fewer, and M580 HSBY has none: check the CPU's limit.
 - **Overruns and watchdogs:**
   - A period overrun sets `%S19` for that task and execution continues.
   - **A watchdog overflow puts the CPU in HALT.** HALT cannot be left by switching to
@@ -66,12 +67,16 @@ Sources:
   | I/O | `%I`, `%Q`, `%IW`, `%QW`, `%ID`/`%QD` |
   | Network | `%NW` |
 
-  - **`%MD`, `%MF`, `%KD` and `%KF` do not exist on the M340.**
+  - **`%MD`, `%MF`, `%KD` and `%KF` do not exist on the M340.** For the M580 the reference
+    manual contradicts itself (35006144.27, p. 175 and 186), so use `DINT`/`REAL AT %MWn` with an even n on both.
   - `Var : DINT AT %MW10` occupies `%MW10` and `%MW11`.
-- **Unlocated variables** are re-initialised on download and cold start. **To keep a
-  value across an application transfer, give it a located address.**
-- **M340 cold start:** `%MW` values are restored only if "Initialize %MW on cold restart"
-  is deselected and a valid flash backup exists.
+- **Unlocated variables** are re-initialised on download and cold start.
+- **To keep a value across an application transfer, give it a located address and untick
+  "Initialize %MWi on cold start".** The option is **ticked by default**, and then "on a cold start or on
+  download" `%MWi` goes back to 0 or its initial value (EIO0000001578.19, p. 128 and 569; M340: 33003101.31, p. 67).
+  - Unticked, an existing flash backup (`%SW96`) is restored instead of the live values.
+  - The RESET button on the power supply resets `%MW` in any case.
+  - Back up setpoints before every download, and test on the target.
 - **State RAM mapping** (M340 FW ≥ 02.40, Quantum):
 
   | Reference | Objects |
@@ -99,13 +104,13 @@ Sources:
 | `%S0` | cold start, set for the first restored cycle. **Not always set on the very first scan; use `%S21`** |
 | `%S1` | warm start |
 | `%S4`–`%S7` | 10 ms / 100 ms / 1 s / 1 min time bases |
-| `%S9` | outputs to fallback |
+| `%S9` | outputs to fallback. **Not a global output-off on the M580: "Only local inputs/outputs are affected"**; Ethernet RIO drops need `%S36` (M580 firmware ≥ 2.80, CRA ≥ 2.40). Never use either as a safety function |
 | `%S10` | I/O OK (1) or error (0). Remote network errors are not reported here |
 | `%S11` | watchdog overflow |
 | `%S13` | first MAST cycle after STOP → RUN |
 | `%S15` / `%S18` / `%S20` | string error / arithmetic overflow (including ÷ 0) / index overflow. **Per task; the application must reset them** |
 | `%S19` | period overrun (per task) |
-| `%S21` | first cycle of this task |
+| `%S21` | first cycle of this task after any start. On M580 HSBY it reflects the run in WAIT: handle the first cycle as PRIMARY in the application |
 | `%S30`–`%S35`, `%S38` | enable MAST / FAST / AUX0–3 / events |
 | `%S66` | application backup to the memory card |
 | `%S78` | HALT on `%S15`/`%S18`/`%S20` |

@@ -17,7 +17,7 @@ From highest to lowest, per Ed.3 Table 71:
 | 1 | `( … )` | |
 | 2 | function / method call `f(args)` | |
 | 3 | dereference `^` | Ed.3 |
-| 4 | unary `-`, unary `+`, `NOT` | **CODESYS ranks `**` above these** |
+| 4 | unary `-`, unary `+`, `NOT` | Ed.3; earlier editions and **CODESYS rank `**` above these** |
 | 5 | `**` | same as `EXPT(A, B)` |
 | 6 | `*` `/` `MOD` | |
 | 7 | `+` `-` | |

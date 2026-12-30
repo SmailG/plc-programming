@@ -528,14 +528,13 @@ class XmlEntityGuard(unittest.TestCase):
         doc = f'<!DOCTYPE project [<!ENTITY e "lol"><!ATTLIST project a CDATA "&e;">]>\n<project xmlns="{TC6_NS}"/>'
         self.assertEqual(sniff_root(self.write("a.xml", doc)), ("", ""))
 
-    def test_utf16_plcopen_with_an_entity_is_xml_broken_then_xml001(self):
-        # sniff_root only reads ASCII-compatible heads, so a UTF-16 file never reaches the
-        # entity guard there; parse_bytes then reports the declaration.
+    def test_utf16_plcopen_with_an_entity_is_treated_like_a_utf8_one(self):
         doc = self.PLCOPEN_ENTITY.replace('encoding="utf-8"', 'encoding="utf-16"')
         path = self.write("a.xml", "")
         path.write_bytes(doc.encode("utf-16"))
-        fmt, findings = plc_validate.check_file(path, None)
-        self.assertEqual((fmt, [(f.code, f.line) for f in findings]), ("xml-broken", [("XML001", 2)]))
+        self.assertIsNone(plc_validate.detect(path))
+        fmt, findings = plc_validate.check_file(path, "plcopen")
+        self.assertEqual((fmt, [(f.code, f.line) for f in findings]), ("plcopen", [("XML001", 2)]))
 
     def test_entity_text_outside_a_declaration_is_not_refused(self):
         entity = '<!ENTITY x "y">'
@@ -723,6 +722,10 @@ class CliAndHook(unittest.TestCase):
             "lower_type.st": (b"\xef\xbb\xbftype MotorState : struct\n Running : BOOL;\n", "ST002"),
             "if.st": (b"IF a THEN\n  Start();\n", "ST002"),
             "lower.st": (b"function_block A\nif x then y(); \nend_function_block\n", "ST002"),
+            "bnf_comment.st": (b"(* x ::= y *)\nIF a THEN\n b := 1;\n", "ST002"),
+            "bnf_string.st": (b"IF a THEN\n s := 'x ::= <<';\n", "ST002"),
+            "utf16_valid.xml": (('<?xml version="1.0" encoding="UTF-16"?><p:project xmlns:p="%s"/>' % TC6_NS).encode("utf-16"), "PX003"),
+            "gb2312.xml": (('<?xml version="1.0" encoding="gb2312"?><!-- \u7535\u673a --><p:project xmlns:p="%s"/>' % TC6_NS).encode("gb2312"), "PX003"),
             "method.st": (b"METHOD Foo : BOOL\nx();\n", "ST002"),
             "case.st": (b"CASE state OF\n 1: Start();\n", "ST002"),
             "late_root.fbt": (b"<!--" + b"x" * 5000 + b"--><FBType/>", "FB002"),
@@ -747,7 +750,7 @@ class CliAndHook(unittest.TestCase):
 
     def test_an_unreadable_encoding_does_not_hide_the_other_files(self):
         with tempfile.TemporaryDirectory() as d:
-            (Path(d) / "a.xml").write_text('<?xml version="1.0" encoding="shift_jis"?><resources/>')
+            (Path(d) / "a.xml").write_text('<?xml version="1.0" encoding="no-such-1"?><resources/>')
             (Path(d) / "b.st").write_text("END_IF;\n")
             r = subprocess.run([sys.executable, str(self.SCRIPT), d], capture_output=True, text=True)
             self.assertEqual((r.returncode, r.stderr), (1, ""))
