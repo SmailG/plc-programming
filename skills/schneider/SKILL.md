@@ -1,7 +1,7 @@
 ---
 name: schneider
 description: >-
-  Schneider Electric / Modicon PLCs: EcoStruxure Machine Expert (M241, M251, M262),
+  Schneider Electric / Modicon PLCs: EcoStruxure Machine Expert, ex SoMachine (M241, M251, M262),
   Control Expert, ex Unity Pro (M340, M580), Machine Expert - Basic (M221). Tasks, retain
   and downloads, OPC UA, Modbus, EtherNet/IP, diagnostics, XEF/XSY files. Use whenever the
   target is one of these controllers or tools.

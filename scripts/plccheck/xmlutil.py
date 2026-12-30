@@ -113,6 +113,8 @@ def parse_bytes(data: bytes) -> Node:
         parser.Parse(data, True)
     except xml.parsers.expat.ExpatError as exc:
         raise XmlError(f"XML is not well-formed: {xml.parsers.expat.ErrorString(exc.code)}", exc.lineno) from exc
+    except (ValueError, LookupError) as exc:  # expat reads only single-byte encodings and UTF-8/16
+        raise XmlError(f"the XML declares an encoding this check cannot read: {exc}", None) from exc
     if not root:
         raise XmlError("empty document", None)
     return root[0]
@@ -131,7 +133,7 @@ def sniff_root(path: Path) -> tuple[str, str] | None:
     and the hook would then block edits to ordinary non-PLC .xml files that declare entities.
     """
     try:
-        head = path.read_bytes()[:4096]
+        head = path.read_bytes()[:65536]  # a long licence comment can precede the root
     except OSError:
         return None
     stripped = head.lstrip(b"\xef\xbb\xbf \t\r\n")
@@ -153,7 +155,7 @@ def sniff_root(path: Path) -> tuple[str, str] | None:
         parser.Parse(head, False)
     except StopIteration:
         pass
-    except _EntityDeclared:
+    except (_EntityDeclared, ValueError, LookupError):  # or an encoding expat does not read, such as shift_jis
         return "", ""
     except xml.parsers.expat.ExpatError:
         return None

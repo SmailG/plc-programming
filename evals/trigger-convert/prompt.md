@@ -1,11 +1,11 @@
 ---
-description: A request to port code loads the conversion skill.
+description: A request to port code between vendors loads the conversion skill.
 tags: [trigger]
 max_turns: 6
 allowed_tools: [Skill, Read, Glob, Grep]
 ---
 
-Please rewrite this old S7-300 network for our new S7-1500 project in SCL:
+We are replacing an S7-300 with a Schneider M241. Please port this STL network to Structured Text for the new controller:
 
 ```
 U E 0.0

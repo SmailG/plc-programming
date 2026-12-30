@@ -45,7 +45,7 @@ privately, as described in [SECURITY.md](SECURITY.md). Pull requests use the tem
 - **Test fixtures for the WinCC archive decoder are synthetic too.** Never commit real block
   bytes, decoded values, tag names, segment or project names or host names from an archive: it is
   someone's process data. Build blocks with the encoder in the test.
-- **Keep descriptions short.** Every one is in the context of every session; a test caps their total.
+- **Keep descriptions short.** They sit in the context of every session; a test caps their total.
   Say what the skill covers and when to use it, and put the detail in the body.
 
 ## Tests

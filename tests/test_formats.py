@@ -697,6 +697,9 @@ class CliAndHook(unittest.TestCase):
             "template.st": "main(name) ::= <<\n<if(name)>if $name$ then<endif>\n>>\n",
             "script.st": "js(name) ::= <<\nfunction $name$() {\n  var x = 1;\n  if (x) { type = 2; }\n}\n>>\n",
             "empty.st": "",
+            "assign_in_template.st": "m(name, args) ::= <<\nmethod x\n  y := <args>\n  IF a THEN\n>>\n",
+            "shift_jis.xml": '<?xml version="1.0" encoding="shift_jis"?><resources/>',
+            "unknown_encoding.xml": '<?xml version="1.0" encoding="no-such-1"?><resources/>',
         }
         with tempfile.TemporaryDirectory() as d:
             for name, text in files.items():
@@ -720,6 +723,9 @@ class CliAndHook(unittest.TestCase):
             "lower_type.st": (b"\xef\xbb\xbftype MotorState : struct\n Running : BOOL;\n", "ST002"),
             "if.st": (b"IF a THEN\n  Start();\n", "ST002"),
             "lower.st": (b"function_block A\nif x then y(); \nend_function_block\n", "ST002"),
+            "method.st": (b"METHOD Foo : BOOL\nx();\n", "ST002"),
+            "case.st": (b"CASE state OF\n 1: Start();\n", "ST002"),
+            "late_root.fbt": (b"<!--" + b"x" * 5000 + b"--><FBType/>", "FB002"),
             "assign.st": (b"if a then b := 1;\n", "ST002"),
         }
         with tempfile.TemporaryDirectory() as d:
@@ -738,6 +744,22 @@ class CliAndHook(unittest.TestCase):
             r = subprocess.run([sys.executable, str(self.SCRIPT), str(path)], capture_output=True, text=True)
             self.assertEqual(r.returncode, 1)
             self.assertIn("XML001", r.stdout)
+
+    def test_an_unreadable_encoding_does_not_hide_the_other_files(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "a.xml").write_text('<?xml version="1.0" encoding="shift_jis"?><resources/>')
+            (Path(d) / "b.st").write_text("END_IF;\n")
+            r = subprocess.run([sys.executable, str(self.SCRIPT), d], capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stderr), (1, ""))
+            self.assertIn("b.st", r.stdout)
+            r = subprocess.run([sys.executable, str(self.SCRIPT), "--format", "plcopen", str(Path(d) / "a.xml")], capture_output=True, text=True)
+            self.assertEqual((r.returncode, r.stderr), (1, ""))
+            self.assertIn("XML001", r.stdout)
+
+    def test_hook_ignores_a_name_no_file_can_have(self):
+        for name in ("a" * 300 + ".st", "a\0.st"):
+            r = self._hook(Path(tempfile.gettempdir()) / name)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "", ""))
 
     def test_hook_ignores_an_event_it_cannot_read(self):
         events = [b"", b"x", b"\xff\xfe{", b"[]", b"null", b"5", b'"x"', b'{"tool_input": "x"}', b'{"tool_input": {"file_path": 5}}',
