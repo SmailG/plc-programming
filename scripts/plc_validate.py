@@ -55,11 +55,15 @@ XML_EXT = {".xml", ".tcpou", ".tcdut", ".tcgvl", ".tcio", ".l5x", ".fbt", ".adp"
 HOOK_SKIP = {"csv"}
 # Other tools use these suffixes too (.xml anything, .sub subtitles, .st StringTemplate and Smalltalk), so
 # the hook judges such a file only when its content says PLC. The CLI, told to look, judges them all.
-XML_MARKERS = (b"plcopen.org/xml", b"www.iec.ch/public/TC65", b"siemens.com/automation", b"<Engineering", b"<SW.",
-               b"<TcPlcObject", b"<RSLogix5000Content", b"<FEFExchangeFile", b"<VariablesExchangeFile",
-               b"<FBType", b"<AdapterType", b"<SubAppType", b"<CAEXFile", b"<PlantModel")
-# `::=` defines a StringTemplate template and is not in ST. THEN counts in capitals only: "then" is an English word.
-ST_MARKER = re.compile(rb"(?<!:):=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])")
+XML_MARKER = re.compile(rb"plcopen\.org/xml|www\.iec\.ch/public/TC65|siemens\.com/automation"
+                        rb"|<(?:[^\s<>/:]+:)?(?:SW\.|(?:Engineering|TcPlcObject|RSLogix5000Content|FEFExchangeFile"
+                        rb"|VariablesExchangeFile|FBType|AdapterType|SubAppType|CAEXFile|PlantModel)\b)")
+# `::=` defines a StringTemplate template and is not in ST. THEN, and a declaration keyword that starts a line, count in
+# capitals only ("then" and "type" are English words); in lower case a declaration needs its whole form. The bytes
+# before the keyword are blanks or a byte order mark.
+ST_MARKER = re.compile(rb"(?<!:):=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])"
+                       rb"|^[ \t\xef\xbb\xbf\xfe\xff]*(?:(?:PROGRAM|FUNCTION|TYPE|VAR|INTERFACE|CONFIGURATION)\b"
+                       rb"|(?i:VAR[ \t]*\r?$|PROGRAM[ \t]+\w+[ \t]*\r?$|(?:FUNCTION|TYPE)[ \t]+\w+[ \t]*:(?!:)))", re.M)
 
 
 def detect(path: Path) -> str | None:
@@ -174,7 +178,7 @@ def looks_like_plc(path: Path) -> bool:
     data = path.read_bytes().replace(b"\0", b"")  # UTF-16 text becomes its ASCII characters
     if ext == ".st":
         return ST_MARKER.search(data) is not None
-    return any(marker in data for marker in XML_MARKERS)
+    return XML_MARKER.search(data) is not None
 
 
 def event_path(event: object) -> Path | None:

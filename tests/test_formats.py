@@ -695,6 +695,7 @@ class CliAndHook(unittest.TestCase):
             "document.xml": '<Document><a ID="1"/><b ID="1"/></Document>',
             "movie.sub": "1\n00:00:01,000 --> 00:00:04,000\nHello\n",
             "template.st": "main(name) ::= <<\n<if(name)>if $name$ then<endif>\n>>\n",
+            "script.st": "js(name) ::= <<\nfunction $name$() {\n  var x = 1;\n  if (x) { type = 2; }\n}\n>>\n",
             "empty.st": "",
         }
         with tempfile.TemporaryDirectory() as d:
@@ -712,6 +713,11 @@ class CliAndHook(unittest.TestCase):
             "utf16.xml": (plcopen.encode("utf-16"), "XML001"),
             "simatic.xml": (b'<Document><Engineering version="V18"/><a ID="1"/><b ID="1"/></Document>', "SM004"),
             "block.sub": (b"<SubAppType/>", "FB002"),
+            "prefixed.sub": (b'<p:SubAppType xmlns:p="urn:iec61499"/>', "FB002"),
+            "program.st": (b"PROGRAM Main\nVAR\n Count : INT;\n", "ST002"),
+            "type.st": (b"TYPE MotorState : STRUCT\n Running : BOOL;\n", "ST002"),
+            "lower_program.st": (b"program Main\r\nvar\r\n Count : INT;\r\n", "ST002"),
+            "lower_type.st": (b"\xef\xbb\xbftype MotorState : struct\n Running : BOOL;\n", "ST002"),
             "if.st": (b"IF a THEN\n  Start();\n", "ST002"),
             "lower.st": (b"function_block A\nif x then y(); \nend_function_block\n", "ST002"),
             "assign.st": (b"if a then b := 1;\n", "ST002"),
