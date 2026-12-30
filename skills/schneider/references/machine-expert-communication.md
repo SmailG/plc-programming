@@ -4,6 +4,17 @@ Sources: PG14 (M262 Programming Guide, 04/2026), the PLCCommunication library gu
 EIO0000002962, the TcpUdpCommunication guide EIO0000002803.07, and the Machine Expert online
 help. Protocol-level Modbus facts are in [modbus.md](modbus.md).
 
+## Contents
+
+- Common Schneider FB behaviour
+- OPC UA server (M262)
+- OPC UA client (OpcUaHandling)
+- Modbus
+- EtherNet/IP (M262)
+- TCP/UDP sockets (TcpUdpCommunication)
+- MQTT (MqttHandling)
+- CANopen, Sercos
+
 ## Common Schneider FB behaviour
 
 Most Schneider communication libraries share one behaviour model:

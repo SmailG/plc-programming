@@ -1,5 +1,14 @@
 # PLCopen XML (TC6) and IEC 61131-10: element model
 
+## Contents
+
+- Versions
+- Tree (TC6 v2.01, from the XSD)
+- Graphical model
+- Extensions: addData
+- IEC 61131-10 differences
+- Sources
+
 ## Versions
 
 | Version | Date | Namespace |

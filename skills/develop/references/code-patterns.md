@@ -3,6 +3,16 @@
 These are written in vendor-neutral Ed.3 ST. The dialect adjustments are at the end of
 this file, and the test suite lints every `iecst` block. Adapt names to the project's scheme.
 
+## Contents
+
+- Device interface convention
+- Motor, direct on line, with feedback supervision
+- On/off valve with travel supervision
+- Analog input: scaling, clamping, wire break and limit alarms with hysteresis
+- Latched alarm with acknowledge
+- Sequence skeleton with step timer and timeout supervision
+- Dialect adjustments (summary; details in the platform skills)
+
 ## Device interface convention
 
 Each device FB takes **commands** (`xCmd…`, `xAuto…`), **permissives** (allow a start),

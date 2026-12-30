@@ -2,6 +2,14 @@
 
 The reader turns a **plain** `.lsc` function block diagram into a `.logospec` and compares a designed spec with the circuit in a file. It is built from observation of public sample files, not from Siemens documentation: the file layout is not documented in the sources used for this plugin ([generations-and-hardware.md](generations-and-hardware.md), File types). A value is decoded only where a printout, screenshot or README that sits beside a public sample confirmed it; every other value is written as `?` with the stored raw values in a `#` comment.
 
+## Contents
+
+- Use
+- What is read
+- Compare
+- Limits
+- Local corpus (observation)
+
 ## Use
 
 The paths are from the plugin's own folder; from anywhere else, put that folder in front, as the commands in the skill do.

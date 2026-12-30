@@ -2,6 +2,21 @@
 
 Ordered roughly by how often each turns out to be the cause.
 
+## Contents
+
+- 1. Timer / edge / counter instance not called every scan
+- 2. Output written in more than one place
+- 3. Set/Reset priority or seal-in logic
+- 4. Stuck sequence (SFC step or state machine)
+- 5. Values lost or reset after a download or power cycle
+- 6. Numeric errors
+- 7. Wrong analog value
+- 8. Communication values wrong or stale
+- 9. Cycle-time overrun, watchdog, task starvation
+- 10. Multi-task data consistency
+- 11. Signal shorter than the scan
+- 12. Environment and process (not the code)
+
 ## 1. Timer / edge / counter instance not called every scan
 
 - **Symptom:** a timer never reaches Q, or finishes "early" on a later cycle. An edge is

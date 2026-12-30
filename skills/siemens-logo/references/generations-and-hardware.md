@@ -12,6 +12,18 @@ Where the table says "unverified" no document in hand states it: **ask the user*
 rather than assume. For 0BA6 and 0BA7 the generation is the last four characters of the order number, for example
 6ED1052-1FB00-**0BA6**. **That does not hold for LOGO! 8**: its order numbers end in 0BA8, 0BA0, 0BA1 or 0BA2 (table below), all of which are `LOGO 0BA8` in a spec.
 
+## Contents
+
+- Generation table
+- LOGO! 9
+- Base and expansion modules the validator knows
+- Devices used in the first project
+- Modules that fit together
+- Program transfer and software
+- Moving a program between generations
+- File types
+- Status and replacement
+
 ## Generation table
 
 | | 0BA6 | 0BA7 | 0BA8 (LOGO! 8) | LOGO! 9 |

@@ -4,6 +4,16 @@ Sources are the TIA Portal Information System (docs.tia.siemens.cloud, V20/V21),
 *Programming Guideline for S7-1200/S7-1500* V1.6 and the *Programming style guide* V2.1.0.
 Where a claim rests on a secondary source it says so.
 
+## Contents
+
+- TIA Portal and controllers (2026-09)
+- Organization blocks (S7-1500)
+- Blocks and instances
+- Optimized vs standard access
+- Initialisation, parameters and EN/ENO
+- Pointers, references and arrays
+- Download impact
+
 ## TIA Portal and controllers (2026-09)
 
 - **V21** (announced 2025-11-11):

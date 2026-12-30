@@ -3,6 +3,9 @@ name: review
 description: Review PLC code or exports (files, directories or pasted code) with the plc-reviewer agent and report ranked findings.
 argument-hint: "[paths...] [focus]"
 disable-model-invocation: true
+allowed-tools:
+  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/plc_validate.py" *)
+  - Read(/${CLAUDE_PLUGIN_ROOT}/skills/**)
 ---
 
 # Review PLC code

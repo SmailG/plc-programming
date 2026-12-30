@@ -1,5 +1,15 @@
 # Siemens communication from the program side
 
+## Contents
+
+- PROFINET / PROFIBUS
+- S7 communication (PUT/GET), S7comm-plus, access control
+- Open User Communication (TCP/UDP)
+- Modbus
+- OPC UA
+- Other
+- Data consistency
+
 ## PROFINET / PROFIBUS
 
 - Third-party devices come in through **GSDML**.

@@ -14,7 +14,8 @@ no cross-file symbol resolution. Say so when reporting results.
 
 Exit: 0 no errors, 1 errors (or warnings with --strict), 2 usage problem.
 In --hook mode: exit 2 with the errors on stderr so Claude sees them; warnings are
-returned as additionalContext; files that are not PLC files are ignored silently.
+returned as additionalContext; files that are not PLC files are ignored silently, and so is a
+.xml, .sub or .st file with no sign of a PLC format in its content.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -51,6 +53,17 @@ XML_EXT = {".xml", ".tcpou", ".tcdut", ".tcgvl", ".tcio", ".l5x", ".fbt", ".adp"
            ".xef", ".xsy", ".sys", ".res", ".dev", ".seg"}
 # In hook mode, never judge files that are ambiguous outside PLC work.
 HOOK_SKIP = {"csv"}
+# Other tools use these suffixes too (.xml anything, .sub subtitles, .st StringTemplate and Smalltalk), so
+# the hook judges such a file only when its content says PLC. The CLI, told to look, judges them all.
+XML_MARKER = re.compile(rb"plcopen\.org/xml|www\.iec\.ch/public/TC65|siemens\.com/automation"
+                        rb"|<(?:[^\s<>/:]+:)?(?:SW\.|(?:Engineering|TcPlcObject|RSLogix5000Content|FEFExchangeFile"
+                        rb"|VariablesExchangeFile|FBType|AdapterType|SubAppType|CAEXFile|PlantModel)\b)")
+# `::=` defines a StringTemplate template and is not in ST. THEN, and a declaration keyword that starts a line, count in
+# capitals only ("then" and "type" are English words); in lower case a declaration needs its whole form. The bytes
+# before the keyword are blanks or a byte order mark.
+ST_MARKER = re.compile(rb"(?<!:):=|\bTHEN\b|(?i:\bEND_[A-Z]|\bFUNCTION_BLOCK\b|\bVAR_[A-Z])"
+                       rb"|^[ \t\xef\xbb\xbf\xfe\xff]*(?:(?:PROGRAM|FUNCTION|TYPE|VAR|INTERFACE|CONFIGURATION)\b"
+                       rb"|(?i:VAR[ \t]*\r?$|PROGRAM[ \t]+\w+[ \t]*\r?$|(?:FUNCTION|TYPE)[ \t]+\w+[ \t]*:(?!:)))", re.M)
 
 
 def detect(path: Path) -> str | None:
@@ -157,16 +170,25 @@ def iter_paths(args: list[str]):
             yield p
 
 
-def hook_main() -> int:
-    if os.environ.get("PLC_VALIDATE_HOOK", "1") == "0":
-        return 0
-    try:
-        event = json.load(sys.stdin)
-    except (json.JSONDecodeError, ValueError):
-        return 0
-    tool_input = event.get("tool_input") or {}
-    tool_call = event.get("toolCall") or {}
-    tool_args = tool_call.get("args") or {}
+def looks_like_plc(path: Path) -> bool:
+    """False for a file whose suffix other tools share and whose content has no sign of a PLC format."""
+    ext = path.suffix.lower()
+    if ext not in (".xml", ".sub", ".st"):
+        return True
+    data = path.read_bytes().replace(b"\0", b"")  # UTF-16 text becomes its ASCII characters
+    if ext == ".st":
+        return ST_MARKER.search(data) is not None
+    return XML_MARKER.search(data) is not None
+
+
+def event_path(event: object) -> Path | None:
+    """The edited file named by a Claude Code or Antigravity event; None when the event has another shape."""
+    def as_dict(value: object) -> dict:
+        return value if isinstance(value, dict) else {}
+
+    event = as_dict(event)
+    tool_input = as_dict(event.get("tool_input"))
+    tool_args = as_dict(as_dict(event.get("toolCall")).get("args"))
     raw = (
         tool_input.get("file_path")
         or tool_input.get("notebook_path")
@@ -174,17 +196,28 @@ def hook_main() -> int:
         or tool_args.get("TargetFilePath")
         or tool_args.get("path")
     )
-    if not raw:
+    if not isinstance(raw, str) or not raw:
+        return None
+    cwd = event.get("cwd")
+    return Path(cwd) / raw if isinstance(cwd, str) else Path(raw)  # an absolute raw replaces cwd
+
+
+def hook_main() -> int:
+    if os.environ.get("PLC_VALIDATE_HOOK", "1") == "0":
         return 0
-    path = Path(raw)
-    if not path.is_absolute() and event.get("cwd"):
-        path = Path(event["cwd"]) / path
-    if not path.is_file():
+    try:
+        event = json.load(sys.stdin)
+    except (ValueError, RecursionError):  # not JSON, not text, or nested too deep
+        return 0
+    path = event_path(event)
+    if path is None or not path.is_file():
         return 0
     fmt = detect(path)
     if fmt is None or fmt in HOOK_SKIP:
         return 0
     try:
+        if not looks_like_plc(path):
+            return 0
         fmt, findings = check_file(path, fmt)
     except Exception as exc:  # a validator bug must never break the user's edit loop
         print(f"plc_validate internal error on {path.name}: {exc!r}", file=sys.stderr)

@@ -53,7 +53,7 @@ git clone https://github.com/SmailG/plc-programming.git .agents/plugins/plc-prog
 | `/plc-programming:review` | user only | ranked review by the `plc-reviewer` agent |
 | `/plc-programming:validate` | user only | run the validator and explain the findings |
 | `plc-reviewer` agent | delegated | read-only review against the checklist in `skills/develop/references/review-checklist.md` |
-| PostToolUse hook | automatic | validates every PLC file written or edited (Claude Code and Antigravity); errors are fed back. Set `PLC_VALIDATE_HOOK=0` to disable it |
+| PostToolUse hook | automatic | validates every PLC file written or edited (Claude Code and Antigravity); errors are fed back. A `.xml`, `.sub` or `.st` file whose content shows no PLC format is left alone. Set `PLC_VALIDATE_HOOK=0` to disable it |
 
 ## The validator
 

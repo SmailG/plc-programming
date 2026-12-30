@@ -4,6 +4,19 @@ For a CODESYS 3.5 or EcoStruxure Machine Expert `.project` that is the only copy
 program (a repository that commits the binary and nothing else). The plugin ships a
 reader, `scripts/codesys_project.py`, standard library only, Python 3.9+.
 
+## Contents
+
+- Status: undocumented and reverse-engineered
+- Safe workflow
+- Commands
+- What is decoded
+- Graphical objects
+- Comparing two versions
+- Finding where a name is used
+- Which saved project matches a running PLC
+- Checking a decode
+- Sources and checks
+
 ## Status: undocumented and reverse-engineered
 
 **There is no vendor documentation for this format.** The layout below was worked out by

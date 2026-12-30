@@ -11,6 +11,11 @@ and the validator rule LG004 uses this table.
 REM bytes are used only when the function is made retentive ([M] §3.9, p. 132: "Bytes in the Rem memory area if retentivity is enabled").
 The validator counts them for a block with `ret=on`, and always for the functions marked **always** that have a REM cost (hours counter, PI controller).
 
+## Contents
+
+- How to read the table
+- Constants, connectors and special flags
+
 ## How to read the table
 
 | Column | Meaning |
